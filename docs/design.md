@@ -10,6 +10,79 @@ The brains are ordinary code, not language models. They are smart in three ways:
 
 No brain needs to know about any other brain. That is what lets them start, stop, crash or run on a second PC without breaking anything.
 
+## The decisions it should help you make
+
+The swarm exists to answer five questions, and each answer changes the others.
+
+![Five decisions along one chain, all driven by store sales](images/five-decisions.png)
+
+*Where each decision sits in the chain*
+
+| Decision | The sum it starts from | How often |
+| --- | --- | --- |
+| **1. How much raw material to order** | What the make plan will use over the supplier's lead time, plus safety stock, minus what is on hand and on order | Monthly, checked weekly |
+| **2. How much to make** | What stores will sell, plus safety stock, minus all stock further down the chain, including in transit. Then limited by raw material and capacity | Weekly |
+| **3. How much to ship** | The store's target, minus its stock on hand, minus what is already on its way. Shared fairly when there is not enough | Weekly |
+| **4. How much safety stock to hold** | How much each item's sales and lead time really vary | Monthly |
+| **5. What lead time to plan with** | The typical time deliveries really take, not the time quoted | Quarterly, or when it drifts |
+
+The sums are simple. The brains earn their keep by getting the inputs right, spotting when two decisions fight, and testing each setting on past months before you use it.
+
+### What tests on made-up data showed
+
+Every comparison below is at about the same service, 98% of demand met from stock.
+
+| Decision | Finding |
+| --- | --- |
+| **Make and buy** | Planning the whole chain from store sales needed 9% less stock than each site reacting to orders from the next. Swings in raw material orders were 40% smaller |
+| **Ship** | Forgetting what was in transit more than doubled the stock |
+| **Lead time** | A supplier quoted 14 days but averaged 19. Planning with the quote, and the same weeks of cover for every item, needed 22% more stock. Padding the lead time needed 7% more |
+| **Safety stock** | Best was the textbook formula, using each item's own risk. A cleverer optimiser needed about 2% more stock, because it trusted the past too closely |
+| **A better deal** | Making that supplier half as erratic cut stock on the shelf by 16%. Making it five days faster cut it by only 5%, but also took 26% out of transit |
+
+## The data it reads
+
+Each file answers something on its own, but the big answers only appear when the files are joined by item, place and week.
+
+| File | What each row holds | What it unlocks |
+| --- | --- | --- |
+| **Sales** | Item, store, week, units | Demand, seasons, and what drives them |
+| **Stock on hand** | Item, place, week, units | Real stockouts instead of guesses: zero sales with zero stock is not zero demand |
+| **In transit** | Item, from, to, units, due date | What is already coming, so nothing is ordered twice |
+| **Lead times** | Order date, promised date, arrival date | What to plan with, and which suppliers drift |
+| **Production plan** | Item, week or month, planned units | What should arrive in the warehouse, and when |
+| **Production actual** | Item, week, units made | How much of the plan usually gets made |
+| **Raw materials** | Material, stock on hand, on order | Whether the plan can be made at all |
+
+Four more files would help, if they exist: **recipes** (how much raw material goes into each item), **costs and margins**, **factory capacity**, and **promotions**. Recipes matter most, because without them raw materials cannot be tied to products.
+
+The Librarian also checks that the files agree. Last week's stock, plus what arrived, minus what sold or shipped, should equal this week's stock. A gap means a missing record, a loss or a wrong unit.
+
+### A worked example: every file looks fine alone
+
+This is one product with made-up numbers. Stores want 100 a week. The warehouse has 180 on hand and 120 arriving in week 2. The production plan says 100 every week, and each batch takes two weeks to arrive.
+
+| Warehouse stock at the end of week | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Using the production plan | 80 | 100 | 100 | 100 | 100 | 100 |
+| Using what the factory really makes, 90% of plan | 80 | 100 | 90 | 80 | 70 | 60 |
+| Also using raw material: 420 kg left at 2 kg each | 80 | 100 | 90 | 80 | **10** | **0**, and 90 short |
+
+The raw material makes only 210 units, so it runs out in week 3, while the plan still says 100 a week. The swarm sees the empty shelf in week 1, five weeks before it happens. If the supplier needs three weeks or less, an order placed now fixes it.
+
+### Weeks and months together
+
+The swarm keeps one set of numbers in weeks and builds the months from it, so the two always agree.
+
+| Looking ahead | Works in | Decisions |
+| --- | --- | --- |
+| Next 13 weeks | Weeks | How much to ship and make, and which orders to chase |
+| 4 to 18 months | Months | Raw materials with long lead times, capacity, and safety stock settings |
+
+- **A monthly plan is never divided by four.** An average month has 4.3 weeks, so that would overstate every week by about 8%. Each item's own [weekly pattern](https://nichevo.github.io/statml-lab/#monthly-to-weekly) is used instead.
+- **A week that crosses a month end is split** by the selling days on each side.
+- **The Adder-up keeps them tied.** If the weeks and the monthly plan disagree, it shows the gap instead of hiding it.
+
 ## A worked example: one product in Store 5
 
 This item comes from the made-up test data described under the speed test. It normally sells about 24 a week, then three weeks jump out.
@@ -48,6 +121,14 @@ Not everything should be forecast. A Decider brain looks at each table, column a
 
 The explaining test was told which week to compare around. Finding that week is a job for the Profiler.
 
+### The 80/20 rule sets how much effort each item gets
+
+A few items usually make most of the money. In the test data, the top 20% of item and store pairs made 73% of sales value. The Decider uses this **Pareto rule** (the same idea as ABC classes) to share out work:
+
+- **Top items** get every method, a full review, and a story card of their own.
+- **Middle items** share one model per family and are reviewed as a group.
+- **The long tail** gets a plain average and a buffer, and is checked again when new files arrive.
+
 ## Disagreeing with the Decider
 
 Any brain can object to a decision, but it has to bring evidence, and a third brain judges it.
@@ -71,6 +152,12 @@ The test had 1,200 item and store pairs that needed four weeks of stock, and mon
 | After the Supply planner objects: at least 40% for everyone | +10.5% | **0** |
 
 No method can say which of the last two is right. The objection turns a hidden side effect into a clear choice: about 2% less profit, and no empty shelves. That is the kind of split decision you would see.
+
+This is a **Pareto front**: a curve of the best you can do on one goal for each level of the other. Any plan below the curve is simply worse, so the brains only argue about where to sit on it.
+
+![Giving everyone the first 30% costs little, the last 20% costs most of the gain](images/trade-off.png)
+
+*Average of 5 made-up datasets, four weeks of buying with 70% of the money needed*
 
 ### Do objections make the numbers better?
 
@@ -165,7 +252,7 @@ A small test swarm shows the idea runs comfortably on one PC. It used 4 CPU core
 
 *Test swarm, average of 4 made-up datasets of 1,200 series each. Job costs were known in advance here; a real swarm would estimate them from past runs.*
 
-If time grows in line with the data, 100,000 series would take about an hour on the same 4 cores without AutoARIMA.
+A full-size run is practical too. 20 stores by 1,000 items, with three years of weekly sales, took 71 seconds on the same 4 cores and about 7 GB of memory. That covered repairing the data, five quick methods and one model per family, each tested on four periods.
 
 ### What helped the forecast, and what did not
 
@@ -215,10 +302,10 @@ The [M5 competition](https://statmodeling.stat.columbia.edu/wp-content/uploads/2
 
 Start with one PC, a folder of CSV files, and the path from messy sales to explanations and forecasts you can trust. The order plan comes next, once those have earned it.
 
-1. **Version 1: decide, explain and forecast.** Librarian, Data doctor, Profiler, Decider, Explainer, Forecaster, Reviewer and Storyteller. Point it at a folder, set a time limit, and open a page of story cards: what changed, what comes next, what was repaired and what it is unsure about.
-2. **Version 2: it keeps learning.** Challenger, league table, weekly file updates and your pinned notes.
-3. **Version 3: the supply chain.** Optimiser, Supply planner, Risk checker and Adder-up, once stock, lead time and cost files are available.
-4. **Version 4: several PCs.** One PC keeps the board and the others ask it for jobs over the home or office network.
+1. **Version 1: see clearly.** Librarian, Data doctor, Profiler, Decider, Explainer, Forecaster, Reviewer and Storyteller. Point it at a folder, set a time limit, and open a page of story cards: what changed, what comes next, what was repaired, and **what will run out and when**. The run-out list joins stock, in transit, production and raw materials, as in the worked example.
+2. **Version 2: the five decisions.** Supply planner, Optimiser, Risk checker and Adder-up. It suggests what to buy, make and ship, how much safety stock to hold, and which lead times to plan with.
+3. **Version 3: it keeps learning.** Challenger, league table, weekly file updates and your pinned notes.
+4. **Version 4: several PCs.** One PC keeps the board and the others ask it for jobs over the home or office network. A full-size run already fits on one PC, so this comes last.
 
 ### How it would be built
 
@@ -240,6 +327,7 @@ Start with one PC, a folder of CSV files, and the path from messy sales to expla
 
 ### Open questions
 
-- Is your data weekly or daily, and roughly how many items and stores?
-- Do you have stock on hand and lead times, or only sales?
-- Which decision matters most: how much to order, what to stock where, or the forecast itself?
+- Is there a file of recipes that says how much raw material goes into each item?
+- Do the lead time files hold real arrival dates, or only the quoted lead time?
+- Are costs and margins available? Without them the swarm can aim for service, but not for profit.
+- What share of demand should be met from stock? The tests used 98%.

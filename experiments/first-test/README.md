@@ -10,6 +10,8 @@ python decisions.py --seeds 1           # deciding, objecting, optimising, expla
 python job_order.py --seeds 1           # does it matter which job goes first?
 ```
 
+For a full-size run of 20 stores by 1,000 items, use `python swarm.py --items 1000 --fast --no-crash`. It took 71 seconds on 4 cores and about 7 GB of memory.
+
 Add `--arima` to `swarm.py` to include AutoARIMA, which takes most of the computing time.
 
 | File | What it does |

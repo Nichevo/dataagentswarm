@@ -63,7 +63,41 @@
     "items_with_no_stock": 0,
     "units_short": 23867.7,
     "units_left": 2364.0
-   }
+   },
+   "trade_off": [
+    {
+     "minimum_percent": 0,
+     "extra_profit_percent": 19.6
+    },
+    {
+     "minimum_percent": 10,
+     "extra_profit_percent": 19.3
+    },
+    {
+     "minimum_percent": 20,
+     "extra_profit_percent": 18.7
+    },
+    {
+     "minimum_percent": 30,
+     "extra_profit_percent": 18.3
+    },
+    {
+     "minimum_percent": 40,
+     "extra_profit_percent": 16.5
+    },
+    {
+     "minimum_percent": 50,
+     "extra_profit_percent": 13.9
+    },
+    {
+     "minimum_percent": 60,
+     "extra_profit_percent": 9.8
+    },
+    {
+     "minimum_percent": 70,
+     "extra_profit_percent": -0.0
+    }
+   ]
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
@@ -150,7 +184,41 @@
     "items_with_no_stock": 0,
     "units_short": 33925.7,
     "units_left": 3135.7
-   }
+   },
+   "trade_off": [
+    {
+     "minimum_percent": 0,
+     "extra_profit_percent": 13.4
+    },
+    {
+     "minimum_percent": 10,
+     "extra_profit_percent": 12.8
+    },
+    {
+     "minimum_percent": 20,
+     "extra_profit_percent": 12.0
+    },
+    {
+     "minimum_percent": 30,
+     "extra_profit_percent": 11.0
+    },
+    {
+     "minimum_percent": 40,
+     "extra_profit_percent": 9.9
+    },
+    {
+     "minimum_percent": 50,
+     "extra_profit_percent": 8.3
+    },
+    {
+     "minimum_percent": 60,
+     "extra_profit_percent": 5.8
+    },
+    {
+     "minimum_percent": 70,
+     "extra_profit_percent": 0.0
+    }
+   ]
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
@@ -237,7 +305,41 @@
     "items_with_no_stock": 0,
     "units_short": 34719.7,
     "units_left": 2498.9
-   }
+   },
+   "trade_off": [
+    {
+     "minimum_percent": 0,
+     "extra_profit_percent": 10.1
+    },
+    {
+     "minimum_percent": 10,
+     "extra_profit_percent": 9.7
+    },
+    {
+     "minimum_percent": 20,
+     "extra_profit_percent": 9.2
+    },
+    {
+     "minimum_percent": 30,
+     "extra_profit_percent": 8.7
+    },
+    {
+     "minimum_percent": 40,
+     "extra_profit_percent": 8.0
+    },
+    {
+     "minimum_percent": 50,
+     "extra_profit_percent": 7.3
+    },
+    {
+     "minimum_percent": 60,
+     "extra_profit_percent": 5.6
+    },
+    {
+     "minimum_percent": 70,
+     "extra_profit_percent": -0.0
+    }
+   ]
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
@@ -324,7 +426,41 @@
     "items_with_no_stock": 0,
     "units_short": 48911.4,
     "units_left": 5980.8
-   }
+   },
+   "trade_off": [
+    {
+     "minimum_percent": 0,
+     "extra_profit_percent": 9.6
+    },
+    {
+     "minimum_percent": 10,
+     "extra_profit_percent": 9.3
+    },
+    {
+     "minimum_percent": 20,
+     "extra_profit_percent": 8.9
+    },
+    {
+     "minimum_percent": 30,
+     "extra_profit_percent": 8.4
+    },
+    {
+     "minimum_percent": 40,
+     "extra_profit_percent": 7.5
+    },
+    {
+     "minimum_percent": 50,
+     "extra_profit_percent": 6.5
+    },
+    {
+     "minimum_percent": 60,
+     "extra_profit_percent": 4.6
+    },
+    {
+     "minimum_percent": 70,
+     "extra_profit_percent": 0.0
+    }
+   ]
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
@@ -411,7 +547,41 @@
     "items_with_no_stock": 0,
     "units_short": 16977.2,
     "units_left": 4903.2
-   }
+   },
+   "trade_off": [
+    {
+     "minimum_percent": 0,
+     "extra_profit_percent": 12.8
+    },
+    {
+     "minimum_percent": 10,
+     "extra_profit_percent": 12.4
+    },
+    {
+     "minimum_percent": 20,
+     "extra_profit_percent": 12.0
+    },
+    {
+     "minimum_percent": 30,
+     "extra_profit_percent": 11.4
+    },
+    {
+     "minimum_percent": 40,
+     "extra_profit_percent": 10.8
+    },
+    {
+     "minimum_percent": 50,
+     "extra_profit_percent": 9.6
+    },
+    {
+     "minimum_percent": 60,
+     "extra_profit_percent": 7.2
+    },
+    {
+     "minimum_percent": 70,
+     "extra_profit_percent": 0.0
+    }
+   ]
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
