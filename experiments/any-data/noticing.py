@@ -37,11 +37,11 @@ def stretches(z):
         i = k + 1
 
 
-def surprises(y):
-    """The stretches of dates that need explaining, clearest first. `y` holds dates x things."""
+def surprises(y, around=(84, 364), unseen=0):
+    """The stretches of dates that need explaining, clearest first. `y` holds dates x things. `unseen` is for the last dates, if what is usual may not depend on them."""
     found = []
-    for days in (84, 364):                      # compared with the weeks around it, and with the year around it
-        want = expected(y, days)
+    for days in around:                         # compared with the weeks around it, and with the year around it
+        want = expected(y, days, unseen)
         off = 2 * (np.sqrt(y.clip(lower=0) + 3 / 8) - np.sqrt(want.clip(lower=0) + 3 / 8))      # fair to small counts too
         off = (off / (1.4826 * (off - off.median()).abs().median()).replace(0, np.nan)).fillna(0)
         for j, thing in enumerate(y.columns):

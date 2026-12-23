@@ -6,6 +6,7 @@ comes last. Each piece of advice is worked out as if the ones before it are foll
 
 The Reviewer did not make the advice and does not trust it. It plays the past again to see if the advice
 
+    is true                     a forecast or a lead time has to be closer to what really happened after it than before it
     helps on other weeks        its size is set on the first part of the past, and it has to help on the last part
     survives bad luck           with a forecast that is further off, trucks that are later, and another draw of which ones
     leaves nobody behind        no family, region, class or store may end up with much less than the rest
@@ -25,9 +26,10 @@ from slicing import nests
 
 LONG = 8                                                # weeks or months that something must have lasted before a setting is changed for it
 SMALL = .02                                             # weeks of stock. Less than this is not worth anyone's time
+CLOSER = .7                                             # what is put right has to be this much closer to real life than before
 RISK = .01                                              # losing this share of sales in a shortage is for a person to decide
 ORDER = ("forecast", "expect", "line", "often")         # first what is wrong, then how things are set, then what costs extra
-FACTS, FACT = ORDER[:2], .05                            # what is wrong has to be put right, unless that takes more extra stock than this
+FACTS, FACT = ORDER[:2], .15                            # what is wrong has to be put right, unless that takes more extra stock than this
 
 
 @dataclass
@@ -123,6 +125,19 @@ def recommend(learned, past, different):
     return out
 
 
+def closer_to_life(a, past, middle):
+    """How far a forecast or a lead time is from what really happened, before and after it is put right. Set on the first part of the past, and looked at on the last part."""
+    size = np.asarray(a.size(slice(0, middle), {}))[a.rows]
+    if a.kind == "forecast":
+        lean = past.forecast[a.rows][:, middle:].sum() / max(past.wanted[a.rows][:, middle:].sum(), 1e-9)
+        after = (past.forecast[a.rows][:, middle:] * size[:, None]).sum() / max(past.wanted[a.rows][:, middle:].sum(), 1e-9)
+        say = lambda x: f"{100 * abs(x - 1):.0f}% too {'high' if x > 1 else 'low'}"
+        return abs(lean - 1), abs(after - 1), f"On the last part of the past, the forecast would have been {say(after)} instead of {say(lean)}."
+    longer = [past.longer[r] for r in a.rows]
+    before, after = (np.concatenate([np.abs(x - k) for x, k in zip(longer, by)]).mean() for by in (0 * size, size))
+    return before, after, f"The plan would be {after:.1f} weeks off for a trip, instead of {before:.1f}."
+
+
 def review(learned, past, advice, labels, goal=.98):
     """Tries everything that could be wrong with each piece of advice, and gives a verdict. `goal` is the share of what customers want that they should get.
 
@@ -145,7 +160,11 @@ def review(learned, past, advice, labels, goal=.98):
     def saves(a, others, world="", weeks=slice(None)):
         return float(needs(others, world, weeks)[1] - needs(others + [a], world, weeks)[1])
 
-    now, left = replay(learned, past, **normal), list(advice)
+    now, true = replay(learned, past, **normal), {id(a): closer_to_life(a, past, middle) for a in advice if a.kind in FACTS}
+    left = [a for a in advice if a.kind not in FACTS or true[id(a)][1] < CLOSER * true[id(a)][0]]
+    for a in [a for a in left if a.kind in FACTS]:                                  # of two that put the same thing right, the one that comes closest
+        if any(b is not a and b.kind == a.kind and set(b.rows) & set(a.rows) and true[id(b)][1] < true[id(a)][1] for b in left):
+            left.remove(a)
     for a in advice:
         a.gives = now.summary(a.rows), replay(learned, past, **settings_of([a]) | (dict(safety=needs([a])[0]) if a.kind == "line" else {}), **normal).summary(a.rows)
     while left:                                                                     # what adds least goes first, until all that is left adds something
@@ -159,7 +178,8 @@ def review(learned, past, advice, labels, goal=.98):
         others, fact = [b for b in left if b is not a], a.kind in FACTS
         a.worth = saves(a, others)
         enough = -FACT if fact else max(.3 * a.worth, SMALL)                        # what is wrong has to be put right, as long as it does no harm
-        a.checks = [("adds something", a in left, f"If the rest of the list is followed as well, it saves {a.worth:.2f} weeks of stock.")]
+        a.checks = [("true", true[id(a)][1] < CLOSER * true[id(a)][0], true[id(a)][2])] if fact else []
+        a.checks += [("adds something", a in left, f"If the rest of the list is followed as well, it saves {a.worth:.2f} weeks of stock.")]
         other, bad = saves(a, others, "last", slice(0, middle)), {w: saves(a, others, w) for w in list(worlds)[2:]}
         worst = min(bad, key=lambda w: unknown(bad[w]))
         a.checks += [("other weeks", unknown(other) > enough, f"Set on the first part of the past, it saves {other:.2f} weeks on the last part."), ("bad luck", unknown(bad[worst]) > enough, f"With {worst}, it saves {bad[worst]:.2f} weeks.")]
@@ -169,7 +189,7 @@ def review(learned, past, advice, labels, goal=.98):
         again = [replay(learned, past, **settings_of([a]) | (dict(safety=needs([a])[0]) if a.kind == "line" else {}) if x else {}).summary()["served"] for x in (0, 1)]
         a.checks.append(("a shortage", again[1] > again[0] - RISK, f"With the shortage of last time in it, {100 * again[1]:.1f}% is served instead of {100 * again[0]:.1f}%."))
         failed = {name for name, fine, _ in a.checks if not fine}
-        a.verdict = "no" if failed & {"adds something", "other weeks", "bad luck"} else "your choice" if failed or a.cost else "do it"
+        a.verdict = "no" if failed & {"true", "adds something", "other weeks", "bad luck"} else "your choice" if failed or a.cost else "do it"
     good, order = [a for a in advice if a.verdict == "do it"], {"do it": 0, "your choice": 1, "no": 2}
     return sorted(advice, key=lambda a: (order[a.verdict], ORDER.index(a.kind), -unknown(a.worth))), dict(goal=goal, now=needs([])[1], then=needs(good)[1], all=needs(left)[1], dial=needs(good)[0])
 

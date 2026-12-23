@@ -15,12 +15,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from connecting import LUCK
-from noticing import expected, surprises
+from answering import shape_so_far
 from slicing import nests
 
 WORTH = .1                                              # a finding that changed by less than this is the same as before
-FAR, CLEAR = .2, LUCK + 1                               # a number has to be 20% off, and further than anything that happens in a quiet week
+FAR, CLEAR = .2, 5                                      # a number has to be 20% off, and this many times further than it usually is by chance
+WAYS = ((4, False), (8, False), (12, False), (6, True), (12, True))                         # how many dates say where something was heading, and whether it can have a direction
+LONGEST = 12                                            # only what is sudden is news. A slow drift is for the forecast
 
 
 @dataclass
@@ -63,10 +64,10 @@ def earlier(runs, date, days):
 def findings_since(now, before):
     """Which findings are new, which are over, and which became stronger or weaker? Returns them with that word, the most important first."""
     key, out = ["what", "label", "who"], []
-    was, seen = {tuple(r[k] for k in key): r for r in before.findings.to_dict("records")}, set()
+    last = lambda run: {tuple(r[k] for k in key): r for r in sorted(run.findings.to_dict("records"), key=lambda r: (r["open"], r["last"]))}      # one thing can have been different twice
+    was, seen = last(before), set()
     size = lambda r: abs(r["value"] - r["usual"])
-    for r in now.findings.to_dict("records"):
-        k = tuple(r[c] for c in key)
+    for k, r in last(now).items():
         old = was.get(k)
         seen.add(k)
         if r["open"] and (old is None or not old["open"]):
@@ -92,29 +93,120 @@ class Moved:
     size: float                                         # .5 is half as much again as expected
     score: float
     rows: np.ndarray
+    open: bool = True                                   # False if it is so long ago that it is what is usual now
 
 
-def moved(y, labels, last=8, most=5):
-    """What sells more or less than expected lately? `y` has a column for each row of the labels. Each thing is told once, where it belongs."""
-    y, out, use = y.copy(), [], {n: labels[n] for n in nests(labels)}
-    step, end = (y.index[-1] - y.index[-2]), y.index[-1]
-    while len(out) < most:
+def even(y):
+    """A scale on which luck is equally large for everything that is counted, much or little."""
+    return 2 * np.sqrt(np.maximum(y, 0) + 3 / 8)
+
+
+def headings(x, way):
+    """The level and the direction of each column of x just before every date. A way is how many dates to look back, and whether a direction counts."""
+    back, turns = way
+    past = np.lib.stride_tricks.sliding_window_view(x, back, axis=0)                        # the first one is about the dates before number `back`
+    level = past.mean(axis=2)
+    if not turns:
+        return level, np.zeros_like(level)
+    t = np.arange(back) - (back - 1) / 2
+    slope = past @ t / (t @ t)
+    rest = ((past - level[..., None] - slope[..., None] * t) ** 2).sum(axis=2) / (back - 2)
+    slope = slope * np.clip(1 - rest / (t @ t) / np.maximum(slope ** 2, 1e-12), 0, 1)               # a direction only counts as far as it is clearer than luck
+    return level + t[-1] * slope, slope
+
+
+def heading(x, s, ahead, way):
+    """What each column of x would be from date number s on, if it went on as it was. No direction goes on for ever."""
+    level, slope = (h[-1] for h in headings(x[s - way[0]:s], way))
+    return level + np.cumsum(.9 ** np.arange(ahead))[:, None] * slope
+
+
+def apart(x, k, way):
+    """How far the average of k dates was from where things were heading, for every moment in the past. The last row is about now."""
+    level, slope = (h[LONGEST - way[0]:len(x) - k + 1 - way[0]] for h in headings(x, way))
+    after = np.lib.stride_tricks.sliding_window_view(x, k, axis=0)[LONGEST:].mean(axis=2)
+    return after - level - np.cumsum(.9 ** np.arange(k)).mean() * slope
+
+
+def usual(x, k, way, last):
+    """How far that usually is, leaving out the last dates."""
+    return np.maximum(1.4826 * np.median(np.abs(apart(x, k, way)[:-last]), axis=0), np.sqrt(1 / k + 1 / way[0]))
+
+
+def best_ways(x, last):
+    """What is steady is best compared with the last few dates, and what jumps up and down with more of them. The past says which."""
+    return np.argmin([usual(x, 2, way, last) for way in WAYS], axis=0)
+
+
+def jumps(y, last):
+    """For each column: from which of the last dates on is it different from where it was heading, by how much, and how many times more than it ever is by chance?"""
+    x, n, best = even(y.to_numpy(float)), len(y), [(0, None, 0)] * y.shape[1]
+    ways = best_ways(x, last)
+    for w in np.unique(ways):
+        on = np.flatnonzero(ways == w)
+        for k in range(2, last + 1):                                                        # so many dates since it began
+            now, chance = apart(x[:, on], k, WAYS[w])[-1], usual(x[:, on], k, WAYS[w], last)
+            want = np.maximum(heading(x[:, on], n - k, k, WAYS[w]), 0) ** 2 / 4 - 3 / 8
+            for i, j in enumerate(on):
+                if abs(now[i]) / chance[i] > best[j][0]:
+                    best[j] = abs(now[i]) / chance[i], n - k, y.iloc[n - k:, j].sum() / max(want[:, i].sum(), 1e-9) - 1
+    return best
+
+
+def moved(y, labels, last=8, most=5, told=()):
+    """What sells more or less than expected lately? `y` has a column for each row of the labels. Each thing is told once, where it belongs.
+
+    `told` is what earlier runs said about this: label, who, first and size. Those come first, so that one change does not turn into
+    other news every week. After some time a change is what is usual, and then it is only remembered.
+    """
+    if len(y) < LONGEST + 2 * last:
+        return []
+    y, out, quiet, up = y.astype(float).copy(), [], set(), nests(labels)
+    y = y.div(shape_so_far(y.sum(axis=1).to_frame(), last)[:, 0], axis=0)                      # what the whole year does to everything is no news
+
+    def far(mine, first):
+        """How much more or less these rows sold than where they were heading."""
+        x, s = y.loc[:, mine].sum(axis=1).to_numpy()[:, None], y.index.searchsorted(first)
+        want = np.maximum(heading(even(x), s, len(y) - s, WAYS[best_ways(even(x), last)[0]]), 0) ** 2 / 4 - 3 / 8
+        return x[s:].sum() / max(want.sum(), 1e-9) - 1
+
+    def sudden(mine, first, size):
+        """Did it happen at once? Something that slips a little every week is for the forecast."""
+        x, s = y.loc[:, mine].sum(axis=1).to_numpy(), y.index.searchsorted(first)
+        return np.log(max(x[s:s + 2].mean(), 1e-9) / max(x[s - 2:s].mean(), 1e-9)) * np.sign(size) >= abs(np.log1p(size)) / 2
+
+    def tell(name, thing, first, size, score, still=True):
+        nonlocal y
+        mine = labels[name] == thing
+        out.append(Moved(name, thing, first, float(size), float(score), np.flatnonzero(mine), still))
+        values = y.to_numpy().copy()
+        values[np.ix_(y.index >= first, mine)] /= 1 + size
+        y = pd.DataFrame(values, y.index, y.columns)
+
+    for name, thing, first, size in sorted(told, key=lambda t: t[2]):
+        if name not in up or first <= y.index[-last - 2 * LONGEST] or not (mine := labels[name].astype(str) == str(thing)).any():
+            continue
+        if first < y.index[-last]:
+            tell(name, labels[name][mine][0], first, size, CLEAR, False)
+        elif first < y.index[-1] and (now := far(mine, first)) * size > 0 and abs(now) > FAR / 2:
+            tell(name, labels[name][mine][0], first, now, CLEAR)
+    while sum(m.open for m in out) < most:
         found = []
-        for name, group in use.items():
-            totals = y.T.groupby(group).sum().T
-            for s in surprises(totals):
-                if s.score > CLEAR and abs(s.size) >= FAR and s.last >= end - 1.5 * step and s.first > end - last * step and len(y[s.first:]) > 1:
-                    found.append((s.score, name, s))
+        for name in up:
+            totals = y.T.groupby(labels[name]).sum().T
+            found += [(score, name, thing, y.index[s], size) for thing, (score, s, size) in zip(totals, jumps(totals, last)) if score > CLEAR and abs(size) >= FAR and (name, thing) not in quiet]
         if not found:
             break
-        score, name, s = max(found, key=lambda f: f[0])
-        mine = use[name] == s.thing
-        stretch = (y.index >= s.first) & (y.index <= s.last)
-        out.append(Moved(name, s.thing, s.first, float(s.size), float(score), np.flatnonzero(mine)))
-        cells = np.ix_(stretch, mine)
-        values = y.to_numpy(float).copy()
-        values[cells] = values[cells] / (1 + s.size)
-        y = pd.DataFrame(values, y.index, y.columns)
+        score, name, thing, first, size = max(found, key=lambda f: f[0])
+        quiet.add((name, thing))
+        mine = labels[name] == thing
+        for wide in sorted(up[name], key=lambda n: -len(np.unique(labels[n]))):                             # did the rest of its family do the same? Then it is about the family
+            whole = labels[wide] == labels[wide][mine][0]
+            rest = far(whole & ~mine, first) if (whole & ~mine).any() else 0
+            if rest * size > 0 and abs(np.log1p(rest)) > abs(np.log1p(size)) / 2:
+                name, thing, mine, size = wide, labels[wide][mine][0], whole, far(whole, first)
+        if abs(size) >= FAR and sudden(mine, first, size) and not any((m.label, m.who, m.open) == (name, thing, True) for m in out):
+            tell(name, thing, first, size, score)
     return out
 
 

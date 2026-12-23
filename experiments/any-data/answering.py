@@ -254,9 +254,24 @@ def pattern(y, dates, year=None):
     return tuple(week[d.dayofweek] * np.clip(wave(d) @ year, .2, None) for d in (y.index, dates))
 
 
-def expected(y, days=AHEAD):
+def shape_so_far(y, unseen=0):
+    """The shape of the week and the year for each date of y. The last dates, if they are to be judged, may not help to work it out.
+
+    They cannot just be left out, because then there may be too little left to see the year. So they are filled in with what was usual, again and again.
+    """
+    shape = lambda x: np.clip(pattern(x, x.index[-1:])[0], .05, None)
+    if not unseen or len(y) < 3 * unseen:
+        return shape(y)
+    x = y.astype(float).copy()
+    for _ in range(5):
+        now = shape(x)
+        x.iloc[-unseen:] = now[-unseen:] * (y.iloc[-2 * unseen:-unseen] / now[-2 * unseen:-unseen]).median().to_numpy()
+    return shape(x)
+
+
+def expected(y, days=AHEAD, unseen=0):
     """The level around each date, times the shape of the week and the year. Only for looking back."""
-    shape = np.clip(pattern(y, y.index[-1:])[0], .05, None)
+    shape = shape_so_far(y, unseen)
     size = max(round(days / max(days_apart(y), 1)) | 1, 5)
     return shape * (y / shape).rolling(size, center=True, min_periods=size // 2).median()
 

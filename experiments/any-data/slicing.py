@@ -5,10 +5,10 @@ a size. Some ways fit inside each other, such as stores in regions. Others cross
 finds out which is which from the files alone, so the other brains know which groups they can look at, and a person can filter
 by them.
 
-When a number moved, the cut that tells the most is the one where a single group moved and the rest did not. Large groups
-always explain a lot, so it is not the size of the group that counts. The question is how much is left of the change if that
-group is taken out. A group that lies on a crossing, such as snacks in the north, has to explain clearly more than snacks
-alone. And what is found has to be true for both halves of the things in it.
+When a number moved, the cut that tells the most is the one where everything in one group moved alike and the rest did not. If
+only the snacks in the north moved, then all snacks together moved a bit too, and so did the whole north. But inside those two
+not everything moved alike, so they tell less. A group that lies on such a crossing has to be clearly better than one name. And
+what is found has to be true for both halves of the things in it.
 """
 from dataclasses import dataclass
 from itertools import combinations
@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 FITS = .99                                              # a few mistakes in a list do not break it
-ALONE = .6                                              # a group explains a change if at least this much of it is gone without the group
-CLEARER = .15                                           # and a crossing has to explain this much more than one name
+ALONE = .6                                              # a group explains a change if at least this much of it comes from that group alone
+CLEARER = 1.3                                           # and a crossing has to be this many times clearer than one name
 
 
 def inside(a, b):
@@ -46,14 +46,14 @@ def paths(labels):
     return [p for a in finest for p in climb(a)]
 
 
-def crossed(labels, item, most=60, least=3):
-    """Two names at once, for those that do not fit inside each other: snacks in the north. Only groups with at least a few items."""
+def crossed(labels, item, least=3, rows=20):
+    """Two names at once, for those that do not fit inside each other: snacks in the north. Only if every group has enough in it to be sure of anything."""
     up, out = nests(labels), {}
     for a, b in combinations(up, 2):
-        if b in up[a] or a in up[b] or len(np.unique(labels[a])) * len(np.unique(labels[b])) > most:
+        if b in up[a] or a in up[b] or pd.crosstab(labels[a], labels[b]).to_numpy().min() < rows:
             continue
         group = np.array([f"{x} in {y}" for x, y in zip(labels[a], labels[b])], object)
-        if pd.Series(item).groupby(group).nunique().min() >= least and pd.crosstab(labels[a], labels[b]).astype(bool).to_numpy().all():
+        if pd.Series(item).groupby(group).nunique().min() >= least:
             out[f"{a} and {b}"] = group
     return out
 
@@ -78,13 +78,16 @@ class Slice:
 def tells_most(before, after, labels, item, crossings=True):
     """Which group explains the change from `before` to `after`? Both have one number for each row."""
     before, after = np.asarray(before, float), np.asarray(after, float)
-    total, rate = before.sum(), after.sum() / max(before.sum(), 1e-9) - 1
+    total, rate = before.sum(), after.sum() / max(before.sum(), 1e-9)
     half = np.isin(item, np.unique(item)[::2])
 
-    def explains(mine, on=slice(None)):
+    def split(mine, on=slice(None)):
+        """How clear it is that this group has a rate of its own, how much of the change that explains, and the change of all others."""
         b, a, m = before[on], after[on], mine[on]
-        whole, rest = a.sum() / max(b.sum(), 1e-9) - 1, a[~m].sum() / max(b[~m].sum(), 1e-9) - 1
-        return 1 - max(rest / whole, 0) if whole else 0, rest
+        inside, rest = a[m].sum() / max(b[m].sum(), 1e-9), a[~m].sum() / max(b[~m].sum(), 1e-9)
+        own, shared = (inside - rest) * b[m].sum(), (rest - 1) * b.sum()
+        clear = 2 * sum(x * np.log(max(r, 1e-9) / max(rate, 1e-9)) for x, r in ((a[m].sum(), inside), (a[~m].sum(), rest)))
+        return clear, abs(own) / max(abs(own) + abs(shared), 1e-9), rest - 1
 
     def best(some):
         found = []
@@ -92,16 +95,15 @@ def tells_most(before, after, labels, item, crossings=True):
             for g in np.unique(group):
                 mine = group == g
                 if before[mine].sum() <= .6 * total and len(np.unique(item[~mine])) > 2:
-                    e, rest = explains(mine)
-                    found.append((min(e, 1), -mine.sum(), name, g, rest, mine))
-        return max(found, key=lambda f: f[:2], default=None)
+                    found.append((*split(mine), name, g, mine))
+        return max(found, key=lambda f: f[0], default=None)
 
     top = best({n: labels[n] for n in nests(labels)})
-    if crossings and (pair := best(crossed(labels, item))) and (top is None or pair[0] >= top[0] + CLEARER):
+    if crossings and (pair := best(crossed(labels, item))) and (top is None or pair[0] >= CLEARER * top[0]):
         top = pair
-    if top is None or top[0] < ALONE or (len(np.unique(item[top[5]])) > 3 and min(explains(top[5], half)[0], explains(top[5], ~half)[0]) < ALONE / 2):
-        return Slice("everything", "everything", 1., 1., float(total), float(after.sum()), float(rate), np.arange(len(before)))
-    e, _, name, g, rest, mine = top
+    if top is None or top[1] < ALONE or (len(np.unique(item[top[5]])) > 3 and min(split(top[5], half)[1], split(top[5], ~half)[1]) < ALONE / 2):
+        return Slice("everything", "everything", 1., 1., float(total), float(after.sum()), float(rate - 1), np.arange(len(before)))
+    _, e, rest, name, g, mine = top
     return Slice(name, g, float(e), float(before[mine].sum() / max(total, 1e-9)), float(before[mine].sum()), float(after[mine].sum()), float(rest), np.flatnonzero(mine))
 
 

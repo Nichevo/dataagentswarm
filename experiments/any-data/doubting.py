@@ -21,7 +21,10 @@ import pandas as pd
 from reading import SIGNS, dated_headings, read, read_dates, stages
 
 NEARLY = .8                                             # what is true of this share of the lines should be true of all of them
-SLIPS = (10, 100, 1000, 7, 12, 24, 60)                  # a decimal point, days for weeks, dozens for pieces, and so on
+FEW = .05                                               # unless there are too many exceptions for all of them to be mistakes
+SLIPS = {10: .4, 100: .15, 1000: .1, 7: .15, 12: .08, 24: .06, 60: .06}                     # a decimal point, days for weeks, dozens for pieces: what goes wrong, and how often
+SURE = .9                                               # below this, a value is left out and a person is asked
+TELLS = .85                                             # a number tells groups apart if this share of the things moves most like its own group
 WHOLE_COLUMN = .3                                       # if more of a column is wrong than this, it is not a few mistakes but the wrong column
 LOOKS_LIKE = str.maketrans("oOlI|", "00111")
 
@@ -61,15 +64,15 @@ def typed(column):
     return ("number", numbers, text) if numbers.notna().sum() >= NEARLY * max(text.notna().sum(), 1) else ("label", text, text)
 
 
-def step_of(amounts, share=.95):
-    """What are these amounts whole multiples of? The largest number that fits nearly all of them, or nothing if there are too few to say."""
+def step_of(amounts):
+    """What are these amounts whole multiples of? The largest number that fits nearly all of them. Nothing if there are too few to say, or if a larger one fits most of them."""
     values, times = np.unique(amounts[amounts > 0], return_counts=True)
     if times.sum() < 6 or len(values) < 3 or (values % 1).any():
         return np.nan
     for c in sorted({d for v in values[np.argsort(-times)][:3].astype(int) for d in range(1, int(v) + 1) if v % d == 0}, reverse=True):
         fits = values % c == 0
-        if times[fits].sum() >= share * times.sum() and fits.sum() >= 3:
-            return float(c)
+        if times[fits].sum() >= .7 * times.sum():
+            return float(c) if times[fits].sum() >= .95 * times.sum() and fits.sum() >= 3 else np.nan
     return np.nan
 
 
@@ -109,10 +112,10 @@ class Life:
                 name = f"“{c}” in {t.name}"
                 per = finest[c]
                 split = per.agg(["mean", "min"])
-                split["step"] = per.apply(lambda x: step_of(x.dropna().to_numpy())) if (rows[c].dropna() % 1 == 0).mean() > .98 else np.nan
-                by = list(range(len(mine)))
-                pick = lambda x: x.mode().iloc[0] if x.notna().any() else np.nan
-                out[f"what {name} is a multiple of"] = split["step"].groupby(level=by).agg(pick) if others else split["step"]
+                whole = (rows[c].dropna() % 1 == 0).mean() > .98
+                steps = lambda per: per.apply(lambda x: step_of(x.dropna().to_numpy())) if whole else per.min() * np.nan
+                split["step"], by = steps(per), list(range(len(mine)))
+                out[f"what {name} is a multiple of"] = steps(rows.groupby(mine, sort=False)[c]) if others else split["step"]
                 out[f"the usual {name}"] = split["mean"].groupby(level=by).sum() if others else split["mean"]
                 out[f"the lowest {name}"] = split["min"].groupby(level=by).median() if others else split["min"]
                 if others and len(mine) == 1:                   # one place may do things in its own way
@@ -307,30 +310,40 @@ class Doubter:
                 best = fit, exact, 1.48 * off.median()
         return best
 
-    def best_fit(self, name, c, skip=()):
-        """What says the same as this column for nearly every line? Returns its name, what it would make of each line, and how close it is."""
-        value = self.values[name, c].drop(index=list(skip), errors="ignore").astype(float)
-        exact, loose = None, None
+    def rules(self, name, c, skip=()):
+        """Everything that says the same as this column for nearly every line, the clearest first: its name, what it would make of each line, and for how many lines that is right. And the one that comes closest."""
+        value = self.values[name, c].drop(index=list(skip), errors="ignore").astype(float).reindex(self.files[name].index)
+        exact, loose = [], None
         for says, measured in self.life_of(name).items():
-            found = self.fits(value.reindex(self.files[name].index), measured.astype(float))
-            if found and found[1] >= NEARLY and (exact is None or found[1] > exact[2]):
-                exact = says, found[0], found[1], 0
-            if found and (loose is None or found[2] < loose[3]):
-                loose = says, found[0], found[1], found[2]
-        return exact or loose
+            found = self.fits(value, measured.astype(float))
+            if found is None:
+                continue
+            both = value.gt(0) & found[0].gt(0)
+            wrong = int(((np.log(value[both] / found[0][both])).abs() > .1).sum())
+            if found[1] >= NEARLY and wrong <= max(FEW * both.sum(), 2):
+                exact.append((says, *found[:2], both.sum()))
+            if loose is None or found[2] < loose[2]:
+                loose = says, found[0], found[2]
+        return sorted(exact, key=lambda r: -r[2] * r[3]), loose
+
+    def verdict(self, name, c, line, rules):
+        """What the rules say about one line. The value that most of them agree on, and the clearest rule that says so."""
+        said = [(self.tidy(name, c, should[line]), says, exact) for says, should, exact, _ in rules if np.isfinite(should.get(line, np.nan)) and should[line] > 0]
+        if not said:
+            return None, None, 0
+        value, votes = Counter(v for v, *_ in said).most_common(1)[0]
+        says, exact = next((says, exact) for v, says, exact in said if v == value)
+        return (value, says, exact) if votes > len(said) / 2 else (None, None, 0)
 
     def expected(self, name, c, line, leave=()):
         """What this cell should hold, going by real life. None if nothing says so clearly."""
         if self.kind[name, c] == "number":
-            fit = self.best_fit(name, c, skip=leave)
-            if fit and fit[2] >= NEARLY and np.isfinite(fit[1].get(line, np.nan)):
-                return self.tidy(name, c, fit[1][line]), fit[0]
+            better, says, _ = self.verdict(name, c, line, self.rules(name, c, skip=leave)[0])
+            return better, says
         elif len(self.keys) == 1 and c not in self.keys:
-            group = self.moves_like(name, c, skip=leave)
-            if group is not None and line in group.index:
-                order = group.loc[line].sort_values(ascending=False)
-                if len(order) > 1 and order.iloc[0] - order.iloc[1] > 6:
-                    return order.index[0], "how it moves"
+            best = self.closest(self.moves_like(name, c, skip=leave), line)
+            if best is not None:
+                return best, "how it moves"
         return None, None
 
     @staticmethod
@@ -349,34 +362,51 @@ class Doubter:
             return near
         return float(np.round(x)) if (values % 1 == 0).mean() > .95 else float(f"{x:.3g}")
 
+    def slip(self, name, c, value, far=None, wide=.15, fits=lambda x: True):
+        """Which slip of the pen could have made this value? The answer has to be something that this column could hold. `far` is how many times too large it seems to be, as a logarithm."""
+        held = self.values[name, c].dropna()
+        often_there = held.value_counts().loc[lambda n: n >= 2]
+        whole, there = (held % 1 == 0).all(), set(often_there.index) if often_there.sum() > len(held) / 2 else set()
+        digits = f"{value:.0f}"
+        trials = [(value / s, often) for f, often in SLIPS.items() for s in (f, 1 / f)]
+        trials += [(float(digits[:k] + digits[k + 1] + digits[k] + digits[k + 2:]), .2) for k in range(len(digits) - 1) if value % 1 == 0]
+        best = None
+        for better, often in trials:
+            off = 0 if far is None else abs(far - np.log(value / better)) / wide if better > 0 else np.inf
+            if better <= 0 or better == value or off > 6 or whole and abs(better - round(better)) > 1e-9 or not fits(better):
+                continue
+            likely = np.log(often) - min(off ** 2 / 2, 3) + (5 if better in there else 0)          # what is on many other lines is most likely what was meant
+            if best is None or likely > best[0]:
+                best = likely, float(round(better)) if whole else better, off, better in there
+        return best[1] if best and (best[2] < 2.5 or best[3]) else None
+
     def against_life(self, name):
         for c in [c for c in self.files[name] if self.kind[name, c] == "number" and c not in self.keys]:
-            fit, value = self.best_fit(name, c), self.values[name, c]
-            if fit is None:
+            (rules, loose), value = self.rules(name, c), self.values[name, c]
+            said = {line: self.verdict(name, c, line, rules) for line in value.index} if rules else {}
+            wrong = [line for line, (better, *_) in said.items() if better is not None and value[line] > 0 and abs(np.log(value[line] / better)) > .1]
+            if len(wrong) > WHOLE_COLUMN * len(value):
+                self.say(name, None, c, None, None, .9, "column", f"{len(wrong)} of {len(value)} lines do not match {rules[0][0]}")
                 continue
-            says, should, exact, spread = fit
-            off = np.log(value.where(value > 0) / should.where(should > 0))
-            if exact >= NEARLY:
-                wrong = off.abs() > .1
-                if wrong.mean() > WHOLE_COLUMN:
-                    self.say(name, None, c, None, None, .9, "column", f"{wrong.sum()} of {len(wrong)} lines do not match {says}")
-                    continue
-                for line in wrong.index[wrong]:
-                    better = self.tidy(name, c, should[line])
-                    self.say(name, line, c, value[line], better, .95, "number", f"for {round(100 * exact)}% of the lines this is {says}. Here that is {better:g}")
-                    self.put(name, line, c, better)
-            else:                                               # it only goes along with something, so only a large slip can be seen
-                far = off - off.median()
+            for line in wrong:
+                better, says, exact = said[line]
+                self.say(name, line, c, value[line], better, .95, "number", f"for {round(100 * exact)}% of the lines this is {says}. Here that is {better:g}")
+                self.put(name, line, c, better)
+            if not rules and loose:                             # it only goes along with something, so only a large slip can be seen
+                says, should, _ = loose
+                far = np.log(value.where(value > 0) / should.where(should > 0)).dropna()
+                far = far - far.median()
                 wide = max(1.48 * far.abs().median(), .15)
-                for line in far.index[(far.abs() > max(5 * wide, np.log(3)))]:
-                    slips = [s for f in SLIPS for s in (f, 1 / f) if abs(far[line] - np.log(s)) < 2.5 * wide]
-                    better = value[line] / min(slips, key=lambda s: abs(far[line] - np.log(s))) if slips else None
-                    self.say(name, line, c, value[line], better, .8 if slips else .6, "number", f"it is {np.exp(abs(far[line])):.0f} times too {'high' if far[line] > 0 else 'low'} next to {says}")
+                usual = far.abs().sort_values()
+                usual = usual.iloc[:max(int(np.ceil(.975 * len(usual))) - 1, len(usual) - 2, 1)].max()                    # nearly all lines are within this
+                for line in far.index[far.abs() > max(5 * wide, np.log(3), 2 * usual)]:
+                    better = self.slip(name, c, value[line], far[line], wide)
+                    self.say(name, line, c, value[line], better, .8 if better else .6, "number", f"it is {np.exp(abs(far[line])):.0f} times too {'high' if far[line] > 0 else 'low'} next to {says}")
                     self.put(name, line, c, better)
             zero = value.notna() & (value <= 0)
             if zero.any() and zero.mean() < .1:
                 for line in zero.index[zero]:
-                    better = self.tidy(name, c, should[line]) if exact >= NEARLY and np.isfinite(should[line]) else None
+                    better = said.get(line, (None,))[0]
                     self.say(name, line, c, value[line], better, .9, "number", "all other lines have more than 0")
                     self.put(name, line, c, better)
 
@@ -398,15 +428,35 @@ class Doubter:
                 for line in right.index[~right]:
                     self.say(name, line, b, y[line], usual[x[line]], .7, "label", f"on the other {len(groups[x[line]]) - 1} lines with {a} {x[line]} this is {usual[x[line]]}")
                     self.put(name, line, b, usual[x[line]])
+        numbers = [c for c in raw if self.kind[name, c] == "number" and c not in self.keys]
+        for a in numbers:
+            for b in [b for b in numbers if b != a]:
+                x, y = self.values[name, a], self.values[name, b]
+                both = x.index[x.gt(1) & y.gt(0) & (x % 1 == 0) & (y % 1 == 0)]
+                goes = y[both] % x[both] == 0
+                if len(both) < max(10, .8 * len(raw)) or x[both].nunique() < 3 or goes.mean() < 1 - FEW or (y[both] == x[both]).mean() > .5:
+                    continue
+                times = y[both] / x[both]
+                usual = times[goes].value_counts()
+                normal = set(usual.index[usual >= 2]) if len(usual) <= len(both) / 5 else None                                    # there are often only a few ways to do it: 12, 20 or 30 cases on a pallet
+                for line in both[~goes | ~times.isin(normal)] if normal else both[~goes]:
+                    if any((d["file"], d["line"], d["column"]) in ((name, line, a), (name, line, b)) for d in self.doubts):
+                        continue
+                    right = lambda u, v: v % u == 0 and (normal is None or v / u in normal)
+                    options = [(a, self.slip(name, a, x[line], fits=lambda u: right(u, y[line]))), (b, self.slip(name, b, y[line], fits=lambda v: right(x[line], v)))]
+                    options = [(c, v) for c, v in options if v is not None]
+                    c, better = next(((c, v) for c, v in options if v in set(self.values[name, c].drop(line))), options[0] if options else (a, None))
+                    self.say(name, line, c, self.values[name, c][line], better, .8 if better else .6, "number", f"on {'all' if goes.all() else 'nearly all'} other lines “{b}” is {'a multiple of' if normal is None else ' or '.join(f'{n:g}' for n in sorted(normal)) + ' times'} “{a}”. Here it is {times[line]:.3g} times")
+                    self.put(name, line, c, better)
 
     def moves_like(self, name, c, skip=()):
-        """How well each thing fits in each group, going by how it moves. Higher is better, and 6 more is very much better. None if this column says nothing about how things move."""
+        """How well each thing fits in each group, going by how it moves. One table for each number that tells these groups apart. Higher is better, and 6 more is very much better."""
         key, group = self.text[name, self.keys[0]], self.text[name, c].drop(index=list(skip), errors="ignore")
         sizes = group.value_counts()
         groups = sizes.index[sizes >= 3]
         if len(groups) < 2 or len(groups) > len(group) / 3 or not any(self.matches[self.keys[0]].values()):
-            return None
-        total, inside = 0, group[group.isin(groups)]
+            return []
+        out, inside = [], group[group.isin(groups)]
         for says, moves in self.life.patterns(self.matches[self.keys[0]]).items():
             moves = moves[~moves.index.duplicated()]
             moves.index = moves.index.astype(str)
@@ -416,36 +466,45 @@ class Doubter:
             for g in groups:
                 members = inside.index[(inside == g) & there.reindex(inside.index)]
                 if len(members) < 3:
-                    return None
+                    break
                 added = mine.loc[members].sum()
                 others = pd.DataFrame(np.where(np.isin(mine.index, members)[:, None], (added.to_numpy() - mine.to_numpy()) / (len(members) - 1), added.to_numpy() / len(members)), mine.index)
                 off[g] = ((mine.to_numpy() - others) ** 2).mean(axis=1)
+            if len(off) < len(groups):
+                continue
             fit = -.5 * mine.shape[1] / 2 * np.log(pd.DataFrame(off).clip(lower=1e-6))          # neighbouring weeks are alike, so they count for half
             own = fit.reindex(inside.index).to_numpy()[np.arange(len(inside)), [list(groups).index(g) for g in inside]]
-            if np.nanmean(own >= np.nanmax(fit.reindex(inside.index).to_numpy(), axis=1) - 1e-9) >= .7:                # does this number tell the groups apart at all?
-                total = total + fit.where(there)
-        return total if isinstance(total, pd.DataFrame) else None
+            if np.nanmean(own >= np.nanmax(fit.reindex(inside.index).to_numpy(), axis=1) - 1e-9) >= TELLS:             # does this number tell the groups apart at all?
+                out.append(fit.where(there))
+        return out
+
+    @staticmethod
+    def closest(fits, line, own=None):
+        """The group that this line moves like, if that is very clear and no number says otherwise. `own` is the group that it is in now."""
+        fits = [f.loc[line] for f in fits if line in f.index and f.loc[line].notna().all()]
+        if not fits:
+            return None
+        order = sum(fits).sort_values(ascending=False)
+        best, other = order.index[0], own if own in order.index else order.index[1]
+        clear = [f[best] - f[other] for f in fits]
+        return best if best != own and sum(clear) > 6 and min(clear) > -1 else None
 
     def against_group(self, name):
         """Something that moves like another group than the one it is in."""
         if len(self.keys) != 1:
             return
         for c in [c for c in self.files[name] if self.kind[name, c] == "label" and c not in self.keys]:
-            fit, group = self.moves_like(name, c), self.text[name, c]
-            if fit is None:
-                continue
-            best = fit.idxmax(axis=1, skipna=True).where(fit.notna().any(axis=1))
-            for line in fit.index[fit.notna().any(axis=1)]:
-                own = group[line]
-                if own == best[line]:
+            fits, group = self.moves_like(name, c), self.text[name, c]
+            for line in group.index if fits else []:
+                own = group[line] if isinstance(group[line], str) else None
+                best = self.closest(fits, line, own)
+                if best is None:
                     continue
-                margin = fit.loc[line].max() - (fit.loc[line, own] if own in fit else fit.loc[line].nlargest(2).iloc[-1])
-                if margin > 6:
-                    if own is None or own != own:
-                        self.fill(name, line, c, best[line], f"it moves like {best[line]}")
-                    else:
-                        self.say(name, line, c, own, best[line], .85, "group", f"it does not move like the rest of {own}. It moves like {best[line]}")
-                        self.put(name, line, c, best[line])
+                if own is None:
+                    self.fill(name, line, c, best, f"it moves like {best}")
+                else:
+                    self.say(name, line, c, own, best, .85, "group", f"it does not move like the rest of {own}. It moves like {best}")
+                    self.put(name, line, c, best)
 
     def fill(self, name, line, c, better, why):
         """A value for a cell that is empty, or that was emptied because of a mistake."""
@@ -489,7 +548,10 @@ class Doubter:
         return best
 
 
-def doubt(files):
-    """Returns the files to work with, in which mistakes are put right or left out, and a table of the mistakes."""
+def doubt(files, sure=SURE):
+    """Returns the files to work with, in which mistakes are put right or left out, and a table of the mistakes. What is not sure enough is left out until a person says what it should be."""
     found = Doubter(files)
+    for d in found.doubts:
+        if d["line"] is not None and d["better"] is not None and d["sure"] < sure and d["line"] in found.files[d["file"]].index and d["column"] in found.files[d["file"]]:
+            found.put(d["file"], d["line"], d["column"], None)
     return found.files, found.table()

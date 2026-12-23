@@ -7,12 +7,13 @@ from comparing import marks
 from connecting import Data, connect
 from doubting import doubt
 from expecting import forecasts, will_happen
+from guarding import too_far
 from explaining import came_in, labels_of, measures, reasons, remembers, who_and_when, why_empty
 from planning import facts_about, learn, place_of
 from reading import read
 from replaying import best_safety, lines_for, past_of, replay
 from sensitivity import one_at_a_time
-from slicing import cube, differs_most
+from slicing import crossed, cube, differs_most
 from tracking import Run, moved
 
 INPUTS = {"safety": ("The safety stock", .75, 1.25, "25%"), "forecast": ("The forecast", .9, 1.1, "10%"), "error": ("How far off the forecast is", .75, 1.25, "25%"), "late": ("How late trucks are", 0, 2, "never, or twice as late"),
@@ -22,7 +23,7 @@ INPUTS = {"safety": ("The safety stock", .75, 1.25, "25%"), "forecast": ("The fo
 class Findings:
     """Everything that goes on the page, worked out once. Without `full`, it is only what the next run needs to compare itself with."""
 
-    def __init__(self, files, goal=.98, full=True, used=None):
+    def __init__(self, files, goal=.98, full=True, before=None, limits=None):                            # `before` is the last run
         self.given, self.goal = files, goal
         files, self.doubts = doubt(files)                                                   # first the mistakes, so that nothing leans on them
         self.tables, today = read(files)
@@ -34,10 +35,13 @@ class Findings:
         self.size, self.count, self.date = past.wanted.mean(axis=1), len(past.dates), self.learned.sheet.dates[0]
         self.week, self.every = ("month", 3) if self.learned.step > 20 else ("week", 4)
         self.labels, self.numbers = labels_of(self.data, self.learned), measures(self.learned, past)
-        self.different = {k: who_and_when(k, *self.numbers[k], self.labels, self.item) for k in ("forecast", "sent", "late")}
-        self.moved = moved(pd.DataFrame(past.wanted.T, past.dates), self.labels)
-        self.guesses, self.best, tried, *_ = forecasts(self.data, self.found, self.learned, past, used=used, over=[d for d in self.different["forecast"] if not d.open])
+        self.corners = crossed(self.labels, self.item)                                       # two names at once, such as snacks in the north
+        self.different = {k: who_and_when(k, *self.numbers[k], self.labels | self.corners, self.item) for k in ("forecast", "sent", "late")}
+        told = [(r["label"], r["who"], r["first"], r["value"] - 1) for r in before.findings.to_dict("records") if r["what"] == "sold"] if before else ()
+        self.moved = moved(pd.DataFrame(past.wanted.T, past.dates), self.labels, told=told)
+        self.guesses, self.best, tried, *_ = forecasts(self.data, self.found, self.learned, past, used=before.used if before else None, over=[d for d in self.different["forecast"] if not d.open])
         self.off = marks(tried).set_index("forecast")["off"] if tried else None
+        self.waiting = self.wait(before, limits) if before else []
         self.after = will_happen(self.learned, past, self.guesses[self.best])
         if not full:
             return
@@ -51,13 +55,30 @@ class Findings:
         self.why = reasons(past.stock.mean(axis=1) / self.size, facts, self.item)
         self.advice, self.total = review(self.learned, past, recommend(self.learned, past, self.different), self.labels, goal)
 
+    def wait(self, before, limits=None):
+        """What is expected now, next to what was expected last time for the same weeks. If it moved too far and nothing explains it, the old number stays until a person has looked."""
+        then, guess, dates = before.ahead[before.ahead.about == "sold"], self.guesses[self.best], self.learned.sheet.dates
+        both = [i for i in range(guess.shape[1]) if dates[i] in set(then.date)]
+        if not both:
+            return []
+        old = then[then.date.isin(dates[both])].groupby(before.names).value.sum().reindex(pd.MultiIndex.from_frame(self.past.things)).to_numpy()
+        new, known = guess[:, both].sum(axis=1), np.isnan(old)
+        for m in self.moved:
+            known[m.rows] |= m.open
+        for d in self.different["forecast"]:                                                # a lean that began or ended since then is a reason too
+            known[d.rows] |= self.past.dates[d.first] >= before.date - pd.Timedelta(weeks=8) or not d.open and self.past.dates[d.last] >= before.date - pd.Timedelta(weeks=8)
+        found = too_far(np.where(np.isnan(old), new, old), new, self.labels, known, limits)
+        for _, _, change, rows in found:
+            guess[rows] /= 1 + change
+        return found
+
     def run(self):
         """What the next run needs to know about this one."""
         when, rows = self.past.dates, []
         for d in [d for found in self.different.values() for d in found]:
             rows.append(dict(what=d.measure, label=d.label, who=str(d.who), first=when[d.first], last=when[d.last], value=d.value, usual=d.rest, open=d.open))
         for m in self.moved:
-            rows.append(dict(what="sold", label=m.label, who=str(m.who), first=m.first, last=when[-1], value=1 + m.size, usual=1., open=True))
+            rows.append(dict(what="sold", label=m.label, who=str(m.who), first=m.first, last=when[-1], value=1 + m.size, usual=1., open=m.open))
         dates, n = self.learned.sheet.dates, self.after.sent.shape[1]
         names = self.past.things.columns.tolist()
         ahead = pd.concat([self.past.things.loc[np.repeat(np.arange(len(self.rows)), n)].reset_index(drop=True).assign(about=about, date=np.tile(dates[:n], len(self.rows)), value=np.round(x[:, :n], 2).ravel())
@@ -65,6 +86,10 @@ class Findings:
         lists = {t.name: self.given[t.name] for t in self.tables if t.shape == "facts"}
         advice = pd.DataFrame([dict(kind=a.kind, about=a.about, text=a.text, verdict=a.verdict, worth=round(a.worth, 3), empty=a.gives[1]["empty"], stock=a.gives[1]["stock"]) for a in getattr(self, "advice", ())])
         return Run(self.date, pd.DataFrame(rows, columns=["what", "label", "who", "first", "last", "value", "usual", "open"]), ahead, names, lists, advice, self.best)
+
+    def group(self, label):
+        """The group of each row, for one way to cut or for two at once."""
+        return self.labels[label] if label in self.labels else self.corners[label]
 
     # What each chart shows
 

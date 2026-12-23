@@ -24,6 +24,7 @@ from explaining import CAUSES, came_in, nothing_came                            
 from findings import Findings, nice                                                     # noqa: E402
 from graphs import STYLE as GRAPHS                                                      # noqa: E402
 from graphs import look, script                                                         # noqa: E402
+from guarding import Gate, Log, limits_in, may                                          # noqa: E402
 from page import STYLE, table                                                           # noqa: E402
 from replaying import WAYS, really, replay                                              # noqa: E402
 from systems import FAMILIES, SYSTEMS, Company                                          # noqa: E402
@@ -83,15 +84,16 @@ def date(d):
 
 
 def lower(name):
-    """A family in the middle of a sentence. A code stays as it is."""
-    return str(name) if any(c.isdigit() for c in str(name)) else str(name).lower()
+    """A family in the middle of a sentence. A code stays as it is, and so does a region: snacks in North."""
+    name = str(name)
+    return name if any(c.isdigit() for c in name) else name[:1].lower() + name[1:]
 
 
 class Page:
     """Turns the findings into lines. Each one opens to show its charts."""
 
-    def __init__(self, f, runs=(), later=None):             # `runs` are earlier runs. `later` is what really happened after today, if it is known
-        self.f, self.runs, self.later, self.charts = f, list(runs), later, []
+    def __init__(self, f, runs=(), later=None, gate=None, log=None):             # `runs` are earlier runs. `later` is what really happened after today, if it is known
+        self.f, self.runs, self.later, self.charts, self.gate, self.log = f, list(runs), later, [], gate, log
         self.week_ago, self.month_ago = (earlier(self.runs, f.date, d) for d in ((30, 91) if f.week == "month" else (7, 28)))
 
     def chart(self, d, note=""):
@@ -99,8 +101,9 @@ class Page:
         return f"<div class=chart data-chart={len(self.charts) - 1}></div>" + (f"<p class=quiet>{escape(note)}</p>" if note else "")
 
     def itself(self, label, who):
-        """A button to look at one group in the part of the page where everything can be filtered."""
-        return look(f"Look at {lower(who)} yourself", **{label.split(".")[-1].replace("each ", "").capitalize(): str(who)})
+        """A button to look at one group in the part of the page where everything can be filtered. A corner sets two filters."""
+        clean = lambda n: n.split(".")[-1].replace("each ", "").replace("_", " ").capitalize()
+        return look(f"Look at {lower(who)} yourself", **dict(zip(map(clean, label.split(" and ")), str(who).split(" in "))))
 
     # What changed
 
@@ -117,7 +120,7 @@ class Page:
                     continue                                                            # what became of advice is told somewhere else
                 told.add(key)
                 who, since, name = r["who"], f"since {date(r['first'])}", lower(r["who"])
-                rows = np.flatnonzero(f.labels[r["label"]] == r["who"])
+                rows = np.flatnonzero(f.group(r["label"]) == r["who"])
                 first = int(np.searchsorted(when, r["first"]))
                 band = [(first, f.count - 1, {"sold": "Sells more or less than expected", "late": "Trucks came later", "sent": "The warehouse ran short", "forecast": "The forecast is off"}[r["what"]])]
                 if r["what"] == "sold":
@@ -202,7 +205,7 @@ class Page:
                 inside += table([short.strip(), "Now", "With this alone"], [["Stock, in " + f.week + "s of sales", f"{before['stock']:.1f}", f"{after['stock']:.1f}"], ["Shelves empty", percent(before["empty"], 1), percent(after["empty"], 1)]])
             inside += f"<h3>What the Reviewer tried</h3><ul class=tried>{tried}</ul>"
             if a.kind == "forecast":
-                inside += self.itself(next(n for n, g in f.labels.items() if a.about in g), a.about)
+                inside += self.itself(next(n for n, g in (f.labels | f.corners).items() if a.about in g), a.about)
             tag = "your choice" if a.verdict == "your choice" else ""
             out.append((a.text + ".", tag, inside))
         if ask := self.ask():
@@ -288,6 +291,25 @@ class Page:
 
     # If you want more
 
+    def checked(self):
+        """What was checked before anything else looked at the files, and who decided what."""
+        gate, log = self.gate, self.log
+        out = []
+        if gate:
+            found = {c.file: c for c in gate.checks}
+            rows = [[name, f"{len(t.rows):,}", {"used": "Fine", "put right": "Put right", "held": "Not used"}[found[name].does] if name in found else "Fine", (found[name].why[0].upper() + found[name].why[1:] + ".") if name in found else ""] for name, t in gate.tables.items()]
+            held = [c for c in gate.checks if c.does == "held"]
+            text = f"All {len(rows)} files were let in" + (f". In {listed([c.file for c in gate.checks])}, something was put right first." if gate.checks else ".") if not held else f"{listed([c.file for c in held])} did not pass the first check, so last {self.f.week}'s files were used."
+            out.append((text, "", f"<p>Each new file is compared with the one of last {self.f.week}. Is it there, is it new, is it complete, is the past still the same, and are the numbers in the same units? A file that cannot be trusted waits, and the brains keep to the last good one until you have said what is right.</p>" + table(["File", "Lines", "", ""], rows, [2, 3])))
+        if log:
+            mine = [r for r in log.lines if r["when"] == log.lines[-1]["when"] and r["did"] != "looked at"]
+            alone, told, you = ([r for r in mine if r["decides"] == k] for k in ("does it", "does it and tells you", "you do it"))
+            asks = [r for r in mine if r["decides"] == "asks you first"]
+            rows = [[r["who"], r["did"][0].upper() + r["did"][1:] + " " + r["about"], {"does it": "The brains", "does it and tells you": "The brains, and they tell you", "asks you first": "You, before it is used", "you do it": "You"}[r["decides"]]] for r in mine]
+            out.append((f"The brains decided {len(alone) + len(told)} thing{'s' if len(alone) + len(told) != 1 else ''} by themselves, and leave {len(asks) + len(you)} to you.", "", "<p>They may only decide something if they are sure, and if it can be taken back. Small things are written down, and larger ones are told. Nothing ever leaves the computer or changes your planning system. You can change these limits in one small file.</p>" + table(["Who", "What", "Who decides"], rows, [1, 2]) +
+                        f"<p class=quiet>Every decision is one line in the record: when, who, what, before, after and why. It has {len(log.lines)} lines now, and {'none was changed afterwards' if log.broken() is None else f'line {log.broken() + 1} was changed afterwards'}.</p>"))
+        return out
+
     def rules(self):
         f = self.f
         said, redone = describe(f.learned, f.tables), f.learned.redone()
@@ -316,7 +338,7 @@ class Page:
         body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>" + part("What changed", self.changes() if self.runs else []) + part("What to do", self.to_do() + self.followed()) + \
             part("What is going on", [self.empty(), self.ahead(), self.relation(), self.matters()])
         body += f"<h2>Look for yourself</h2><details open><summary>Filter and cut all the numbers in any way the files know</summary><div class=more>{self.chart(self.f.everything()).replace('class=chart', 'class=" chart explore"'.replace(' chart', 'chart'))}</div></details>"
-        body += part("If you want more", [self.mistakes(), self.rules(), self.trust(truth)])
+        body += part("If you want more", [*self.checked(), self.mistakes(), self.rules(), self.trust(truth)])
         inside = json.dumps(self.charts, default=float, separators=(",", ":")).replace("</", "<\\/")
         return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{STYLE}{MORE_STYLE}</style></head><body><main>{body}</main><script type=application/json id=data>{inside}</script><script>{script(CHARTS)}</script></body></html>"
 
@@ -324,6 +346,25 @@ class Page:
 def text(files):
     """As if they were read from .csv files."""
     return {k: t.astype(str).replace({"nan": None, "NaT": None}) for k, t in files.items()}
+
+
+def write_down(log, gate, f, before, limits):
+    """Everything that was decided in this run, and who has the last word."""
+    from functools import partial
+    add = partial(log.add, when=f"{f.date:%Y-%m-%d}")
+    add("Guard", "looked at", f"{len(gate.tables)} files")
+    for c in gate.checks:
+        add("Guard", {"held": "set aside", "put right": "put right"}[c.does], f"the file {c.file}", why=c.why, decides="does it and tells you")
+    for d in f.doubts.itertuples():
+        say = lambda v: "nothing" if v is None or v != v else f"{v:g}" if isinstance(v, float) else str(v)
+        what, about = {"twice": ("took out", f"the second line of {d.about} in {d.file}"), "missing": ("added", f"{d.about} to {d.file}")}.get(d.kind) or \
+            (("changed", f"the {d.column} of {d.about} in {d.file} from {say(d.value)} to {say(d.better)}") if d.better is not None and d.sure >= limits["sure"] else ("left out", f"the {d.column} of {d.about} in {d.file}"))
+        add("List checker", what, about, before=say(d.value), after=say(d.better), why=d.why, decides=may(d.part, d.sure, limits=limits))
+    if before is None or before.used != f.best:
+        add("Forecaster", "now uses" if before else "uses", {"given": "the forecast in the files", "corrected": "the forecast in the files, corrected", "their own": "its own forecast"}.get(f.best, "halfway between the forecast in the files and its own"), before=before.used if before else "", after=f.best, why="it was the closest on earlier weeks", decides="does it and tells you")
+    for a in getattr(f, "advice", ()):
+        no = next((words for _, fine, words in a.checks if not fine), "")
+        add("Reviewer", "turned down" if a.verdict == "no" else "let through", f"“{a.text}”", before=f"{a.gives[0]['stock']:.2f}", after=f"{a.gives[1]['stock']:.2f}", why=no or a.because, decides="does it" if a.verdict == "no" else "you do it")
 
 
 # What happens to the company while time moves on: somebody puts the forecast of one family right, trucks to another store become late, and one item suddenly sells twice as much
@@ -340,27 +381,30 @@ def main():
     args = parser.parse_args()
     folder, changes = args.out / args.system.replace(" ", "-"), () if args.still else STORY
     folder.mkdir(parents=True, exist_ok=True)
-    runs = []
-    for now in (-4, -1):                                                                    # what the brains thought a month ago and a week ago
-        run = Findings(text(Company(args.system, args.seed, now=now, changes=changes).files(hide=False)), full=False, used=runs[-1].used if runs else None).run()
-        run.save(folder / "runs")
-        runs.append(run)
-    company = Company(args.system, args.seed, changes=changes)
-    files = text(company.files(hide=False))
-    if not args.still:                                                                      # somebody makes two mistakes in the list of items
-        t = files["items"]
-        line = t.index[t["item"] == "1084"][0]
-        t.loc[line, "case"] = str(int(t.loc[line, "case"]) * 10) if "case" in t else None
-        files["items"] = pd.concat([t, t[t["item"] == "1147"]], ignore_index=True)
-    f = Findings(files, used=runs[-1].used)
-    f.run().save(folder / "runs")
+    (folder / "record.csv").unlink(missing_ok=True)
+    limits, log, runs, good = limits_in(folder), Log(folder / "record.csv"), [], None
+    for now in (-4, -1, 0):                                                                 # a month ago, a week ago and today
+        company = Company(args.system, args.seed, now=now, changes=changes)
+        files = text(company.files(hide=False))
+        if now == 0 and not args.still:                                                     # the newest shipments are in their file twice, and somebody makes two mistakes in the list of items
+            t, items = files["shipments"], files["items"]
+            files["shipments"] = pd.concat([t, t[t["left"] > str(f.past.dates[-1])]], ignore_index=True)
+            line = items.index[items["item"] == "1084"][0]
+            items.loc[line, "case"] = str(int(items.loc[line, "case"]) * 10) if "case" in items else None
+            files["items"] = pd.concat([items, items[items["item"] == "1147"]], ignore_index=True)
+        gate = Gate(files, good, limits)
+        f, good = Findings(gate.use, full=now == 0, before=runs[-1] if runs else None), gate.use
+        write_down(log, gate, f, runs[-1] if runs else None, limits)
+        runs.append(f.run())
+        runs[-1].save(folder / "runs")
+    runs.pop()
     kept = company.system.times[0]
     mine = np.array([(int(i) - 1000) // 7 * len(company.region) + int(p[1:]) - 1 for i, p in zip(f.item, f.place)])
     later = {k: np.array([w[k] for w in company.past[kept:]]).T[mine] for k in ("stock", "sent")}
     late = [f"S{k + 1:02d}" for k in np.flatnonzero(company.late)]
     truth = f"the forecast of {FAMILIES[company.high].lower()} is {lean_words(company.wrong[company.high])}, that of {FAMILIES[company.low].lower()} {'was' if changes else 'is'} {lean_words(company.wrong[company.low])}{' until 23 February' if changes else ''}, " + (f"trucks to {listed(late)} take a {f.week} longer, " if late else "") + \
-        f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s." + (" Since 27 April, trucks to S07 are a week late too. Item 1210 sells twice as much since 18 May. And two mistakes were put in the list of items." if changes else "")
-    page = Page(f, runs, later).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
+        f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s." + (" Since 27 April, trucks to S07 are a week late too. Item 1210 sells twice as much since 18 May. The shipments of the last week are in their file twice, and two mistakes were put in the list of items." if changes else "")
+    page = Page(f, runs, later, gate, log).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
     (folder / "page.html").write_text(page)
     print(f"Open {folder / 'page.html'}")
 

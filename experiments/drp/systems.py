@@ -153,7 +153,7 @@ class Company:
         self.shops = dict(safety=np.ceil(usual * rng.uniform(1, 2.5, len(item)) * lead[store] ** .5) if system.line in ("safety", "highest") else 0. * usual,
                           keep=np.array(system.keep)[self.abc[item]], lead=lead[store], every=np.array(system.trucks)[self.region[store]],
                           size=self.case[item].astype(float), least=3. * self.case[item] * system.least)
-        self.shops |= dict(safety=self.shops["safety"] * safety, keep=self.shops["keep"] * safety, lead=self.shops["lead"] + truck, every=self.shops["every"] * often,
+        self.shops |= dict(safety=self.shops["safety"] * safety, keep=self.shops["keep"] * safety, lead=self.shops["lead"] + truck, every=np.maximum(np.round(self.shops["every"] * often), 1).astype(int),
                            size=self.shops["size"] * size, least=self.shops["least"] * size)
         if line is not None:
             self.system = system = replace(system, line="safety", fill=1.)
