@@ -1,0 +1,95 @@
+The story as it is: 276 of 306 lines passed, 18 were replaced by a simpler one, and 12 were left out
+Mistakes put in on purpose: 2036 of 2055 caught
+  another size                  436 of 447
+  another thing                 163 of 169
+  a number out of nowhere       276 of 276
+  the other way round           347 of 347
+  other weeks                   199 of 201
+  another reason                 68 of 68
+  a total counted twice         144 of 144
+  two groups mixed up            21 of 21
+  a forecast changed later      112 of 112
+  results of four weeks ago     270 of 270
+
+Not caught
+  another size: In the week of 13 Apr 2026, materials (kilos) of material M09 came out about 90% higher than expected. It follows from another number: production (made) was higher too.
+  another size: In the 2 weeks from 30 Mar 2026, materials (kilos) of material M09 came out about 99% higher than expected. It follows from another number: production (made) was higher too.
+  another size: In the 3 weeks from 20 Apr 2026, materials (kilos) of material M10 came out about 64% higher than expected. It follows from another number: production (made) was higher too.
+  another thing: In the 3 weeks from 20 Apr 2026, materials (kilos) of material M09 came out about 40% higher than expected. It follows from another number: production (made) was higher too.
+  another size: In the 7 days from 6 Apr 2026, beds (occupied) came out about 6% lower than expected, and nothing in the files explains it.
+  another size: In the 2 weeks from 8 Jun 2026, operations (done) of kind OP20 came out about 26% lower than expected, and nothing in the files explains it.
+  another size: In the week of 13 Apr 2026, operations (done) of kind OP20 came out about 18% lower than expected, and nothing in the files explains it.
+  another thing: In the 9 weeks from 27 Apr 2026, logins of product P3 came out about 11% lower than expected, and nothing in the files explains it.
+  another size: In the 6 weeks from 18 May 2026, requests of server srv-d came out about 18% lower than expected, and nothing in the files explains it.
+  another thing: In the 9 weeks from 27 Apr 2026, logins of product P3 came out about 17% lower than expected, and nothing in the files explains it.
+  another size: In the 8 weeks from 4 May 2026, logins of product P8 came out about 24% higher than expected, and nothing in the files explains it.
+  another thing: In the 3 days from 7 May 2026, van moves (bikes) of origin 507 came out about 100% lower than expected, and nothing in the files explains it.
+  another thing: In the 2 days from 27 Jun 2026, van moves (bikes) of origin 505 came out about 100% lower than expected, and nothing in the files explains it.
+  other weeks: In the 70 days from 9 Feb 2026, milk (litres) of herd 6 came out about 11% lower than expected, and nothing in the files explains it.
+  another thing: In the 70 days from 20 Apr 2026, milk (litres) of herd 4 came out about 11% lower than expected, and nothing in the files explains it.
+  other weeks: In the week of 13 Apr 2026, clubs (came) of club 9 came out about 103% higher than expected. That was the plan: clubs (booked) was higher too.
+  another size: In the week of 15 Jun 2026, clubs (came) of club 5 came out about 154% higher than expected. That was the plan: clubs (booked) was higher too.
+  another size: In the 3 weeks from 18 May 2026, clubs (came) of club 5 came out about 88% higher than expected. That was the plan: clubs (booked) was higher too.
+  another size: In the 2 weeks from 30 Mar 2026, clubs (came) of club 1 came out about 110% higher than expected. That was the plan: clubs (booked) was higher too.
+
+Not agreed with
+  In the 4 weeks from 18 May 2026, materials (kilos) of material M11 came out about 49% higher than expected. It follows from another number: production (made) was higher too.
+      next to the dates around it, it was +85%
+  In the 4 weeks from 1 Jun 2026, chemicals (kilos) of chemical alum came out about 15% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +9%
+  In the 10 weeks from 9 Feb 2026, logins of product P9 came out about 17% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +31%
+  In the 11 weeks from 9 Feb 2026, requests of server srv-f came out about 16% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +29%
+  On 22 May 2026, van moves (bikes) of origin 503 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  In the 3 days from 20 Apr 2026, van moves (bikes) of origin 502 came out about 344% higher than expected. It may come back every year: the same happened a year earlier.
+      next to the dates around it, it was +163%
+  In the 2 days from 13 Jun 2026, van moves (bikes) of origin 502 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  In the 2 days from 6 Jun 2026, van moves (bikes) of origin 502 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  In the 2 days from 18 Apr 2026, van moves (bikes) of origin 502 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  On 2 May 2026, van moves (bikes) of origin 502 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  On 16 May 2026, van moves (bikes) of origin 502 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  In the 2 days from 4 Jun 2026, van moves (bikes) of origin 502 came out about 195% higher than expected. It may come back every year: the same happened a year earlier.
+      a year earlier it was +6%
+  In the 2 days from 22 May 2026, van moves (bikes) of origin 502 came out about 186% higher than expected. It may come back every year: the same happened a year earlier.
+      "the same happened a year earlier" cannot be checked (ValueError)
+  In the 2 days from 16 Apr 2026, van moves (bikes) of origin 502 came out about 139% higher than expected. It may come back every year: the same happened a year earlier.
+      next to the dates around it, it was +593%; "the same happened a year earlier" cannot be checked (ValueError)
+  On 21 Apr 2026, hires (taken) came out about 215% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +68%
+  On 21 Apr 2026, hires (returned) came out about 215% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +68%
+  In the 5 days from 7 Jun 2026, van moves (bikes) of origin 503 came out about 255% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +534%
+  On 3 May 2026, van moves (bikes) of origin 503 came out about 234% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +89%
+  In the 3 days from 2 Jun 2026, van moves (bikes) of origin 503 came out about 127% higher than expected, and nothing in the files explains it.
+      "about 127% higher than expected" cannot be checked (ValueError)
+  On 24 Jun 2026, van moves (bikes) of origin 503 came out about 124% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +61%
+  On 2 May 2026, van moves (bikes) of origin 503 came out about 100% lower than expected, and nothing in the files explains it.
+      "about 100% lower than expected" cannot be checked (ValueError)
+  On 15 Jun 2026, van moves (bikes) of origin 503 came out about 61% higher than expected, and nothing in the files explains it.
+      "about 61% higher than expected" cannot be checked (ValueError)
+  On 25 Jun 2026, van moves (bikes) of origin 503 came out about 100% lower than expected. It may come back every year: the same happened a year earlier.
+      "the same happened a year earlier" cannot be checked (ValueError)
+  On 1 Jun 2026, van moves (bikes) of origin 503 came out about 100% lower than expected. It may come back every year: the same happened a year earlier.
+      "about 100% lower than expected" cannot be checked (ValueError); "the same happened a year earlier" cannot be checked (ValueError)
+  On 28 May 2026, van moves (bikes) of origin 503 came out about 100% lower than expected. It may come back every year: the same happened a year earlier.
+      "the same happened a year earlier" cannot be checked (ValueError)
+  In the 4 days from 18 Jun 2026, van moves (bikes) of origin 503 came out about 42% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +103%
+  On 14 May 2026, van moves (bikes) of origin 505 came out about 466% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +186%
+  In the 78 days from 12 Apr 2026, milk (litres) of herd 4 came out about 12% lower than expected, and nothing in the files explains it.
+      next to the dates around it, it was -23%
+  In the 6 days from 23 Jun 2026, milk (litres) of herd 3 came out about 12% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +5%
+  In the 15 days from 5 Jun 2026, milk (litres) of herd 3 came out about 10% higher than expected, and nothing in the files explains it.
+      next to the dates around it, it was +5%

@@ -1,0 +1,44 @@
+without: 16 businesses, 208 runs
+  a run takes 4.8 s, and the memory has 23 lines
+  the method changes 4.04 times a year for each number
+  promised miss 11.6%, real miss 9.6%, leaning 5.3%
+  right beliefs in use 189, wrong ones 1, right ones lost 0
+
+with: 16 businesses, 208 runs
+  a run takes 1.1 s, and the memory has 23 lines
+  the method changes 0.46 times a year for each number
+  promised miss 10.0%, real miss 9.9%, leaning 5.6%
+  right beliefs in use 186, wrong ones 2, right ones lost 0
+  only the last 6 months of files, with the memory: miss 9.5%, right beliefs 186, wrong 2 (with all files: miss 9.0%)
+  only the last 6 months of files, without the memory: miss 12.9%, right beliefs 166, wrong 6
+  only the last 3 months of files, with the memory: miss 9.6%, right beliefs 186, wrong 2 (with all files: miss 9.0%)
+  only the last 3 months of files, without the memory: miss 15.4%, right beliefs 149, wrong 7
+
+wrong: 16 businesses, 208 runs
+  a run takes 1.8 s, and the memory has 27 lines
+  the method changes 0.58 times a year for each number
+  promised miss 11.4%, real miss 12.5%, leaning 8.1%
+  right beliefs in use 187, wrong ones 8, right ones lost 0
+  119 wrong beliefs put in. Still believed after each run: 90, 90, 20, 18, 18, 18, 14, 13, 13, 12, 13, 11
+
+changed: 16 businesses, 208 runs
+  a run takes 1.5 s, and the memory has 24 lines
+  the method changes 0.78 times a year for each number
+  promised miss 12.2%, real miss 14.2%, leaning 7.7%
+  right beliefs in use 140, wrong ones 7, right ones lost 44
+  45 beliefs stopped being true. Still used after each run: 43, 40, 18, 12, 9, 7, 5, 5, 4
+
+back: 16 businesses, 208 runs
+  a run takes 1.4 s, and the memory has 24 lines
+  the method changes 0.76 times a year for each number
+  promised miss 11.9%, real miss 12.8%, leaning 6.6%
+  right beliefs in use 175, wrong ones 18, right ones lost 11
+  45 beliefs stopped being true. Still used after each run: 45, 42, 21, 15, 18, 32, 37, 36, 36
+
+person: 16 businesses, 208 runs
+  a run takes 1.5 s, and the memory has 22 lines
+  the method changes 0.77 times a year for each number
+  promised miss 11.7%, real miss 11.2%, leaning 6.2%
+  right beliefs in use 139, wrong ones 1, right ones lost 47
+  deleted: 32, still so after a year: 32
+  corrected: 29, still so after a year: 29
