@@ -1,19 +1,20 @@
 """Two questions, asked of everything: what comes next, and how long will it take?
 
 Every answer is reviewed in the same way. Go back to an earlier day, hide everything after it,
-let each tool answer, and compare with what really happened. The simplest tool keeps the job
-unless another one clearly does better.
+let each tool answer, and compare with what really happened. A tool is marked on how far off it was,
+and on whether it always leaned the same way. The simplest tool keeps the job unless another one
+clearly does better.
 """
 from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 
-from connecting import Data, learn_mix
+from connecting import Data, learn_mix, moves
 from reading import AHEAD, stages
 
 MONTH = 28                                      # days
-CLEARLY = .98                                   # a new tool must cut the miss by at least 2%
+CLEARLY = .98                                   # a new tool must score at least 2% better
 EVERY_YEAR = "what comes back every year"
 
 
@@ -100,10 +101,11 @@ def how_long_tools(t, groupings):
 
 
 def late_by(t, past, day, answer):
-    """Days between the expected and the real end, for everything unfinished on that day."""
+    """Days from the real to the expected end, for everything unfinished on that day. Below zero is too early."""
     end = stages(t)[-1]
     real = (t.rows.loc[past.rows.index, end] - day).dt.days.to_numpy(float)
-    return np.abs(np.maximum(answer, 1) - real)[past.rows[end].isna().to_numpy() & ~np.isnan(real)]
+    off = (np.maximum(answer, 1) - real)[past.rows[end].isna().to_numpy()]
+    return off[~np.isnan(off)]
 
 
 def how_long(data, name):
@@ -117,17 +119,29 @@ def how_long(data, name):
             continue                                            # too few have finished to learn from
         for tool, ask in tools.items():
             wrong.setdefault(tool, []).append(late_by(now, t, day, ask(t, day)))
-    scores = {tool: np.nanmean(np.concatenate(w)) for tool, w in wrong.items() if any(map(len, w))}
+    scores = {tool: score(np.abs(off), off) for tool, w in wrong.items() if len(off := np.concatenate(w))}
     return pick(scores or {next(iter(tools)): 0}), tools, now
 
 
-def pick(wrong):
+def score(miss, lean):
+    """How far off, plus how far it leans the same way time after time. Misses that cancel out are only counted once. Lower is better."""
+    return np.mean(miss) + abs(np.mean(lean))
+
+
+def pick(scores):
     """The simplest tool, unless a later one clearly does better."""
-    best = next(iter(wrong))
-    for tool, w in wrong.items():
-        if w < CLEARLY * wrong[best]:
+    best = next(iter(scores))
+    for tool, s in scores.items():
+        if s < CLEARLY * scores[best]:
             best = tool
     return best
+
+
+def promise(marks):
+    """How far off the chosen tool will be. Each earlier day in turn is kept apart: choose on the other days, and mark on that one."""
+    days = len(next(iter(marks.values())))
+    chosen = [pick({tool: score(*np.transpose(m[:d] + m[d + 1:])) for tool, m in marks.items()}) if days > 1 else next(iter(marks)) for d in range(days)]
+    return np.mean([marks[tool][d][0] for d, tool in enumerate(chosen)])
 
 
 # What comes next?
@@ -174,7 +188,7 @@ def comes_back(y, dates):
 
 
 def moved_by(data, n, driver, slope, y):
-    """The effect of an outside influence, as a factor for each date and thing in y."""
+    """The effect of an outside influence, as a factor for each date and thing in y. `n` and `driver` name their things in the same way."""
     x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))), y.index, average=True)
     names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
     x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
@@ -189,7 +203,7 @@ class Forecaster:
     """Answers "what comes next?" for any number, using its own past and anything it is connected to."""
 
     def __init__(self, data, found):
-        self.data, self.found, self.picks, self.known, self.past = data, found, {}, {}, {}
+        self.data, self.found, self.picks, self.known, self.past, self.promised = data, found, {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
         y = data.wide(n, grid)
@@ -217,7 +231,7 @@ class Forecaster:
             shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
         shared["each one"] = np.arange(y.shape[1])
         for name, group in shared.items():
-            tools[", with ".join([f"pattern of {name}", *(str(k[0]) for k in known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
+            tools[", with ".join([f"pattern of {name}", *(str(k[0] if k != EVERY_YEAR else k) for k in known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
         if n in self.found["plan"]:
             tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
         if n in self.found["mix"]:
@@ -264,23 +278,21 @@ class Forecaster:
 
     def could_matter(self, n):
         """What comes back every year, and whatever moves this number, or its total over some of its things, and is known in advance."""
-        out = [(EVERY_YEAR, 0.)]
-        for number, drivers in self.found["driver"].items():
-            if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things):
-                out += [(replace(driver, things=number.things), slope) for _, slope, driver in drivers
-                        if self.data.tables[driver.table].kind[driver.column] == "ahead"]
-        return out
+        return [EVERY_YEAR] + [
+            (driver, number) for number, drivers in self.found["driver"].items() for _, _, driver in drivers
+            if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things)
+            and self.data.tables[driver.table].kind[driver.column] == "ahead"]
 
     def shaped(self, data, n, y, dates, group, known=()):
         """The recent average, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
         effect = pd.DataFrame(1., y.index.union(dates), y.columns)
-        for driver, slope in known:
-            if driver != EVERY_YEAR:
-                effect = effect * moved_by(data, n, driver, slope, effect)
+        for driver, number in [k for k in known if k != EVERY_YEAR]:
+            slope = moves(data, driver, number, sure=False)[1]          # learned again, from this data only
+            effect = effect * moved_by(data, n, replace(driver, things=number.things), slope, effect)
         y = y / effect.loc[y.index]
         past, future = pattern(y.T.groupby(group).sum().T, dates)
         past, future = past[:, group], future[:, group]
-        if (EVERY_YEAR, 0.) in known:
+        if EVERY_YEAR in known:
             past, future = (shape * back[:, None] for shape, back in zip((past, future), comes_back(y, dates)))
         return pd.DataFrame(recent(y / past.clip(.05), data.tables[n.table].step).to_numpy() * future, dates, y.columns) * effect.loc[dates]
 
@@ -335,37 +347,43 @@ class Forecaster:
         """Start with the simple tools. Then take one more thing into account at a time, for as long as that clearly helps."""
         if n not in self.picks:
             self.picks[n] = "recent average"                    # until the review is done, so that two numbers never wait for each other
-            first, better = self.review(n, (), (3 * AHEAD, 2 * AHEAD, AHEAD)), True
-            best = pick(first or {next(iter(self.tools(self.data, n, self.dates(self.data, n)))): 0})
-            wrong = self.review(n)
-            known, could = (), self.could_matter(n) if wrong else []
+            marks, known, better = self.review(n), (), True
+            scores = lambda some, last=0: {tool: score(*np.transpose(m[-last:])) for tool, m in some.items()}
+            best = pick(scores(marks, 3) or {next(iter(self.tools(self.data, n, self.dates(self.data, n)))): 0})
+            could = self.could_matter(n) if marks else []
             while better:
                 better = False
                 for one_more in [k for k in could if k not in known]:
-                    trial = {tool: w for tool, w in self.review(n, (*known, one_more)).items() if tool not in wrong}
-                    tool = min(trial, key=trial.get)
-                    if trial[tool] < CLEARLY * wrong[best]:
-                        better, best, wrong, now = True, tool, wrong | trial, (*known, one_more)
+                    trial = self.review(n, (*known, one_more))
+                    tool = pick(scores(trial))
+                    marks |= trial
+                    if scores(marks)[tool] < CLEARLY * scores(marks)[best]:
+                        better, best, now = True, tool, (*known, one_more)
                 known = now if better else known
-            self.picks[n], self.known[n] = best, known
+            self.picks[n], self.known[n], self.promised[n] = best, known, promise(marks) if marks else np.nan
         return self.picks[n]
 
-    def review(self, n, known=(), backs=(364, 3 * AHEAD, 2 * AHEAD, AHEAD)):
-        """The average miss of every tool on three earlier days, and on this day a year ago: what only happens in August can only be tested in August."""
-        wrong, dates = {}, self.data.wide(n).dropna(how="all").index
-        for back in backs:
+    def review(self, n, known=()):
+        """The miss and the lean of every tool, on this day a year ago and on three later days. Everything after each day is hidden.
+
+        What only happens in August can only be tested in August. That is what the first day is for.
+        """
+        marks, dates = {}, self.data.wide(n).dropna(how="all").index
+        for back in (364, 3 * AHEAD, 2 * AHEAD, AHEAD):
             day = self.data.today - pd.Timedelta(days=back)
             if (dates <= day).sum() < 8 or back == 364 and (day - dates[0]).days < 350:
                 continue                                        # too little history to go back this far
-            past = self.past.setdefault(day, as_at(self.data, day))
+            if day not in self.past:
+                self.past[day] = as_at(self.data, day)
+            past = self.past[day]
             for tool, ask in self.tools(past, n, self.dates(past, n), known).items():
                 if not known or tool.startswith("pattern of "):
-                    wrong.setdefault(tool, []).append(self.miss(self.data, n, ask()))
-        usable = self.tools(self.data, n, self.dates(self.data, n), known)
-        return {tool: np.mean(w) for tool, w in wrong.items() if tool in usable}
+                    marks.setdefault(tool, []).append(self.mark(self.data, n, ask()))
+        usable, most = self.tools(self.data, n, self.dates(self.data, n), known), max(map(len, marks.values()), default=0)
+        return {tool: m for tool, m in marks.items() if tool in usable and len(m) == most}
 
-    def miss(self, data, n, forecast):
-        """The share missed: over blocks of four weeks for amounts, and step by step over four weeks for levels."""
+    def mark(self, data, n, forecast):
+        """The share missed, and the share too high or too low overall: over blocks of four weeks for amounts, and step by step over four weeks for levels."""
         real = data.wide(n).reindex(index=forecast.index, columns=forecast.columns)
         step = data.tables[n.table].step
         if data.tables[n.table].kind[n.column] == "level":
@@ -374,4 +392,5 @@ class Forecaster:
         elif step < MONTH:
             blocks = np.arange(len(forecast)) // round(MONTH / step)
             forecast, real = forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
-        return np.nansum(np.abs(forecast - real)) / max(np.nansum(np.abs(real)), 1e-9)
+        off, all_ = (forecast - real).to_numpy(), max(np.nansum(np.abs(real)), 1e-9)
+        return np.nansum(np.abs(off)) / all_, np.nansum(off) / all_

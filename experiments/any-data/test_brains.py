@@ -169,11 +169,12 @@ def marked(files, truth, shown, key, clock=None):
     for n in data.numbers("amount", "level"):
         tools = ask.tools(data, n, ask.dates(data, n))
         simple = next(iter(tools))
-        nexts[real(n)] = dict(tool=plain(ask.pick(n)), miss=ask.miss(full, n, ask.answer(data, n)), simple=ask.miss(full, n, tools[simple]()))
+        (miss, lean), (simple_miss, simple_lean) = ask.mark(full, n, ask.answer(data, n)), ask.mark(full, n, tools[simple]())
+        nexts[real(n)] = dict(tool=plain(ask.pick(n)), miss=miss, lean=lean, promised=ask.promised[n], simple=simple_miss, simple_lean=simple_lean)
     for t in tables:
         if t.shape == "events" and len(stages(t)) > 1:
             tool, tools, now = how_long(data, t.name)
-            off = {k: late_by(full.tables[t.name], now, today, v(now, today)).mean() for k, v in tools.items()}
+            off = {k: np.abs(late_by(full.tables[t.name], now, today, v(now, today))).mean() for k, v in tools.items()}
             waits[key[t.name][0]] = dict(tool=plain(tool), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
     words = lambda some: [" ".join(x) for x in some]
     return dict(columns=dict(total=columns, asked=asked, open=left_open, wrong=wrong),

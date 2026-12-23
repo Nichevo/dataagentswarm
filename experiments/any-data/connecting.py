@@ -74,6 +74,9 @@ class Data:
 
     def wide(self, number, grid=None, late=False, average=False):
         """Dates x things, added up or averaged. On another grid, each date belongs to the step it falls in, or with `late`, to the next one."""
+        made, asked = self.__dict__.setdefault("made", {}), (number, average)
+        if grid is None and asked in made:                      # already worked out once
+            return made[asked].copy()
         t = self.tables[number.table]
         rows = t.rows[t.rows[number.when].notna()]
         value = rows[number.column] if number.column else pd.Series(1., rows.index)
@@ -86,6 +89,8 @@ class Data:
         table = value.groupby([when.to_numpy(), *keys])
         table = table.mean() if average else table.sum(min_count=1)
         table = table.unstack(list(range(1, len(keys) + 1))) if keys else table.to_frame("all")
+        if grid is None:
+            made[asked] = table.copy()
         return table if grid is None else table.reindex(grid)
 
 
@@ -194,8 +199,11 @@ def unusual(x, step):
     return x - x.rolling(9, center=True, min_periods=5).mean()
 
 
-def moves(data, driver, number):
-    """Are the two unusual at the same times? They must line up far better on the right dates than they do on wrong ones."""
+def moves(data, driver, number, sure=True):
+    """Are the two unusual at the same times? To be `sure`, they must line up far better on the right dates than they do on wrong ones.
+
+    Returns how well they line up, and how much 1 more of the driver adds to the number, as a share of its average.
+    """
     steps = [max(data.tables[n.table].step, 1) for n in (driver, number)]
     grid = data.grid(driver) if steps[0] >= steps[1] else data.grid(number)
     grid = grid[grid <= data.today - pd.Timedelta(days=max(steps) - 1)]
@@ -214,13 +222,14 @@ def moves(data, driver, number):
         spread = a.std() * b.std() if len(a) > 5 else 0
         return ((a * b).mean() - a.mean() * b.mean()) / spread if spread else 0.
 
-    most = min(60, len(grid) // 2, round(300 / max(steps)))                     # less than a year, as some things come back every year
-    wrong_dates = [link(k) for late in range(5, most + 1) for k in (late, -late)]
     strength = link(0)
-    if len(wrong_dates) < 10 or abs(strength) < LUCK * np.std(wrong_dates):
-        return 0., 0.
+    if sure:
+        most = min(60, len(grid) // 2, round(300 / max(steps)))                 # less than a year, as some things come back every year
+        wrong_dates = [link(k) for late in range(5, most + 1) for k in (late, -late)]
+        if len(wrong_dates) < 10 or abs(strength) < LUCK * np.std(wrong_dates):
+            return 0., 0.
     use = ~np.isnan(x) & ~np.isnan(y)
-    return strength, (x[use] * y[use]).sum() / (x[use] ** 2).sum()
+    return strength, (x[use] * y[use]).sum() / max((x[use] ** 2).sum(), 1e-9)
 
 
 def connect(data):
