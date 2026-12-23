@@ -3,7 +3,7 @@
     in and out     a level changes by what comes in and what goes out
     goes into      one set of amounts is made up of another, along the links in a file
     plan for       something known in advance follows something that really happened
-    moves          when this is unusually high, so is that, in both halves of the history
+    moves          when this is unusually high, so is that, far more than on the wrong dates
 """
 from dataclasses import dataclass
 from itertools import product
@@ -13,6 +13,8 @@ import pandas as pd
 from scipy.optimize import nnls
 
 from reading import same_things, yearly
+
+LUCK = 5                                        # how many times further than usual something must be before it is not luck
 
 
 @dataclass(frozen=True)
@@ -193,7 +195,7 @@ def unusual(x, step):
 
 
 def moves(data, driver, number):
-    """Are the two unusual at the same times, and the same way round in both halves of the history?"""
+    """Are the two unusual at the same times? They must line up far better on the right dates than they do on wrong ones."""
     steps = [max(data.tables[n.table].step, 1) for n in (driver, number)]
     grid = data.grid(driver) if steps[0] >= steps[1] else data.grid(number)
     grid = grid[grid <= data.today - pd.Timedelta(days=max(steps) - 1)]
@@ -202,14 +204,23 @@ def moves(data, driver, number):
     if not driver.things:
         y.columns = x.columns
     x, y = unusual(x, max(steps)), unusual(y.reindex(columns=x.columns), max(steps))
-    use, half = (x.notna() & y.notna()).to_numpy(), len(grid) // 2
+
     x, y = x.to_numpy(), y.to_numpy()
-    link = lambda part: np.nan_to_num(np.corrcoef(x[part][use[part]], y[part][use[part]])[0, 1])
-    whole, first, second = link(slice(None)), link(slice(0, half)), link(slice(half, None))
-    n = use.sum() ** .5
-    sure = abs(whole) > max(3.5 / n, .1) and min(first * second, 1) > 0 and min(abs(first), abs(second)) > 1.5 / n
-    slope = (x[use] * y[use]).sum() / (x[use] ** 2).sum() if sure else 0.
-    return whole if sure else 0., slope
+
+    def link(late):
+        a, b = (x[late:], y[:len(y) - late]) if late > 0 else (x[:len(x) + late], y[-late:])
+        use = ~np.isnan(a) & ~np.isnan(b)
+        a, b = a[use], b[use]
+        spread = a.std() * b.std() if len(a) > 5 else 0
+        return ((a * b).mean() - a.mean() * b.mean()) / spread if spread else 0.
+
+    most = min(60, len(grid) // 2, round(300 / max(steps)))                     # less than a year, as some things come back every year
+    wrong_dates = [link(k) for late in range(5, most + 1) for k in (late, -late)]
+    strength = link(0)
+    if len(wrong_dates) < 10 or abs(strength) < LUCK * np.std(wrong_dates):
+        return 0., 0.
+    use = ~np.isnan(x) & ~np.isnan(y)
+    return strength, (x[use] * y[use]).sum() / (x[use] ** 2).sum()
 
 
 def connect(data):

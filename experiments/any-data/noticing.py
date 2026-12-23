@@ -10,8 +10,7 @@ import numpy as np
 import pandas as pd
 
 from answering import Forecaster, expected, moved_by
-
-LUCK = 5                                        # how far from expected, in usual wobbles, a stretch of dates must be
+from connecting import LUCK
 
 
 @dataclass(frozen=True)

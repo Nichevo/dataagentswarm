@@ -14,6 +14,7 @@ from reading import AHEAD, stages
 
 MONTH = 28                                      # days
 CLEARLY = .98                                   # a new tool must cut the miss by at least 2%
+EVERY_YEAR = "what comes back every year"
 
 
 def ends(dates, step):
@@ -161,7 +162,7 @@ def comes_back(y, dates):
     """What happens at the same time every year, as a factor for each past and future date. It is 1 if nothing does."""
     y = y.sum(axis=1).to_frame()
     step = max(round((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)), 1)
-    if len(y) * step < 2 * 364:
+    if (y.index[-1] - y.index[0]).days + step < 2 * 364:
         return np.ones(len(y)), np.ones(len(dates))
     place = lambda d: ((d - y.index[0]).days // step) % round(364 / step)
     off = (y / expected(y) - 1).iloc[:, 0].rolling(5 if step < 2 else 1, center=True, min_periods=1).mean()
@@ -188,7 +189,7 @@ class Forecaster:
     """Answers "what comes next?" for any number, using its own past and anything it is connected to."""
 
     def __init__(self, data, found):
-        self.data, self.found, self.picks, self.past = data, found, {}, {}
+        self.data, self.found, self.picks, self.known, self.past = data, found, {}, {}, {}
 
     def history(self, data, n, grid=None):
         y = data.wide(n, grid)
@@ -197,8 +198,11 @@ class Forecaster:
             y = y[y.notna().any(axis=1)]
         return y.fillna(0) if t.kind.get(n.column) != "level" else y.ffill().fillna(0)
 
-    def tools(self, data, n, dates):
-        """Every tool that fits, simplest first, as functions that return a table of dates x things."""
+    def tools(self, data, n, dates, known=()):
+        """Every tool that fits, simplest first, as functions that return a table of dates x things.
+
+        `known` is what the patterns take into account besides the week and the year: see `could_matter`.
+        """
         step = data.tables[n.table].step
         y = self.history(data, n)
         still = lambda values: pd.DataFrame(np.tile(np.asarray(values, float), (len(dates), 1)), dates, y.columns)
@@ -212,14 +216,8 @@ class Forecaster:
         if len(n.things) > 1:
             shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
         shared["each one"] = np.arange(y.shape[1])
-        drivers = [(driver, slope) for driver, slope in self.known_drivers(n)]
         for name, group in shared.items():
-            tools[f"recent average x pattern of {name}"] = lambda g=group: self.shaped(data, n, y, dates, g)
-        for name, group in shared.items():
-            tools[f"pattern of {name}, and what comes back every year"] = lambda g=group: self.shaped(data, n, y, dates, g, yearly=True)
-        for driver, slope in drivers:
-            for name, group in shared.items():
-                tools[f"pattern of {name}, moved by {driver}"] = lambda g=group, d=driver, s=slope: self.shaped(data, n, y, dates, g, d, s)
+            tools[", with ".join([f"pattern of {name}", *(str(k[0]) for k in known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
         if n in self.found["plan"]:
             tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
         if n in self.found["mix"]:
@@ -264,25 +262,27 @@ class Forecaster:
         fix = y.tail(13).sum().to_numpy() / np.maximum((x.tail(13).to_numpy() @ mix).sum(axis=0), 1e-9)
         return pd.DataFrame(ahead.reindex(dates).fillna(0).to_numpy() @ mix * fix, dates, y.columns)
 
-    def known_drivers(self, n):
-        """Whatever moves this number, or its total over some of its things, and is known in advance."""
+    def could_matter(self, n):
+        """What comes back every year, and whatever moves this number, or its total over some of its things, and is known in advance."""
+        out = [(EVERY_YEAR, 0.)]
         for number, drivers in self.found["driver"].items():
             if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things):
-                for _, slope, driver in drivers:
-                    if self.data.tables[driver.table].kind[driver.column] == "ahead":
-                        yield replace(driver, things=number.things), slope
+                out += [(replace(driver, things=number.things), slope) for _, slope, driver in drivers
+                        if self.data.tables[driver.table].kind[driver.column] == "ahead"]
+        return out
 
-    def shaped(self, data, n, y, dates, group, driver=None, slope=0., yearly=False):
-        """The recent average, with the shape of the week and the year of its group, and the effect of anything known in advance."""
+    def shaped(self, data, n, y, dates, group, known=()):
+        """The recent average, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
+        effect = pd.DataFrame(1., y.index.union(dates), y.columns)
+        for driver, slope in known:
+            if driver != EVERY_YEAR:
+                effect = effect * moved_by(data, n, driver, slope, effect)
+        y = y / effect.loc[y.index]
         past, future = pattern(y.T.groupby(group).sum().T, dates)
         past, future = past[:, group], future[:, group]
-        if yearly:
+        if (EVERY_YEAR, 0.) in known:
             past, future = (shape * back[:, None] for shape, back in zip((past, future), comes_back(y, dates)))
-        effect = pd.DataFrame(1., y.index.union(dates), y.columns)
-        if driver:
-            effect = moved_by(data, n, driver, slope, effect)
-        level = recent(y / past.clip(.05) / effect.loc[y.index], data.tables[n.table].step)
-        return pd.DataFrame(level.to_numpy() * future, dates, y.columns) * effect.loc[dates]
+        return pd.DataFrame(recent(y / past.clip(.05), data.tables[n.table].step).to_numpy() * future, dates, y.columns) * effect.loc[dates]
 
     def from_balance(self, data, n, y, dates):
         flows, (_, opening) = self.found["balance"][n]
@@ -328,24 +328,41 @@ class Forecaster:
         return self.picks[name]
 
     def answer(self, data, n):
-        dates = self.dates(data, n)
-        tools = self.tools(data, n, dates)
-        return tools[self.pick(n)]()
+        tool = self.pick(n)
+        return self.tools(data, n, self.dates(data, n), self.known.get(n, ()))[tool]()
 
     def pick(self, n):
+        """Start with the simple tools. Then take one more thing into account at a time, for as long as that clearly helps."""
         if n not in self.picks:
             self.picks[n] = "recent average"                    # until the review is done, so that two numbers never wait for each other
-            wrong = {}
-            for back in (3, 2, 1):
-                day = self.data.today - pd.Timedelta(days=AHEAD * back)
-                if (self.data.wide(n).dropna(how="all").index <= day).sum() < 8:
-                    continue                                    # too little history to go back this far
-                past = self.past.setdefault(day, as_at(self.data, day))
-                for tool, ask in self.tools(past, n, self.dates(past, n)).items():
-                    wrong.setdefault(tool, []).append(self.miss(self.data, n, ask()))
-            tools = self.tools(self.data, n, self.dates(self.data, n))
-            self.picks[n] = pick({tool: np.mean(wrong[tool]) for tool in tools if tool in wrong} or {next(iter(tools)): 0})
+            first, better = self.review(n, (), (3 * AHEAD, 2 * AHEAD, AHEAD)), True
+            best = pick(first or {next(iter(self.tools(self.data, n, self.dates(self.data, n)))): 0})
+            wrong = self.review(n)
+            known, could = (), self.could_matter(n) if wrong else []
+            while better:
+                better = False
+                for one_more in [k for k in could if k not in known]:
+                    trial = {tool: w for tool, w in self.review(n, (*known, one_more)).items() if tool not in wrong}
+                    tool = min(trial, key=trial.get)
+                    if trial[tool] < CLEARLY * wrong[best]:
+                        better, best, wrong, now = True, tool, wrong | trial, (*known, one_more)
+                known = now if better else known
+            self.picks[n], self.known[n] = best, known
         return self.picks[n]
+
+    def review(self, n, known=(), backs=(364, 3 * AHEAD, 2 * AHEAD, AHEAD)):
+        """The average miss of every tool on three earlier days, and on this day a year ago: what only happens in August can only be tested in August."""
+        wrong, dates = {}, self.data.wide(n).dropna(how="all").index
+        for back in backs:
+            day = self.data.today - pd.Timedelta(days=back)
+            if (dates <= day).sum() < 8 or back == 364 and (day - dates[0]).days < 350:
+                continue                                        # too little history to go back this far
+            past = self.past.setdefault(day, as_at(self.data, day))
+            for tool, ask in self.tools(past, n, self.dates(past, n), known).items():
+                if not known or tool.startswith("pattern of "):
+                    wrong.setdefault(tool, []).append(self.miss(self.data, n, ask()))
+        usable = self.tools(self.data, n, self.dates(self.data, n), known)
+        return {tool: np.mean(w) for tool, w in wrong.items() if tool in usable}
 
     def miss(self, data, n, forecast):
         """The share missed: over blocks of four weeks for amounts, and step by step over four weeks for levels."""
