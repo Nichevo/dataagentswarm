@@ -1,9 +1,9 @@
 """Two questions, asked of everything: what comes next, and how long will it take?
 
 Every answer is reviewed in the same way. Go back to an earlier day, hide everything after it,
-let each tool answer, and compare with what really happened. A tool is marked on how far off it was,
-and on whether it always leaned the same way. The simplest tool keeps the job unless another one
-clearly does better.
+let each tool answer, and compare with what really happened. A tool is marked on how far off it was, for all units
+together, for the typical thing, and for the total of each group, and on whether it always leaned the same way.
+The simplest tool keeps the job unless another one clearly does better.
 """
 from dataclasses import replace
 
@@ -12,13 +12,18 @@ import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
-from connecting import Data, learn_mix, moves
+from carrying import carry_on
+from connecting import Data, Named, learn_mix, moves
 from reading import AHEAD, stages
 
 MONTH = 28                                      # days
 CLEARLY = .98                                   # a tool must score at least 2% better than a simpler one
+PROVEN = .997                                   # for something that is already known to matter, any real gain will do
 MUCH = .9                                       # and at least 10% better than the one that already has the job
 EVERY_YEAR = "what comes back every year"
+VOTE = "a vote on where it is heading"
+STEPS = 240                                     # how far back the vote looks
+MOST = .01                                      # the largest share of the marks for one thing, or five times the average if there are few
 
 
 def ends(dates, step):
@@ -29,7 +34,10 @@ def ends(dates, step):
 
 
 def next_date(date, step):
-    return date + (pd.DateOffset(months=1) if step >= 28 else pd.Timedelta(days=max(round(step), 1)))
+    if step < 28:
+        return date + pd.Timedelta(days=max(round(step), 1))
+    after = date + pd.DateOffset(months=round(step / 30.44))            # a month, a quarter or a year
+    return after + pd.offsets.MonthEnd(0) if date.is_month_end else after
 
 
 def as_at(data, day):
@@ -132,9 +140,17 @@ def how_long(data, name, locked=None, look=True):
 
 
 def score(marks):
-    """How far off, plus how far it leans the same way time after time. Misses that cancel out only count once. Lower is better."""
-    miss, lean = np.transpose(marks)
-    return miss.mean() + abs(lean.mean())
+    """How far off, plus how far it leans the same way time after time. Misses that cancel out only count once. Lower is better.
+
+    If there are other marks, each of them counts just as much: a tenth better on one is worth a tenth on any other.
+    """
+    miss, lean, *others = np.transpose(marks)
+    parts = [miss.mean() + abs(lean.mean()), *(m.mean() for m in others)]
+    return float(np.exp(np.mean(np.log(np.maximum(parts, 1e-9)))))
+
+
+def better(new, old, by=CLEARLY):
+    return score(new) < by * score(old)
 
 
 def pick(marks, locked=None):
@@ -144,7 +160,7 @@ def pick(marks, locked=None):
     """
     best = next(iter(marks), None)
     for tool, m in marks.items():
-        if score(m) < CLEARLY * score(marks[best]):
+        if better(m, marks[best]):
             best = tool
     if locked in marks and best != locked:
         wins = np.mean([new[0] < old[0] for new, old in zip(marks[best], marks[locked])])
@@ -172,28 +188,68 @@ def wave(dates):
     return np.stack([np.ones(len(dates)), np.sin(angle), np.cos(angle)], axis=1)
 
 
+def careful(factors, luck):
+    """Factors around 1, pulled back to 1 as far as luck alone could have made them differ. `luck` is the squared error of one factor."""
+    return 1 + np.clip(1 - luck / np.maximum(np.nanmean((factors - 1) ** 2, axis=0), 1e-12), 0, 1) * (factors - 1)
+
+
+def days_apart(y):
+    return (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)
+
+
 def shape_of_year(y):
     """One smooth wave through the year for each column of y, to go with `wave`. None if there is less than a year and a half to see it in."""
-    year = round(364 * max(len(y) - 1, 1) / max((y.index[-1] - y.index[0]).days, 1))
+    year = round(364 / max(days_apart(y), 1))
     if len(y) < 1.5 * year:
         return None
-    level = y.rolling(year).mean().shift(-(year // 2))
-    ratio = (y / level.replace(0, np.nan)).fillna(1)[level.notna().all(axis=1)]
-    fit = np.linalg.lstsq(wave(ratio.index), ratio.to_numpy(), rcond=None)[0]
-    return fit / fit[:1]
+    level = y.rolling(year, min_periods=round(.9 * year)).mean().shift(-(year // 2))       # a few days may be missing
+    ratio, x = (y / level.replace(0, np.nan)).fillna(1).where(level.notna()), wave(y.index)
+    on, ratio = ratio.notna().to_numpy(), ratio.fillna(0).to_numpy()
+    seen = on.sum(axis=0) >= year / 2                               # the others began too late to tell
+    ways, sums = np.einsum("ti,tj,tn->nij", x, x, on.astype(float)), np.einsum("ti,tn->ni", x, ratio * on)
+    fit = np.linalg.solve(np.where(seen[:, None, None], ways, np.eye(3)), np.where(seen[:, None], sums, [1., 0, 0])[:, :, None])[:, :, 0].T
+    month = np.arange(len(y)) // max(round(MONTH / max(days_apart(y), 1)), 1)
+    rest = pd.DataFrame(np.where(on, ratio - x @ fit, np.nan)).groupby(month).mean()        # what the wave leaves over, in blocks of a month
+    luck = 4 * rest.var().fillna(0).to_numpy() / np.maximum(rest.notna().sum().to_numpy(), 1)
+    size = fit[1:] / np.where(fit[:1] == 0, 1, fit[:1])
+    return np.concatenate([np.ones((1, y.shape[1])), np.clip(1 - luck / np.maximum((size ** 2).sum(axis=0), 1e-12), 0, 1) * size])
 
 
 def shape_of_week(y):
     """A factor for each day of the week and column of y. All 1 if there is less than a number a day."""
-    if (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1) >= 2:
+    if days_apart(y) >= 2:
         return np.ones((7, y.shape[1]))
-    return (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).reindex(range(7)).fillna(1).to_numpy()
+    days = (y / y.mean().replace(0, np.nan)).groupby(y.index.dayofweek)
+    return careful(days.mean().reindex(range(7)).fillna(1).to_numpy(), (days.var().mean() / days.count().mean().clip(lower=1)).fillna(0).to_numpy())
+
+
+def place_in_year(dates, first, places):
+    """Which month or quarter of the year each date is in, whatever day of the month it is written as."""
+    part = 365.25 / places
+    return np.round(dates.dayofyear.to_numpy() / part - (first.dayofyear / part) % 1).astype(int) % places
+
+
+def shape_of_months(y, dates):
+    """A factor for each month or quarter of the year and each column of y, for y itself and for the dates to come. None if y is too short, or a year is one step."""
+    places = round(364 / days_apart(y))
+    if places < 2 or len(y) < 2 * places + 1:
+        return None
+    level, half = y.rolling(places).mean(), places // 2                     # a full year around each step
+    level = level.shift(-half) if places % 2 else (level.shift(-half) + level.shift(1 - half)) / 2
+    ratio = y / level.where(level > 0)
+    by = ratio.groupby(place_in_year(y.index, y.index[0], places))
+    size, times = by.mean().reindex(range(places)), by.count().reindex(range(places)).fillna(0)
+    luck = by.var().mean() / times.mean().clip(lower=1)
+    factors = np.where(times.min() >= 2, careful((size / size.mean()).to_numpy(), luck.fillna(0).to_numpy()), 1.)
+    return tuple(np.nan_to_num(factors, nan=1)[place_in_year(d, y.index[0], places)] for d in (y.index, dates))
 
 
 def pattern(y, dates, year=None):
     """The shape of the week and the year, as factors around 1, for each column of y. `year` is what is remembered of it, for when y is too short."""
+    if days_apart(y) >= 28 and (months := shape_of_months(y, dates)) is not None:
+        return tuple(np.clip(m, .05, None) for m in months)
     week = shape_of_week(y)
-    seen = shape_of_year(y / week[y.index.dayofweek].clip(.05))
+    seen = shape_of_year(y / week[y.index.dayofweek].clip(.05)) if days_apart(y) < 300 else None
     year = seen if seen is not None else np.outer((1, 0, 0) if year is None else year, np.ones(y.shape[1]))
     return tuple(week[d.dayofweek] * np.clip(wave(d) @ year, .2, None) for d in (y.index, dates))
 
@@ -201,7 +257,7 @@ def pattern(y, dates, year=None):
 def expected(y, days=AHEAD):
     """The level around each date, times the shape of the week and the year. Only for looking back."""
     shape = np.clip(pattern(y, y.index[-1:])[0], .05, None)
-    size = max(round(days * (len(y) - 1) / max((y.index[-1] - y.index[0]).days, 1)) | 1, 5)
+    size = max(round(days / max(days_apart(y), 1)) | 1, 5)
     return shape * (y / shape).rolling(size, center=True, min_periods=size // 2).median()
 
 
@@ -210,7 +266,7 @@ def alike(y, most=8):
 
     More groups are only made for as long as each column is described clearly better by the rest of its own group than before.
     """
-    size, things = max(round(MONTH * (len(y) - 1) / max((y.index[-1] - y.index[0]).days, 1)), 1), y.shape[1]
+    size, things = max(round(MONTH / max(days_apart(y), 1)), 1), y.shape[1]
     if things < 4 or len(y) < 8 * size:
         return None
     months = y.iloc[len(y) % size:].groupby(np.arange(len(y) - len(y) % size) // size).sum()
@@ -245,7 +301,7 @@ def comes_back(y, dates, spells=(), told=()):
     """
     y = y.sum(axis=1).to_frame()
     step = max(round((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)), 1)
-    if (y.index[-1] - y.index[0]).days + step < 2 * 364:
+    if (y.index[-1] - y.index[0]).days + step < 2 * 364 or step >= 28:          # each month already has a factor of its own
         return tuple(in_spells(d, [*spells, *told]) for d in (y.index, dates))
     place = lambda d: ((d - y.index[0]).days // step) % round(364 / step)
     off = (y / expected(y) - 1).iloc[:, 0].rolling(5 if step < 2 else 1, center=True, min_periods=1).mean()
@@ -267,27 +323,75 @@ def moved_by(data, n, driver, slope, y):
 
 
 def label(known):
-    return known if known == EVERY_YEAR else str(known[0])
+    return str(known[0]) if isinstance(known, tuple) else str(known)
 
 
 def recent(y, step):
     return y.tail(max(round(56 / step), 3)).mean()
 
 
+def begun(y):
+    """Nothing counts before the first number that is not zero."""
+    return y.where((y != 0).cumsum() > 0)
+
+
+def level_ahead(y, shape, dates, step, vote):
+    """The level in each step to come: the recent average, or a vote between simple ways to go on. `shape` is the pattern y had."""
+    shape = pd.DataFrame(np.clip(shape, .05, None), y.index, y.columns).where(y.notna())
+    if not vote:
+        return (recent(y, step) / recent(shape, step)).fillna(0).to_numpy()[None]
+    weeks = 7 if step < 2 else 1                                    # weekly numbers, if there is one for every day
+    ago = (y.index[-1] - y.index).days.to_numpy() // 7 if weeks == 7 else np.arange(len(y))[::-1]
+    ahead = ((dates - y.index[-1]).days.to_numpy() - 1) // 7 if weeks == 7 else np.arange(len(dates))
+    both = [x[ago < STEPS].groupby(-ago[ago < STEPS]).sum(min_count=1) for x in (y, shape)]
+    return carry_on((both[0] / both[1]).to_numpy(), ahead.max() + 1, max(round(56 / step / weeks), 3))[ahead]
+
+
+def on_named_days(names, y, dates):
+    """What usually happens on a day with a name, as a factor for each of the dates and column of y, as far as it is clearly more than luck."""
+    off = (y / expected(y, MONTH)).replace([np.inf, -np.inf], np.nan)
+    wobble = 2 * 1.4826 * (off - off.median()).abs().median().to_numpy()
+    out, past = np.ones((len(dates), y.shape[1])), names.reindex(y.index).to_numpy()
+    for name in set(names.dropna()):
+        days = off[past == name]
+        size, luck = days.mean().fillna(1).to_numpy() - 1, wobble ** 2 / np.maximum(days.notna().sum().to_numpy(), 1)
+        out[names.reindex(dates).to_numpy() == name] = 1 + np.clip(1 - luck / np.maximum(size ** 2, 1e-12), 0, 1) * size
+    return out
+
+
+def slopes(x, y):
+    """How much 1 more of x adds to each column of y, as a share of its average, next to its own surroundings of about a month."""
+    around = max(round(MONTH / max(days_apart(y), 1)) | 1, 9)
+    x = x.reindex(y.index).to_numpy(float)
+    near = lambda z: z - pd.DataFrame(z).rolling(around, center=True, min_periods=around // 2).mean().to_numpy()
+    x, y = near(np.repeat(x[:, None], y.shape[1], 1)), near((y / y.mean().replace(0, np.nan)).to_numpy())
+    use = ~np.isnan(x) & ~np.isnan(y)
+    x, y = np.where(use, x, 0), np.where(use, y, 0)
+    size = (x * y).sum(axis=0) / np.maximum((x ** 2).sum(axis=0), 1e-9)
+    luck = ((y - x * size) ** 2).sum(axis=0) / np.maximum(use.sum(axis=0) - 1, 1) / np.maximum((x ** 2).sum(axis=0), 1e-9)
+    return np.clip(1 - luck / np.maximum(size ** 2, 1e-12), 0, 1) * size
+
+
 class Forecaster:
     """Answers "what comes next?" for any number, using its own past, anything it is connected to, and what is remembered about it."""
 
-    def __init__(self, data, found, memory=None, look=True):
+    def __init__(self, data, found, memory=None, look=True, ahead=AHEAD):
         """`memory` holds what is remembered about each number. Unless told to `look`, a tool that already has the job is not reviewed again."""
-        self.data, self.found, self.memory, self.look = data, found, memory or {}, look
-        self.picks, self.known, self.past, self.promised, self.marks = {}, {}, {}, {}, {}
+        self.data, self.found, self.memory, self.look, self.ahead = data, found, memory or {}, look, ahead
+        self.picks, self.known, self.past, self.promised, self.marks, self.seen_as = {}, {}, {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
+        level = data.tables[n.table].kind.get(n.column) == "level"
+        known = data.__dict__.setdefault("histories", {})           # asked for by every tool
+        if grid is None and (n, level) in known:
+            return known[n, level]
         y = data.wide(n, grid)
-        t = data.tables[n.table]
-        if grid is None and t.shape == "series":
+        if grid is None and data.tables[n.table].shape == "series":
             y = y[y.notna().any(axis=1)]
-        return y.fillna(0) if t.kind.get(n.column) != "level" else y.ffill().fillna(0)
+        y = y.ffill().fillna(0) if level else y.fillna(0)
+        if grid is None:
+            known[n, level] = y
+        return y
 
     def tools(self, data, n, dates, known=()):
         """Every tool that fits, simplest first, as functions that return a table of dates x things.
@@ -298,18 +402,10 @@ class Forecaster:
         y = self.history(data, n)
         still = lambda values: pd.DataFrame(np.tile(np.asarray(values, float), (len(dates), 1)), dates, y.columns)
 
-        tools = {"stays as it is": lambda: still(y.iloc[-1]), "recent average": lambda: still(recent(y, step))}
+        tools = {"stays as it is": lambda: still(y.iloc[-1]), "recent average": lambda: still(recent(begun(y), step).fillna(0))}
         if data.tables[n.table].kind[n.column] != "level":
             tools = dict(reversed(tools.items()))
-        shared = {"everything": np.zeros(y.shape[1], int)}
-        for (c, fact), facts in [f for f in data.context(n.table).items() if f[0][0] in n.things]:
-            shared[f"each {fact}"] = pd.factorize(y.columns.get_level_values(n.things.index(c)).map(facts))[0]
-        for c, members in self.found_groups(data, n, y).items():
-            shared[f"each group found in {c}"] = members
-        if len(n.things) > 1:
-            shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
-        shared["each one"] = np.arange(y.shape[1])
-        for name, group in shared.items():
+        for name, group in self.groupings(data, n, y).items():
             tools[", with ".join([f"pattern of {name}", *map(label, known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
         if n in self.found["plan"]:
             tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
@@ -318,6 +414,18 @@ class Forecaster:
         if n in self.found["balance"]:
             tools["what comes in and goes out"] = lambda: self.from_balance(data, n, y, dates)
         return tools
+
+    def groupings(self, data, n, y):
+        """Every way to share a pattern, from everything together to each one alone, with the group of each column of y."""
+        shared = {"everything": np.zeros(y.shape[1], int)}
+        for (c, fact), facts in [f for f in data.context(n.table).items() if f[0][0] in n.things]:
+            shared[f"each {fact}"] = pd.factorize(y.columns.get_level_values(n.things.index(c)).map(facts))[0]
+        for c, members in self.found_groups(data, n, y).items():
+            shared[f"each group found in {c}"] = members
+        if len(n.things) > 1:
+            shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
+        shared["each one"] = np.arange(y.shape[1])
+        return {name: group for name, group in shared.items() if name in ("everything", "each one") or 0 < group.max() < y.shape[1] - 1}
 
     def found_groups(self, data, n, y):
         """Things that move alike, whether or not any file says that they belong together. For each kind of thing, the group of each column."""
@@ -330,10 +438,10 @@ class Forecaster:
                     known[n][c] = y.columns.get_level_values(i).map(dict(zip(total.columns, group))).to_numpy()
         return known[n]
 
-    def dates(self, data, n, days=AHEAD):
+    def dates(self, data, n):
         step, past = data.tables[n.table].step, self.history(data, n).index
         day, out = past[-1], []
-        while next_date(next_date(day, step), step) - pd.Timedelta(days=1) <= data.today + pd.Timedelta(days=days):
+        while next_date(next_date(day, step), step) - pd.Timedelta(days=1) <= data.today + pd.Timedelta(days=self.ahead):
             day = next_date(day, step)
             out.append(day)
         out = pd.DatetimeIndex(out)
@@ -367,25 +475,40 @@ class Forecaster:
         return pd.DataFrame(ahead.reindex(dates).fillna(0).to_numpy() @ mix * fix, dates, y.columns)
 
     def could_matter(self, n):
-        """What comes back every year, and whatever moves this number, or its total over some of its things, and is known in advance."""
-        return [EVERY_YEAR] + [
-            (driver, number) for number, drivers in self.found["driver"].items() for _, _, driver in drivers
-            if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things)
-            and self.data.tables[driver.table].kind[driver.column] == "ahead"]
+        """What comes back every year, where the level is heading, and whatever moves this number, or its total over some of its things, and is known in advance."""
+        found = [(driver, number) for number, drivers in self.found["driver"].items() for _, _, driver in drivers
+                 if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things)
+                 and self.data.tables[driver.table].kind[driver.column] == "ahead"]
+        return [EVERY_YEAR, VOTE, *self.data.named(), *found]
 
     def shaped(self, data, n, y, dates, group, known=()):
-        """The recent average, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
+        """The level, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
+        y, about, step = begun(y), self.memory.get(n, {}), data.tables[n.table].step
         effect = pd.DataFrame(1., y.index.union(dates), y.columns)
-        for driver, number in [k for k in known if k != EVERY_YEAR]:
-            slope = moves(data, driver, number, sure=False)[1]          # learned again, from this data only
-            effect = effect * moved_by(data, n, replace(driver, things=number.things), slope, effect)
-        y, about = y / effect.loc[y.index], self.memory.get(n, {})
-        past, future = pattern(y.T.groupby(group).sum().T, dates, about.get("year"))
+        usual = lambda: (y / effect.loc[y.index]).where(effect.loc[y.index] > .2)       # a day it was as good as closed says nothing about other days
+        together = lambda y: y.T.groupby(group).sum(min_count=1).T
+        for k in known:
+            if isinstance(k, Named):
+                effect = effect * on_named_days(data.names(k, effect.index), together(usual()), effect.index)[:, group]
+            elif isinstance(k, tuple) and k[0].things:
+                driver, number = k
+                slope = moves(data, driver, number, sure=False)[1]          # learned again, from this data only
+                effect = effect * moved_by(data, n, replace(driver, things=number.things), slope, effect)
+            elif isinstance(k, tuple):
+                effect = effect * self.moves_groups(data, k[0], together(usual()), effect)[:, group]
+        past, future = pattern(together(usual()), dates, about.get("year"))
         past, future = past[:, group], future[:, group]
         if EVERY_YEAR in known:
-            back = comes_back(y, dates, about.get("spells", ()), about.get("told", ()))
+            clean = usual()
+            back = comes_back(clean.fillna(clean.rolling(29, center=True, min_periods=1).mean()), dates, about.get("spells", ()), about.get("told", ()))
             past, future = (shape * size[:, None] for shape, size in zip((past, future), back))
-        return pd.DataFrame(recent(y / past.clip(.05), data.tables[n.table].step).to_numpy() * future, dates, y.columns) * effect.loc[dates]
+        return pd.DataFrame(level_ahead(y, past * effect.loc[y.index].to_numpy(), dates, step, VOTE in known) * future, dates, y.columns) * effect.loc[dates]
+
+    def moves_groups(self, data, driver, total, effect):
+        """The effect of something that is the same for all things, but may move one group more than another."""
+        x = data.wide(driver, effect.index, average=True).iloc[:, 0]
+        size = slopes(x, total / np.clip(pattern(total, total.index[-1:])[0], .05, None))
+        return (1 + np.outer((x - x[total.index].mean()).fillna(0), size)).clip(.1)
 
     def from_balance(self, data, n, y, dates):
         flows, (_, opening) = self.found["balance"][n]
@@ -449,19 +572,24 @@ class Forecaster:
             elif not self.look:
                 self.picks[n], self.known[n] = locked, needs
                 return locked
-            marks, known, better = self.review(n), (), True
+            marks, known, going = self.review(n), (), True
             best = pick({tool: m[-3:] for tool, m in marks.items()}) or next(iter(self.tools(self.data, n, self.dates(self.data, n))))
-            could = could if marks else []
-            while better:
-                better = False
+            could, shape = could if marks else [], pick({tool: m for tool, m in marks.items() if tool.startswith("pattern of ")})
+            while going:
+                going, trials = False, {}
                 for one_more in [k for k in could if k not in known]:
-                    trial = self.review(n, (*known, one_more))
-                    marks |= trial
-                    if pick({best: marks[best], (tool := pick(trial)): trial[tool]}) != best:
-                        better, best, now = True, tool, (*known, one_more)
-                known = now if better else known
+                    marks |= (trial := self.review(n, (*known, one_more), only=shape))
+                    trials |= {tool: (one_more, m) for tool, m in trial.items() if better(m, marks[best], CLEARLY if isinstance(one_more, str) else PROVEN)}
+                if trials:                                      # take the one that helps most, and see what else still helps after that
+                    best = min(trials, key=lambda tool: score(trials[tool][1]))
+                    going, known = True, (*known, trials[best][0])
+            if known:                                           # shapes that were almost as good get another chance with all of this
+                close = [tool for tool, m in marks.items() if tool.startswith("pattern of ") and ", with " not in tool and tool != shape and score(m) < score(marks[shape]) / CLEARLY ** 2]
+                for other in close:
+                    marks |= (trial := self.review(n, known, only=other))
+                    best = min((best, *trial), key=lambda tool: score(marks[tool]))
             if locked and locked != best and marks:
-                marks |= self.review(n, needs)
+                marks |= self.review(n, needs, only=locked.split(", with ")[0])
                 if pick({best: marks[best], locked: marks[locked]}, locked) == locked:
                     best, known = locked, needs
             self.picks[n], self.known[n], self.promised[n], self.marks[n] = best, known, promise(marks) if marks else np.nan, marks
@@ -473,7 +601,9 @@ class Forecaster:
         What only happens in August can only be tested in August. That is what the first day is for.
         """
         dates = self.data.wide(n).dropna(how="all").index
-        for back in (364, 3 * AHEAD, 2 * AHEAD, AHEAD):
+        last = self.data.today - self.ahead * pd.Timedelta(days=1)
+        backs = [k * self.ahead for k in (3, 2, 1)] if (dates <= last - pd.Timedelta(days=2 * self.ahead)).sum() >= 8 else [5 * self.ahead // 3, 4 * self.ahead // 3, self.ahead]
+        for back in [364] * (self.ahead < 364) + backs:
             day = self.data.today - pd.Timedelta(days=back)
             if (dates <= day).sum() < 8 or back == 364 and (day - dates[0]).days < 350:
                 continue                                        # too little history to go back this far
@@ -481,30 +611,47 @@ class Forecaster:
                 self.past[day] = as_at(self.data, day)
             yield self.past[day]
 
-    def review(self, n, known=()):
-        """The miss and the lean of every tool, on each of the earlier days."""
+    def review(self, n, known=(), only=None):
+        """The marks of every tool, on each of the earlier days. With something `known`, only of this one pattern."""
         marks = {}
         for past in self.earlier_days(n):
             for tool, ask in self.tools(past, n, self.dates(past, n), known).items():
-                if not known or tool.startswith("pattern of "):
+                if not known or tool.split(", with ")[0] == only:
                     marks.setdefault(tool, []).append(self.mark(self.data, n, ask()))
         usable, most = self.tools(self.data, n, self.dates(self.data, n), known), max(map(len, marks.values()), default=0)
         return {tool: m for tool, m in marks.items() if tool in usable and len(m) == most}
 
-    def mark(self, data, n, forecast, group=None):
-        """The share missed, and the share too high or too low overall: over blocks of four weeks for amounts, and step by step over four weeks for levels.
+    def views(self, n, columns):
+        """The groups that these columns belong to: everything together, and each grouping that a file knows of. None if no file says that they belong together."""
+        if n not in self.seen_as:
+            y = self.data.wide(n)
+            known = {k: g for k, g in self.groupings(self.data, n, y).items() if k != "each one" and "found" not in k and g.max() < 200}
+            self.seen_as[n] = pd.DataFrame(known if len(known) > 1 else {}, index=y.columns)
+        return [g.to_numpy() for _, g in self.seen_as[n].reindex(columns).fillna(0).astype(int).items()]
 
+    def mark(self, data, n, forecast, group=None):
+        """The share missed, the share too high or too low overall, the share missed for the typical thing, and in the totals of its groups.
+
+        Each thing is marked over blocks of four weeks if it is an amount, and step by step over four weeks if it is a level.
+        The totals are marked step by step. A few giants may not decide for everyone, so no thing counts for more than `MOST`.
         With `group`, only the total of each group has to be right.
         """
         real = data.wide(n).reindex(index=forecast.index, columns=forecast.columns)
         if group is not None:
             forecast, real = (x.T.groupby(group).sum(min_count=1).T for x in (forecast, real))
-        step = data.tables[n.table].step
+        step, size = data.tables[n.table].step, max(round(MONTH / data.tables[n.table].step), 1)
         if data.tables[n.table].kind[n.column] == "level":
-            size = max(round(MONTH / step), 1)
             forecast, real = forecast[:size], real[:size]
-        elif step < MONTH:
-            blocks = np.arange(len(forecast)) // round(MONTH / step)
+        big = np.nansum(np.abs(real), axis=0)
+        fair = np.minimum(max(MOST, 5 / len(big)) * big.sum() / np.maximum(big, 1e-9), 1)
+        forecast, real = forecast * fair, real * fair
+        all_ = max(np.nansum(np.abs(real)), 1e-9)
+        wrong = np.nan_to_num((forecast.where(real.notna()) - real).to_numpy())
+        views = self.views(n, forecast.columns) if group is None else []
+        totals = [np.mean([np.abs(wrong @ np.eye(v.max() + 1)[v]).sum() for v in views]) / all_] if views else []
+        if data.tables[n.table].kind[n.column] != "level" and step < MONTH:
+            blocks = np.arange(len(forecast)) // size
             forecast, real = forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
-        off, all_ = (forecast - real).to_numpy(), max(np.nansum(np.abs(real)), 1e-9)
-        return np.nansum(np.abs(off)) / all_, np.nansum(off) / all_
+        off, both = (forecast - real).to_numpy(), (forecast.abs() + real.abs()).sum().to_numpy()
+        typical = (np.nansum(np.abs(off), axis=0)[both > 0] / both[both > 0]).mean() if (both > 0).any() else 0.      # between 0 and 1, so that tiny things cannot run away with it
+        return np.nansum(np.abs(off)) / all_, np.nansum(off) / all_, 2 * typical, *totals

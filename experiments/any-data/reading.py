@@ -6,7 +6,8 @@ Only the values are used. A column is one of
     amount    a number that adds up over time. Each day starts again from nothing
     level     a reading at one moment. If yesterday was high, today is high too
     ahead     a number or a date known in advance, such as a plan or a promise
-    ignore    empty, always the same, or different on every row
+    named     a label for some dates, such as the name of a holiday
+    ignore    empty, always the same, different on every row, or only another way to write the date
 and a table is one of
     series    numbers for each date, and for each thing if there are any
     events    rows with a start date, and often later dates
@@ -18,12 +19,13 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d %b %Y", "%b %Y", "%Y-%m")
+FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d %b %Y", "%b %Y", "%Y-%m", "%Y%m%d")
 CLOCK = r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$"      # the time of day, after a date
 SIGNS = r"[,%$€£¥]"                             # found in and around numbers
 MOST = .98                                      # share of a column that must fit before it is believed
 CLOSED = 3                                      # days in a row that a business may be shut
 AHEAD = 84                                      # days to look ahead
+ENOUGH = 1_000_000                              # rows. Of a longer table, some checks only look at a part
 
 
 @dataclass
@@ -45,15 +47,15 @@ def stages(t):
     return sorted(when, key=lambda c: (t.rows[c] - t.rows[when[0]]).mean())
 
 
-def read_dates(text, share=MOST):
-    """The way of writing dates that fits the column.
+def read_dates(text, share=MOST, times=1):
+    """The way of writing dates that fits the column. `times` says how often each value is in it.
 
     If 01/08 can be read two ways, always the first of the month wins, and then the reading with the steadier gaps.
     """
     best, steadiest = None, np.inf
     for form in FORMATS:
         found = pd.to_datetime(text, format=form, errors="coerce")
-        if len(text) and found.notna().mean() >= share:
+        if len(text) and np.average(found.notna(), weights=np.broadcast_to(times, len(text))) >= share:
             gaps = np.diff(np.sort(found.dropna().unique())) / np.timedelta64(1, "D")
             uneven = -1 if (found.dropna().dt.day == 1).all() else gaps.std() / gaps.mean() if len(gaps) else 0
             if uneven < steadiest - 1e-9:
@@ -62,23 +64,35 @@ def read_dates(text, share=MOST):
 
 
 def read_column(raw):
-    text = raw.dropna().astype(str).str.strip()
-    text = text[text != ""]
-    if text.nunique() < 2:
+    if pd.api.types.is_numeric_dtype(raw) and not raw.dropna().between(19000101, 21001231).all():
+        return ("number" if raw.nunique() > 1 else "ignore"), raw
+    if pd.api.types.is_numeric_dtype(raw):                  # such as 20261224
+        raw = raw.astype("Int64")
+    place, values = pd.factorize(raw)                       # look at each different value only once
+    text = pd.Series(values, dtype=object).astype(str).str.strip()
+    back = lambda read: pd.Series(read.where(text != "").to_numpy(), dtype=read.dtype).reindex(place).set_axis(raw.index)
+    times = np.bincount(place[place >= 0], minlength=len(text))
+    filled, times = text[text != ""], times[(text != "").to_numpy()]
+    if filled.nunique() < 2:
         return "ignore", raw
-    dates = read_dates(text.str.replace(CLOCK, "", regex=True))
+    dates = read_dates(filled.str.replace(CLOCK, "", regex=True), times=times)
     if dates is not None:
-        return "when", dates.reindex(raw.index)
-    numbers = pd.to_numeric(text.str.replace(SIGNS, "", regex=True), errors="coerce")
-    if numbers.notna().mean() >= MOST:
-        return "number", numbers.reindex(raw.index)
-    mostly_new = text.nunique() > len(text) / 2             # order numbers, or notes
-    return ("ignore" if mostly_new and (len(text) > 50 or text.str.len().mean() > 20) else "thing"), text.reindex(raw.index)
+        return "when", back(dates.reindex(text.index))
+    numbers = pd.to_numeric(filled.str.replace(SIGNS, "", regex=True), errors="coerce")
+    if np.average(numbers.notna(), weights=times) >= MOST:
+        return "number", back(numbers.reindex(text.index))
+    mostly_new = filled.nunique() > times.sum() / 2         # order numbers and notes, or a list with one row for each thing
+    return ("name" if mostly_new and (times.sum() > 50 or np.average(filled.str.len(), weights=times) > 20) else "thing"), back(text)
 
 
 def same_things(a, b):
     """Do two columns hold the same things? Most of the shorter list must be in the longer one."""
     return len(a) > 1 and len(b) > 1 and len(a & b) >= .8 * min(len(a), len(b))
+
+
+def names_in(column):
+    """The different things in a column."""
+    return set(labels(pd.Series(column.dropna().unique())))
 
 
 def labels(column):
@@ -88,13 +102,45 @@ def labels(column):
     return column.dropna().astype(str)
 
 
-def unfold(raw, known):
-    """A wide table, with dates or things as headings, becomes one row per date and thing."""
+def parts_of_one(a, b):
+    """Two files with the same headings are parts of one table, unless they are about different things, such as a list of items and a list of stores."""
+    named = [c for c in a if read_column(a[c])[0] in ("thing", "name") and read_column(b[c])[0] in ("thing", "name")]
+    return not named or any(names_in(a[c]) & names_in(b[c]) for c in named)
+
+
+def dated_headings(raw):
+    """The headings that are dates, with their dates. None if there are fewer than four."""
     heads = pd.Series(raw.columns, index=raw.columns).astype(str)
     dated = read_dates(heads, share=4 / max(len(heads), 4))
-    if dated is not None:
-        return raw.melt([c for c in raw if pd.isna(dated[c])], [c for c in raw if pd.notna(dated[c])], "(heading)", "(value)").replace(
-            {"(heading)": {c: d.strftime(FORMATS[0]) for c, d in dated.dropna().items()}})
+    return None if dated is None else dated.dropna()
+
+
+def numbers_in(column):
+    """The numbers in a column of text. None if it holds anything else."""
+    if not pd.api.types.is_numeric_dtype(column):
+        text = column.dropna().astype(str).str.strip()
+        text = text[text != ""]
+        found = pd.to_numeric(text.str.replace(SIGNS, "", regex=True), errors="coerce")
+        if len(text) and found.notna().mean() < MOST:
+            return None
+        column = found.reindex(column.index)
+    return column.to_numpy(float)
+
+
+def unfold_dates(raw, dated, side):
+    """A wide table with dates as headings becomes one row per date and row. `side` is the table without those columns. None if they do not hold numbers."""
+    columns = [numbers_in(raw[c]) for c in dated.index]
+    if any(c is None for c in columns):
+        return None
+    keep = side.columns("when", "thing", "number")
+    rows = pd.DataFrame({c: np.tile(side.rows[c].to_numpy(), len(dated)) for c in keep})
+    rows["(heading)"], rows["(value)"] = np.repeat(dated.to_numpy(), len(raw)), np.concatenate(columns)
+    return Table("", rows, {c: side.kind[c] for c in keep} | {"(heading)": "when", "(value)": "number"})
+
+
+def unfold(raw, known):
+    """A wide table with things as headings becomes one row per date and thing."""
+    heads = pd.Series(raw.columns, index=raw.columns).astype(str)
     for things in known:
         named = heads.isin(things)
         if named.sum() >= 3:
@@ -102,16 +148,59 @@ def unfold(raw, known):
     return raw
 
 
+def names_of_dates(t):
+    """Columns with codes that stand for dates, as {column: {code: first day}}. A file with one row for each day may give each day, week or period a code."""
+    out, when = {}, t.columns("when")
+    if len(when) == 1 and len(t.rows) >= 30 and t.rows[when[0]].is_unique:
+        rows = t.rows.sort_values(when[0])
+        for c in [c for c in rows if c != when[0] and (t.kind[c] in ("thing", "name") or whole(rows[c])) and rows[c].notna().all()]:
+            code = pd.Series(labels(rows[c]).to_numpy())
+            starts = code != code.shift()
+            if starts.sum() == code.nunique() >= 10:                    # each code covers one unbroken run of days
+                out[c] = dict(zip(code[starts], rows[when[0]].to_numpy()[starts]))
+    return out
+
+
+def with_dates(raw, codes):
+    """The same table, with real dates where it only has codes for them, as headings or in a column. Also returns which codes those were."""
+    heads = [str(c) for c in raw]
+    for days in codes:
+        if sum(h in days for h in heads) >= 4:
+            return raw.set_axis([f"{pd.Timestamp(days[h]):{FORMATS[0]}}" if h in days else c for h, c in zip(heads, raw)], axis=1), days
+    text = [c for c in raw if raw[c].dtype == object] if raw.shape[1] < 100 else []
+    for c in [c for c in raw if c in text or whole(raw[c])] if raw.shape[1] < 100 else []:
+        code, some = labels(raw[c]), set(raw[c].dropna().unique()[:50])
+        for days in codes:
+            if len(some) >= 5 and np.mean([x in days for x in code.unique()]) >= MOST and not raw.duplicated([c] + [o for o in text if o != c]).any():
+                return raw.assign(**{c: code.map(days).dt.strftime(FORMATS[0])}), days
+    return raw, None
+
+
+def says_the_date(dates, values):
+    """Is this only another way to write the day, the month or the year?"""
+    values, seen = pd.Series(values.to_numpy()), dates.dt
+    parts = seen.dayofweek, seen.month, seen.year, seen.day, seen.quarter, seen.isocalendar().week.astype(int), seen.dayofyear
+    return any(values.nunique() == part.nunique() == len(set(zip(values, part))) for part in map(lambda p: p.reset_index(drop=True), parts))
+
+
 def whole(column):
     return pd.api.types.is_numeric_dtype(column) and (column.dropna() % 1 == 0).all()
 
 
+def part(table):
+    """The rows of a very long table that are on its last dates."""
+    when = table.columns("when")
+    if len(table.rows) <= ENOUGH or len(when) != 1:
+        return table.rows
+    return table.rows[table.rows[when[0]] >= np.sort(table.rows[when[0]].unique())[-30:][0]]
+
+
 def find_codes(table, known):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
-    rows, kind = table.rows, table.kind
+    rows, kind = part(table), table.kind
     numbers = sorted((c for c in table.columns("number") if whole(rows[c])), key=lambda c: rows[c].nunique())
     for c in numbers:
-        values = set(labels(rows[c]))
+        values = names_in(rows[c])
         if len(values) >= 5 and any(len(values & things) >= .8 * len(values) for things in known):
             kind[c] = "thing"
     when = table.columns("when")
@@ -133,7 +222,7 @@ def drop_totals(table):
     """A row that equals the sum of the others is a total, not a thing."""
     when, things, numbers = table.columns("when"), table.columns("thing"), table.columns("number")
     for c in things if len(when) == 1 and numbers else []:
-        wide = table.rows.pivot_table(numbers[0], when + [t for t in things if t != c], c, "sum")
+        wide = part(table).pivot_table(numbers[0], when + [t for t in things if t != c], c, "sum")
         wide = wide[wide.sum(axis=1) > 0]
         twice = wide.mul(2).sub(wide.sum(axis=1), axis=0).abs() <= .01 * wide.sum(axis=1).abs().to_numpy()[:, None]
         total = twice.mean()[lambda share: share > .95].index if wide.shape[1] > 2 else []
@@ -159,6 +248,9 @@ def level_or_amount(table, column):
         lopsided    what is used up and filled again goes down in many small steps and up in a few big ones
     """
     rows = table.rows.dropna(subset=column)     # a plan in the same file may go on after today
+    if len(rows) > ENOUGH and table.columns("thing"):
+        key = pd.util.hash_pandas_object(rows[max(table.columns("thing"), key=lambda c: rows[c].nunique())], index=False)
+        rows = rows[key % (len(rows) // ENOUGH + 1) == 0]
     wide = rows.pivot_table(column, table.columns("when"), table.columns("thing") or (lambda _: 0), "sum").sort_index()
     if wide.isna().mean().mean() > .5:
         return 0.                               # rows that only appear when something happens are amounts
@@ -232,30 +324,59 @@ def read(files, clock=None):
 
     `clock` is the date on the computer, if it is known. Nothing that really happened can be later.
     """
-    raws = {}
+    raws = []
     for name, raw in files.items():             # files with the same headings are one table in several parts
-        raws.setdefault(tuple(sorted(map(str, raw.columns))), []).append((name, raw))
-    raws = {parts[0][0]: pd.concat([raw for _, raw in parts], ignore_index=True) for parts in raws.values()}
+        parts = next((parts for parts in raws if set(parts[0][1]) == set(raw) and parts_of_one(parts[0][1], raw)), None)
+        raws.append([(name, raw)]) if parts is None else parts.append((name, raw))
+    raws = {parts[0][0]: pd.concat([raw for _, raw in parts], ignore_index=True) if len(parts) > 1 else parts[0][1] for parts in raws}
 
     def first_look(raw):
         columns = {c: read_column(raw[c]) for c in raw}
         return Table("", pd.DataFrame({c: v for c, (_, v) in columns.items()}), {c: k for c, (k, _) in columns.items()})
 
-    known = lambda tables: [set(labels(t.rows[c])) for t in tables for c in t.columns("thing")]
-    looked = {name: first_look(raw) for name, raw in raws.items()}
+    dated = {name: dated_headings(raw) for name, raw in raws.items()}
+    sides = lambda name: raws[name] if dated[name] is None else raws[name].drop(columns=dated[name].index)
+    looked = {name: first_look(sides(name)) for name in raws if raws[name].shape[1] < 100 or dated[name] is not None}
+    codes = {id(days): (t, c, days) for t in looked.values() for c, days in names_of_dates(t).items()}      # one file may say which date each code in the others stands for
+    for name in raws:
+        if dated[name] is None and codes and not (name in looked and looked[name].columns("when")):
+            raws[name], used = with_dates(raws[name], [days for *_, days in codes.values()])
+            if used is not None:
+                (calendar, column, _), dated[name] = codes[id(used)], dated_headings(raws[name])
+                calendar.kind[column] = "ignore"
+                looked.pop(name, None)
+        if name not in looked:
+            looked[name] = first_look(sides(name))
+
+    known = lambda tables, *more: [names_in(t.rows[c]) for t in tables for c in t.columns("thing", *more)]
+    for name, t in looked.items():              # a name on every row is a thing if another file uses it too
+        for c in t.columns("name"):
+            others = known([o for o in looked.values() if o is not t], "name")
+            t.kind[c] = "thing" if any(same_things(names_in(t.rows[c]), other) for other in others) else "note"
     for t in looked.values():
+        t.kind = {c: "ignore" if k == "note" else k for c, k in t.kind.items()}
         find_codes(t, known(looked.values()))
     everything = known(looked.values())
     tables = []
     for name, raw in raws.items():
-        long = unfold(raw.drop(columns=looked[name].columns("ignore")), everything)
-        table = first_look(long) if "(heading)" in long else looked[name]
+        table = None if dated[name] is None else unfold_dates(raw, dated[name], looked[name])
+        if table is None:
+            long = unfold(raw.drop(columns=looked[name].columns("ignore")), everything)
+            table = first_look(long) if "(heading)" in long else looked[name]
         table.name = name
         tables.append(table)
     for _ in range(2):                          # twice, as codes found in one file help to find them in another
         everything = known(tables)
         for t in tables:
             find_codes(t, everything)
+    for t in tables:                            # in a file with one row for each date, a label can only be about the date
+        if len(when := t.columns("when")) == 1 and t.rows[when[0]].is_unique and len(t.rows) >= 30:
+            for c in t.columns("thing", "number"):
+                filled = t.rows[t.rows[c].notna()]
+                if says_the_date(filled[when[0]], filled[c]):
+                    t.kind[c] = "ignore"
+                elif t.kind[c] == "thing" and len(filled) < len(t.rows) / 2:
+                    t.kind[c] = "named"
 
     for t in tables:
         for c in t.columns("thing"):
@@ -264,7 +385,7 @@ def read(files, clock=None):
         when, things = t.columns("when"), t.columns("thing")
         if not when:
             t.shape = "facts" if any(t.rows[c].is_unique for c in things) else "links"
-        elif len(when) == 1 and t.columns("number") and not t.rows.duplicated(when + things).any():
+        elif len(when) == 1 and t.columns("number") and not part(t).duplicated(when + things).any():
             t.shape = "series"
             days = np.sort(t.rows[when[0]].unique())
             t.step = float(np.median(np.diff(days)) / np.timedelta64(1, "D"))

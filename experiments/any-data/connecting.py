@@ -18,6 +18,16 @@ LUCK = 5                                        # how many times further than us
 
 
 @dataclass(frozen=True)
+class Named:
+    """A column with names for some dates, such as holidays."""
+    table: str
+    column: str
+
+    def __str__(self):
+        return f"{self.table}.{self.column}"
+
+
+@dataclass(frozen=True)
 class Number:
     """A number for each date and thing: a column of a series, or events counted or added up by one of their dates."""
     table: str
@@ -57,6 +67,18 @@ class Data:
         """Every number in the series."""
         return [Number(t.name, c, t.columns("when")[0], tuple(t.columns("thing")))
                 for t in self.tables.values() if t.shape == "series" for c in t.columns(*kinds)]
+
+    def named(self):
+        """Every column that gives some dates a name."""
+        return [Named(t.name, c) for t in self.tables.values() for c in t.columns("named")]
+
+    def names(self, named, grid):
+        """The name of each step in a grid of dates, or nothing. In a week with a named day in it, that is the name of the week."""
+        t = self.tables[named.table]
+        days = t.rows.set_index(t.columns("when")[0])[named.column].dropna().sort_index()
+        at = grid.searchsorted(days.index, "right") - 1
+        inside = (at >= 0) & (days.index < grid[at] + pd.Series(grid).diff().median())
+        return days[inside].groupby(at[inside]).first().reindex(range(len(grid))).set_axis(grid)
 
     def grouped(self, families, step):
         """Everything that really happened, for each of these families of things: series, and events counted and added up."""
@@ -181,6 +203,8 @@ def plan_for(data, plan):
     """What really happened that this plan was about, or None."""
     p = data.wide(plan)
     p = p[p.index <= data.today]
+    if len(p) < 5:                                                  # it only says what is still to come
+        return None
     families, step = data.families(plan.table, plan.things), data.tables[plan.table].step
     found = []
     for real in data.grouped(families, step):
@@ -194,6 +218,26 @@ def plan_for(data, plan):
         if .3 < r.sum().sum() / max(q.sum().sum(), 1e-9) < 3 and wrong < .8 * miss(usual(r)[half:], r[half:]):
             found.append((wrong, real))
     return min(found, key=lambda f: f[0]) if found else None
+
+
+def given_forecast(data, real):
+    """Is there already a forecast of this number, in the same file? It has about the same size, is much smoother, and does about as well as a recent average."""
+    y = data.wide(real).dropna(how="all")
+    y = y[y.index <= data.today]
+    if len(y) < 12:
+        return None
+    rough = lambda z: z.diff().abs().sum().sum() / max(z.sum().sum(), 1e-9)
+    found = []
+    for n in data.numbers("amount", "level", "ahead"):
+        if n.table != real.table or n.column == real.column:
+            continue
+        x = data.wide(n).reindex(y.index)
+        ratio = y.sum() / x.sum().replace(0, np.nan)
+        if .4 < ratio.median() < 2.5 and rough(x) < .5 * rough(y):
+            wrong = miss(x * ratio, y)
+            if wrong < 1.1 * miss(usual(y), y):
+                found.append((wrong, n))
+    return min(found, key=lambda f: f[0])[1] if found else None
 
 
 def unusual(x, step):
@@ -212,6 +256,8 @@ def moves(data, driver, number, sure=True):
     steps = [max(data.tables[n.table].step, 1) for n in (driver, number)]
     grid = data.grid(driver) if steps[0] >= steps[1] else data.grid(number)
     grid = grid[grid <= data.today - pd.Timedelta(days=max(steps) - 1)]
+    if len(grid) < 20:
+        return 0., 0.
     x, y = data.wide(driver, grid, average=True), data.wide(number, grid).fillna(0)
     y = y / y.mean().replace(0, np.nan)
     if not driver.things:
@@ -220,7 +266,7 @@ def moves(data, driver, number, sure=True):
 
     x, y = x.to_numpy(), y.to_numpy()
 
-    def link(late):
+    def link(late, y=y):
         a, b = (x[late:], y[:len(y) - late]) if late > 0 else (x[:len(x) + late], y[-late:])
         use = ~np.isnan(a) & ~np.isnan(b)
         a, b = a[use], b[use]
@@ -230,7 +276,8 @@ def moves(data, driver, number, sure=True):
     strength = link(0)
     if sure:
         most = min(60, len(grid) // 2, round(300 / max(steps)))                 # less than a year, as some things come back every year
-        wrong_dates = [link(k) for late in range(5, most + 1) for k in (late, -late)]
+        # What happens every month lines up again a month later. That much is to be expected, and only the rest is luck.
+        wrong_dates = [link(k) - strength * link(k, x) for late in range(5, most + 1) for k in (late, -late)]
         if len(wrong_dates) < 10 or abs(strength) < LUCK * np.std(wrong_dates):
             return 0., 0.
     use = ~np.isnan(x) & ~np.isnan(y)
