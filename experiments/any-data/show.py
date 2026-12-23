@@ -1,73 +1,58 @@
-"""Shows what the brains work out for one of the made-up businesses.
+"""Runs both swarms on one of the made-up businesses, from its files to one page.
 
-    python show.py farm
+    python show.py shops
+    python show.py gym --runs 3         three runs, four weeks apart, so that there is something to remember
 
-They are given files with every name hidden. The real names are only put back to print the answer.
+Everything ends up in the folder out/shops: the files it was given, the results, the memory, and page.html, which opens in any browser.
 """
 import argparse
-import re
+import warnings
+from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
-from answering import Forecaster, how_long
-from businesses import BUSINESSES
-from connecting import Data, connect
-from reading import read, stages
-from test_brains import disguise
+from businesses import BUSINESSES, TODAY
+from checking import Checker
+from page import Page
+from reading import read
+from remembering import Memory, think
+from telling import Storyteller
+from test_memory import on
+from writing import write
 
-KINDS = dict(when="date", thing="thing", amount="amount", level="level", ahead="known ahead", fixed="amount", ignore="ignored")
+warnings.filterwarnings("ignore")
 
 
-def show(name, seed):
-    files, _ = BUSINESSES[name](np.random.default_rng(seed))
-    shown, key = disguise(files, np.random.default_rng([seed, 1]), "plain")
-    tables, today = read(shown)
-    data = Data(tables, today)
-    found = connect(data)
+def run(files, memory, folder, title):
+    """One run: the analysis swarm writes its results in the folder, and the story swarm turns them into a page."""
+    data, found, ask = think(files, memory)
+    write(folder, data, found, ask)
+    memory.save(folder)
+    teller, checker = Storyteller(folder), Checker(*read(files), folder)           # the checker reads the files again by itself
+    (folder / "page.html").write_text(Page(teller, checker).make(title), encoding="utf-8")
+    return teller, checker
 
-    names = {hidden: c.replace("_", " ") for _, columns, _ in key.values() for hidden, c in columns.items()} | {hidden: n for hidden, (n, *_) in key.items()}
-    plain = lambda text: re.sub(r"\w+", lambda w: names.get(w[0], w[0]), text)
-    several = lambda n: sum(m.table == n.table for m in data.numbers("amount", "level", "ahead")) > 1
-    say = lambda n: names[n.table] + (f" ({names[n.column]})" if n.column and several(n) else "")
-    flow = lambda n: say(n) + (f", by the {names[n.when]} date" if len(stages(data.tables[n.table])) > 1 else "")
 
-    first = next(iter(shown))
-    print(f"One of the {len(shown)} files, as the brains see it\n\n{shown[first].head(3).to_string(index=False)}\n\nWhat each column is\n")
-    for t in tables:
-        groups = {}
-        for c in t.rows:
-            groups.setdefault(KINDS[t.kind[c]], []).append(names[c])
-        print(f"  {names[t.name]:15s}" + "   ".join(f"{kind}: {', '.join(groups[kind])}" for kind in dict.fromkeys(KINDS.values()) if kind in groups))
-
-    print("\nHow the files connect\n")
-    for level, (flows, _) in found["balance"].items():
-        print(f"  {say(level)} = what it was" + "".join(f" {'+' if size > 0 else '-'} {flow(n)}" for n, size in sorted(flows, key=lambda f: -f[1])))
-    for target, (source, (link, _, _)) in found["mix"].items():
-        print(f"  {say(target)} follows from {say(source)}, through the list in {names[link]}")
-    for real, plan in found["plan"].items():
-        print(f"  {say(plan)} is a plan for {say(real)}")
-    for line in dict.fromkeys(f"  {say(d)} pushes {say(n)} {'up' if strength > 0 else 'down'}" for n, drivers in found["driver"].items() for strength, _, d in drivers):
-        print(line)
-
-    questions = [f"Does {names[c]} in {names[t.name]} add up over time, or is it a reading at one moment?" for t in tables for c in t.unsure if t.shape == "series"]
-    questions += [f"Is the {names[c]} date in {names[t.name]} a promise, or did it really happen then?" for t in tables for c in t.unsure if t.shape == "events"]
-    questions += [f"{names[link]} says which {' and '.join(names[c] for c in data.tables[link].columns('thing'))} belong together. What goes into what?" for link in found["ask"]]
-    if questions:
-        print("\nWhat it would ask you\n\n  " + "\n  ".join(questions))
-
-    print("\nWhat comes next: the tool that won the review\n")
-    ask = Forecaster(data, found)
-    for n in data.numbers("amount", "level"):
-        print(f"  {say(n):28s}{plain(ask.pick(n))}")
-    print("\nHow long it takes: the tool that won the review\n")
-    for t in tables:
-        if t.shape == "events" and len(stages(t)) > 1:
-            print(f"  {names[t.name]:28s}{plain(how_long(data, t.name)[0])}")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("business", choices=list(BUSINESSES), nargs="?", default="shops")
+    parser.add_argument("--seed", type=int, default=1, help="another number makes another business of the same kind")
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    args = parser.parse_args()
+    folder, memory = args.out / args.business.replace(" ", "-"), Memory()
+    (folder / "files").mkdir(parents=True, exist_ok=True)
+    (folder / "told.csv").unlink(missing_ok=True)
+    made, _ = BUSINESSES[args.business](np.random.default_rng(args.seed))
+    for back in reversed(range(args.runs)):
+        files, _ = on(made, TODAY - pd.Timedelta(days=28 * back))
+        for name, rows in files.items():
+            rows.to_csv(folder / "files" / f"{name}.csv", index=False)
+        teller, checker = run(files, memory, folder, f"What stands out: {args.business} (made-up data)")
+    print("\n".join(f"{'' if not checker.check(line) else '(left out) '}{line.text}" for line in teller.lines()[:6]))
+    print(f"\nThe page: {folder / 'page.html'}\nWhat the brains believe: {folder / 'memory.csv'}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("business", choices=list(BUSINESSES), nargs="?", default="farm")
-    parser.add_argument("--seed", type=int, default=1)
-    args = parser.parse_args()
-    show(args.business, args.seed)
+    main()
