@@ -139,14 +139,15 @@ class Memory:
         for real, plan in found["plan"].items():
             add(say(data, real), PLAN, say(data, plan))
         for number, drivers in found["driver"].items():
-            for _, slope, driver in drivers:
-                add(say(data, number), MOVED, f"{say(data, driver)}: 1 more is {100 * slope:+.3g}%")
+            if data.tables[number.table].shape == "series":                     # events are not forecast from outside influences
+                for _, slope, driver in drivers:
+                    add(say(data, number), MOVED, f"{say(data, driver)}: 1 more is {100 * slope:+.3g}%")
         self.looked = data.today
 
-    def found(self, data):
-        """Everything that is believed and not failing, in the form the forecaster works with."""
+    def found(self, data, beliefs=None):
+        """Everything that is believed and not failing, or only these beliefs, in the form the forecaster works with."""
         found, series = dict(balance={}, mix={}, plan={}, driver={}, ask=[], used=[]), named(data)
-        for b in [b for b in self.beliefs if b.used]:
+        for b in [b for b in self.beliefs if b.used] if beliefs is None else beliefs:
             if b.belief == FLOWS and (n := series.get(b.about)):
                 known = named(data, data.families(n.table, n.things))
                 late, ahead = "dates mark the end" in b.says, "read before the day starts" in b.says
@@ -190,15 +191,16 @@ class Memory:
     # Keeping score
 
     def test(self, data):
-        """Puts every belief to the test on the rows that are new since the last run."""
-        found, past, series = self.found(data), as_at(data, self.last), named(data)
-        for b in self.beliefs:
+        """Puts every belief to the test on the rows that are new since the last run, also those that are not used at the moment."""
+        believed, past, series = self.found(data), as_at(data, self.last), named(data)
+        for b in [b for b in self.beliefs if b.yours.lower() != "no"]:
             if b.belief == YEAR and not b.says.startswith("highest") and b.about in series:
                 years = self.each_year(b, data, series[b.about])                # it only comes round once a year, so look at every year in the files
                 b.tests = (b.tests[:max(len(b.tests) - len(years), 0)] + years)[-20:]
                 continue
+            found = self.found(data, [b]) if b.belief in CONNECTIONS else believed
             result = self.trial(b, data, found, past)
-            if b.belief in CONNECTIONS and b not in found["used"] and b.used and b.about.split(".")[0] in data.tables:
+            if b.belief in CONNECTIONS and not found["used"] and b.used and b.about.split(".")[0] in data.tables:
                 result = 1, 0                                                   # it makes no sense for these files
             if result is None:
                 continue

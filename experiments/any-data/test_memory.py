@@ -9,6 +9,7 @@ was in the files on that day, and they are marked on the 12 weeks that follow.
     with        they have a memory, and nobody touches it
     wrong       the same, but after the first run wrong beliefs are put in it on purpose
     changed     the same, but after the fourth run plans are no longer followed and outside influences stop working
+    back        the same, but four runs later everything is as it was before
     person      the same, but after the first run a person deletes, corrects and switches off some lines
     short       after a year, all but the last six months of the files are thrown away
 """
@@ -30,7 +31,7 @@ from test_brains import after_today, last_months, visible
 
 warnings.filterwarnings("ignore")
 DAYS = [TODAY - pd.Timedelta(days=28 * k) for k in range(12, -1, -1)]
-CHANGE = 4                                      # the run after which the business changes
+CHANGE, BACK = 4, 8                             # the runs after which the business changes, and changes back
 
 
 def on(files, day, months=None):
@@ -101,13 +102,13 @@ def put_wrong(memory, data, files, truth, rng):
     return wrong
 
 
-def stop_working(files, truth, day, rng):
-    """From this day on, plans and outside influences no longer have anything to do with what happens."""
+def stop_working(files, truth, rng, day, until=TODAY + pd.Timedelta(days=364)):
+    """Between these days, plans and outside influences have nothing to do with what happens."""
     files = {name: (rows.copy(), kinds) for name, (rows, kinds) in files.items()}
     for table, column in {tuple(t[1].split(".")) for t in truth if t[0] in ("plan for", "moves")}:
         rows, kinds = files[table]
-        late = rows[next(c for c, k in kinds.items() if k == "when")] > day
-        rows.loc[late, column] = rng.permutation(rows.loc[late, column].to_numpy())
+        when = rows[next(c for c, k in kinds.items() if k == "when")]
+        rows.loc[(when > day) & (when <= until), column] = rng.permutation(rows.loc[(when > day) & (when <= until), column].to_numpy())
     return files
 
 
@@ -115,8 +116,8 @@ def one(job):
     name, seed, way = job
     files, truth = BUSINESSES[name](np.random.default_rng(seed))
     rng, memory, out = np.random.default_rng([seed, 2]), Memory(), []
-    if way == "changed":
-        files = stop_working(files, truth, DAYS[CHANGE - 1], rng)
+    if way in ("changed", "back"):
+        files = stop_working(files, truth, rng, DAYS[CHANGE - 1], *[DAYS[BACK - 1]] * (way == "back"))
     planted, touched, first_right = [], None, None
     folder = tempfile.TemporaryDirectory()
     for run, day in enumerate(DAYS):
@@ -170,7 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seeds", type=int, nargs="+", default=[1])
     parser.add_argument("--businesses", nargs="+", default=list(BUSINESSES))
-    parser.add_argument("--ways", nargs="+", default=["without", "with", "wrong", "changed", "person"])
+    parser.add_argument("--ways", nargs="+", default=["without", "with", "wrong", "changed", "back", "person"])
     parser.add_argument("--save", type=Path, help="file to write the results to")
     args = parser.parse_args()
     results = {}
@@ -198,7 +199,7 @@ def summarise(results):
         if way == "wrong":
             planted = sum(len(r[0]["planted"]) for r in jobs)
             print(f"  {planted} wrong beliefs put in. Still believed after each run: " + ", ".join(str(sum(len(r[k]["believed"]) for r in jobs)) for k in range(1, 13)))
-        if way == "changed":
+        if way in ("changed", "back"):
             before = [set(r[CHANGE - 1]["used"]) for r in jobs]
             name = lambda text: text.split(": ")[0]
             print(f"  {sum(map(len, before))} beliefs stopped being true. Still used after each run: " + ", ".join(
