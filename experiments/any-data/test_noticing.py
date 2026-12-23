@@ -14,6 +14,7 @@ of the same length, and pushed the same way. By luck that happens 1 time in 5.
 """
 import argparse
 import json
+import re
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -29,7 +30,6 @@ from reading import read, stages, yearly
 from test_brains import after_today, disguise
 
 warnings.filterwarnings("ignore")
-ON_AND_OFF = ("ahead",)                         # causes that can be written as a list
 
 
 def as_list(rows, kinds, column):
@@ -89,8 +89,8 @@ def one(job):
     if number in names:
         ask, real = Forecaster(data, found), object.__new__(Data)
         real.tables, real.today, real.family = {k: t for k, t in data.tables.items() if k in key}, today, data.family
-        tool = ask.pick(n)
-        out |= dict(tool=tool.split(",")[0] if "moved" not in tool else "moved by a cause", miss=ask.miss(after_today(files, key, real), n, ask.answer(data, n)))
+        named = {hidden: c for _, names, _ in key.values() for hidden, c in names.items()} | {hidden: k for hidden, (k, *_) in key.items()}
+        out |= dict(tool=re.sub(r"\w+", lambda w: named.get(w[0], w[0]), ask.pick(n)), miss=ask.mark(after_today(files, key, real), n, ask.answer(data, n))[0])
     return job, out
 
 

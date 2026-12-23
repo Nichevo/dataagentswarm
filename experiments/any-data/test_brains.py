@@ -2,7 +2,7 @@
 
     python test_brains.py --seeds 1 2 3 4 5
 
-Seven made-up businesses, each tried in several ways:
+Eight made-up businesses, each tried in several ways:
 
     plain      file and column names hidden, rows and columns shuffled, dates written in different ways
     messy      also wide tables with dates or things as headings, a file split by year, total rows,

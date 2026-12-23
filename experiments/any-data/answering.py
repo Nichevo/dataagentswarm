@@ -9,6 +9,8 @@ from dataclasses import replace
 
 import numpy as np
 import pandas as pd
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.spatial.distance import squareform
 
 from connecting import Data, learn_mix, moves
 from reading import AHEAD, stages
@@ -199,6 +201,30 @@ def expected(y, days=AHEAD):
     return shape * (y / shape).rolling(size, center=True, min_periods=size // 2).median()
 
 
+def alike(y, most=8):
+    """Puts the columns of y that rise and fall together in one group. Returns the group of each, or None if there is nothing to gain.
+
+    More groups are only made for as long as each column is described clearly better by the rest of its own group than before.
+    """
+    size, things = max(round(MONTH * (len(y) - 1) / max((y.index[-1] - y.index[0]).days, 1)), 1), y.shape[1]
+    if things < 4 or len(y) < 8 * size:
+        return None
+    months = y.iloc[len(y) % size:].groupby(np.arange(len(y) - len(y) % size) // size).sum()
+    curve = np.sqrt((months / months.mean().replace(0, np.nan)).fillna(1).clip(lower=0)).to_numpy().T
+    same = np.nan_to_num(np.corrcoef(curve))
+    np.fill_diagonal(same, 1)
+    tree, best, group = linkage(squareform(1 - same, checks=False), "average"), np.inf, None
+    for k in range(1, min(most, things - 1) + 1):
+        g = fcluster(tree, k, "maxclust")
+        others = (g[:, None] == g) & ~np.eye(things, dtype=bool)
+        others[~others.any(axis=1)] = ~np.eye(things, dtype=bool)[~others.any(axis=1)]      # one on its own has only everyone else to go by
+        off = ((curve - others / others.sum(axis=1, keepdims=True) @ curve) ** 2).sum(axis=1)
+        off = (off / np.maximum(((curve - curve.mean(axis=1, keepdims=True)) ** 2).sum(axis=1), 1e-9)).mean()
+        if off < .95 * best:
+            best, group = off, g - 1
+    return group if group is not None and group.max() > 0 else None
+
+
 def in_spells(dates, spells):
     """The size of the spell each date is in, as a factor. A spell goes from one day of the year to another, such as "20 Dec" to "3 Jan"."""
     size, day = np.ones(len(dates)), dates.month * 100 + dates.day
@@ -272,6 +298,8 @@ class Forecaster:
         shared = {"everything": np.zeros(y.shape[1], int)}
         for (c, fact), facts in [f for f in data.context(n.table).items() if f[0][0] in n.things]:
             shared[f"each {fact}"] = pd.factorize(y.columns.get_level_values(n.things.index(c)).map(facts))[0]
+        for c, members in self.found_groups(data, n, y).items():
+            shared[f"each group found in {c}"] = members
         if len(n.things) > 1:
             shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
         shared["each one"] = np.arange(y.shape[1])
@@ -284,6 +312,17 @@ class Forecaster:
         if n in self.found["balance"]:
             tools["what comes in and goes out"] = lambda: self.from_balance(data, n, y, dates)
         return tools
+
+    def found_groups(self, data, n, y):
+        """Things that move alike, whether or not any file says that they belong together. For each kind of thing, the group of each column."""
+        known = data.__dict__.setdefault("groups", {})
+        if n not in known:
+            known[n] = {}
+            for i, c in enumerate(n.things):
+                total = y.T.groupby(level=i).sum().T
+                if (group := alike(total)) is not None:
+                    known[n][c] = y.columns.get_level_values(i).map(dict(zip(total.columns, group))).to_numpy()
+        return known[n]
 
     def dates(self, data, n, days=AHEAD):
         step, past = data.tables[n.table].step, self.history(data, n).index

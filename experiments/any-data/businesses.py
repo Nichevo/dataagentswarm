@@ -1,4 +1,4 @@
-"""Seven made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
+"""Eight made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
 
     shops        sales, stock, deliveries, promotions, production and raw materials
     clinic       admissions, beds, waiting lists, operations and supplies
@@ -7,6 +7,7 @@
     bike hire    hires, bikes at each station, van moves, workshop repairs and parts
     farm         milk, animals, feed, feed orders, vet visits and harvest
     library      visits, loans, clubs, craft supplies, new books and staff hours. Closed on Sundays
+    gym          members, visits, classes, kit, repairs and staff hours. Closed now and then, without a pattern
 
 Each file comes with the truth about its columns, so the brains can be marked afterwards:
 
@@ -19,9 +20,9 @@ Each file comes with the truth about its columns, so the brains can be marked af
 and about its connections, which the brains should find. Those marked "also" are true in a roundabout
 way, such as promotions that move stock because they move sales. They are fine to find and fine to miss.
 
-The brains were written against the first three. The others were new to them, and were tried in this
-order. What the help desk and the farm showed up was fixed. The library came last, and nothing in
-the brains was changed after it.
+The brains were written against the first three. The others were new to them, and were tried in this order.
+How they did the first time is kept in results/first-run.json. What they showed up was then fixed, so the
+last word is a run on versions of all eight that were never looked at before: see README.md.
 """
 import numpy as np
 import pandas as pd
