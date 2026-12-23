@@ -1,0 +1,407 @@
+{
+ "seed-1": {
+  "recipe_lines": 7973,
+  "quantities_for_new_items": 634.0,
+  "finished_goods_error_percent": 12.24,
+  "error_percent": {
+   "own history": 10.74,
+   "recipe file as it comes": 13.41,
+   "recipe file, corrected by what was really used": 7.52,
+   "same, but not told about launches and endings": 9.3,
+   "perfect recipe": 7.32,
+   "perfect recipe and perfect make plan": 1.24,
+   "which items use it, quantities learned": 8.99,
+   "same, plus quantities for new items only": 7.7,
+   "nothing given, everything learned": 10.09,
+   "average recipe per family, learned": 10.73
+  },
+  "safety_stock_weeks": {
+   "own history": 3.64,
+   "recipe file as it comes": 5.97,
+   "recipe file, corrected by what was really used": 2.06,
+   "same, but not told about launches and endings": 3.32,
+   "perfect recipe": 2.06,
+   "perfect recipe and perfect make plan": 0.24,
+   "which items use it, quantities learned": 3.52,
+   "same, plus quantities for new items only": 2.25,
+   "nothing given, everything learned": 3.01,
+   "average recipe per family, learned": 3.44
+  },
+  "error_by_share_of_use_from_items_starting_or_ending": {
+   "under 2%": {
+    "percent_of_materials": 41.17,
+    "own history": 10.34,
+    "recipe file, corrected by what was really used": 8.5,
+    "same, plus quantities for new items only": 8.54
+   },
+   "2 to 10%": {
+    "percent_of_materials": 37.0,
+    "own history": 9.33,
+    "recipe file, corrected by what was really used": 6.52,
+    "same, plus quantities for new items only": 6.76
+   },
+   "10% or more": {
+    "percent_of_materials": 21.83,
+    "own history": 13.87,
+    "recipe file, corrected by what was really used": 7.38,
+    "same, plus quantities for new items only": 7.71
+   }
+  },
+  "quantities_for_the_biggest_items": [
+   {
+    "percent_of_items": 0,
+    "quantities": 0.0,
+    "error_percent": 10.74,
+    "safety_stock_weeks": 3.64
+   },
+   {
+    "percent_of_items": 10.0,
+    "quantities": 766.0,
+    "error_percent": 9.69,
+    "safety_stock_weeks": 3.35
+   },
+   {
+    "percent_of_items": 20.0,
+    "quantities": 1536.0,
+    "error_percent": 9.37,
+    "safety_stock_weeks": 3.37
+   },
+   {
+    "percent_of_items": 50.0,
+    "quantities": 3819.33,
+    "error_percent": 9.21,
+    "safety_stock_weeks": 3.52
+   },
+   {
+    "percent_of_items": 100,
+    "quantities": 7596.0,
+    "error_percent": 7.5,
+    "safety_stock_weeks": 2.16
+   }
+  ]
+ },
+ "seed-2": {
+  "recipe_lines": 8011,
+  "quantities_for_new_items": 585.0,
+  "finished_goods_error_percent": 12.31,
+  "error_percent": {
+   "own history": 11.98,
+   "recipe file as it comes": 12.78,
+   "recipe file, corrected by what was really used": 7.68,
+   "same, but not told about launches and endings": 10.39,
+   "perfect recipe": 7.23,
+   "perfect recipe and perfect make plan": 1.28,
+   "which items use it, quantities learned": 8.53,
+   "same, plus quantities for new items only": 7.66,
+   "nothing given, everything learned": 10.75,
+   "average recipe per family, learned": 12.96
+  },
+  "safety_stock_weeks": {
+   "own history": 3.79,
+   "recipe file as it comes": 5.96,
+   "recipe file, corrected by what was really used": 1.82,
+   "same, but not told about launches and endings": 3.73,
+   "perfect recipe": 1.7,
+   "perfect recipe and perfect make plan": 0.24,
+   "which items use it, quantities learned": 3.56,
+   "same, plus quantities for new items only": 1.87,
+   "nothing given, everything learned": 3.03,
+   "average recipe per family, learned": 4.07
+  },
+  "error_by_share_of_use_from_items_starting_or_ending": {
+   "under 2%": {
+    "percent_of_materials": 41.67,
+    "own history": 9.35,
+    "recipe file, corrected by what was really used": 7.66,
+    "same, plus quantities for new items only": 7.63
+   },
+   "2 to 10%": {
+    "percent_of_materials": 33.83,
+    "own history": 9.97,
+    "recipe file, corrected by what was really used": 6.36,
+    "same, plus quantities for new items only": 6.77
+   },
+   "10% or more": {
+    "percent_of_materials": 24.5,
+    "own history": 19.22,
+    "recipe file, corrected by what was really used": 9.53,
+    "same, plus quantities for new items only": 8.95
+   }
+  },
+  "quantities_for_the_biggest_items": [
+   {
+    "percent_of_items": 0,
+    "quantities": 0.0,
+    "error_percent": 11.98,
+    "safety_stock_weeks": 3.79
+   },
+   {
+    "percent_of_items": 10.0,
+    "quantities": 759.33,
+    "error_percent": 9.62,
+    "safety_stock_weeks": 3.75
+   },
+   {
+    "percent_of_items": 20.0,
+    "quantities": 1523.0,
+    "error_percent": 9.37,
+    "safety_stock_weeks": 3.71
+   },
+   {
+    "percent_of_items": 50.0,
+    "quantities": 3805.0,
+    "error_percent": 8.73,
+    "safety_stock_weeks": 3.82
+   },
+   {
+    "percent_of_items": 100,
+    "quantities": 7597.0,
+    "error_percent": 7.38,
+    "safety_stock_weeks": 1.84
+   }
+  ]
+ },
+ "seed-3": {
+  "recipe_lines": 8017,
+  "quantities_for_new_items": 484.0,
+  "finished_goods_error_percent": 11.89,
+  "error_percent": {
+   "own history": 9.14,
+   "recipe file as it comes": 13.21,
+   "recipe file, corrected by what was really used": 6.63,
+   "same, but not told about launches and endings": 7.99,
+   "perfect recipe": 6.26,
+   "perfect recipe and perfect make plan": 1.23,
+   "which items use it, quantities learned": 7.35,
+   "same, plus quantities for new items only": 6.57,
+   "nothing given, everything learned": 8.57,
+   "average recipe per family, learned": 10.0
+  },
+  "safety_stock_weeks": {
+   "own history": 2.63,
+   "recipe file as it comes": 5.25,
+   "recipe file, corrected by what was really used": 1.74,
+   "same, but not told about launches and endings": 2.4,
+   "perfect recipe": 1.66,
+   "perfect recipe and perfect make plan": 0.22,
+   "which items use it, quantities learned": 2.17,
+   "same, plus quantities for new items only": 1.72,
+   "nothing given, everything learned": 1.91,
+   "average recipe per family, learned": 3.08
+  },
+  "error_by_share_of_use_from_items_starting_or_ending": {
+   "under 2%": {
+    "percent_of_materials": 48.0,
+    "own history": 8.24,
+    "recipe file, corrected by what was really used": 7.34,
+    "same, plus quantities for new items only": 7.33
+   },
+   "2 to 10%": {
+    "percent_of_materials": 36.5,
+    "own history": 8.38,
+    "recipe file, corrected by what was really used": 5.63,
+    "same, plus quantities for new items only": 5.66
+   },
+   "10% or more": {
+    "percent_of_materials": 15.5,
+    "own history": 13.69,
+    "recipe file, corrected by what was really used": 6.81,
+    "same, plus quantities for new items only": 6.39
+   }
+  },
+  "quantities_for_the_biggest_items": [
+   {
+    "percent_of_items": 0,
+    "quantities": 0.0,
+    "error_percent": 9.14,
+    "safety_stock_weeks": 2.63
+   },
+   {
+    "percent_of_items": 10.0,
+    "quantities": 749.67,
+    "error_percent": 8.14,
+    "safety_stock_weeks": 2.63
+   },
+   {
+    "percent_of_items": 20.0,
+    "quantities": 1533.67,
+    "error_percent": 7.71,
+    "safety_stock_weeks": 2.37
+   },
+   {
+    "percent_of_items": 50.0,
+    "quantities": 3792.0,
+    "error_percent": 7.47,
+    "safety_stock_weeks": 2.4
+   },
+   {
+    "percent_of_items": 100,
+    "quantities": 7590.0,
+    "error_percent": 6.43,
+    "safety_stock_weeks": 1.63
+   }
+  ]
+ },
+ "seed-4": {
+  "recipe_lines": 7982,
+  "quantities_for_new_items": 592.0,
+  "finished_goods_error_percent": 12.01,
+  "error_percent": {
+   "own history": 10.48,
+   "recipe file as it comes": 12.82,
+   "recipe file, corrected by what was really used": 6.76,
+   "same, but not told about launches and endings": 8.79,
+   "perfect recipe": 6.35,
+   "perfect recipe and perfect make plan": 1.27,
+   "which items use it, quantities learned": 7.45,
+   "same, plus quantities for new items only": 6.79,
+   "nothing given, everything learned": 8.77,
+   "average recipe per family, learned": 11.4
+  },
+  "safety_stock_weeks": {
+   "own history": 2.8,
+   "recipe file as it comes": 5.57,
+   "recipe file, corrected by what was really used": 1.98,
+   "same, but not told about launches and endings": 2.85,
+   "perfect recipe": 1.49,
+   "perfect recipe and perfect make plan": 0.24,
+   "which items use it, quantities learned": 2.44,
+   "same, plus quantities for new items only": 2.03,
+   "nothing given, everything learned": 2.34,
+   "average recipe per family, learned": 3.44
+  },
+  "error_by_share_of_use_from_items_starting_or_ending": {
+   "under 2%": {
+    "percent_of_materials": 42.0,
+    "own history": 9.97,
+    "recipe file, corrected by what was really used": 7.26,
+    "same, plus quantities for new items only": 7.21
+   },
+   "2 to 10%": {
+    "percent_of_materials": 41.67,
+    "own history": 7.75,
+    "recipe file, corrected by what was really used": 6.16,
+    "same, plus quantities for new items only": 6.12
+   },
+   "10% or more": {
+    "percent_of_materials": 16.33,
+    "own history": 18.78,
+    "recipe file, corrected by what was really used": 7.01,
+    "same, plus quantities for new items only": 7.39
+   }
+  },
+  "quantities_for_the_biggest_items": [
+   {
+    "percent_of_items": 0,
+    "quantities": 0.0,
+    "error_percent": 10.48,
+    "safety_stock_weeks": 2.8
+   },
+   {
+    "percent_of_items": 10.0,
+    "quantities": 763.0,
+    "error_percent": 9.69,
+    "safety_stock_weeks": 2.85
+   },
+   {
+    "percent_of_items": 20.0,
+    "quantities": 1513.67,
+    "error_percent": 8.76,
+    "safety_stock_weeks": 2.73
+   },
+   {
+    "percent_of_items": 50.0,
+    "quantities": 3779.33,
+    "error_percent": 7.99,
+    "safety_stock_weeks": 2.71
+   },
+   {
+    "percent_of_items": 100,
+    "quantities": 7561.0,
+    "error_percent": 6.68,
+    "safety_stock_weeks": 1.75
+   }
+  ]
+ },
+ "seed-5": {
+  "recipe_lines": 8026,
+  "quantities_for_new_items": 644.0,
+  "finished_goods_error_percent": 11.93,
+  "error_percent": {
+   "own history": 10.87,
+   "recipe file as it comes": 14.52,
+   "recipe file, corrected by what was really used": 7.33,
+   "same, but not told about launches and endings": 9.42,
+   "perfect recipe": 6.58,
+   "perfect recipe and perfect make plan": 1.25,
+   "which items use it, quantities learned": 8.46,
+   "same, plus quantities for new items only": 7.53,
+   "nothing given, everything learned": 8.99,
+   "average recipe per family, learned": 12.13
+  },
+  "safety_stock_weeks": {
+   "own history": 3.03,
+   "recipe file as it comes": 6.19,
+   "recipe file, corrected by what was really used": 2.08,
+   "same, but not told about launches and endings": 2.91,
+   "perfect recipe": 1.93,
+   "perfect recipe and perfect make plan": 0.24,
+   "which items use it, quantities learned": 2.58,
+   "same, plus quantities for new items only": 2.37,
+   "nothing given, everything learned": 2.37,
+   "average recipe per family, learned": 3.33
+  },
+  "error_by_share_of_use_from_items_starting_or_ending": {
+   "under 2%": {
+    "percent_of_materials": 28.5,
+    "own history": 8.75,
+    "recipe file, corrected by what was really used": 7.48,
+    "same, plus quantities for new items only": 7.55
+   },
+   "2 to 10%": {
+    "percent_of_materials": 45.17,
+    "own history": 9.94,
+    "recipe file, corrected by what was really used": 6.78,
+    "same, plus quantities for new items only": 7.16
+   },
+   "10% or more": {
+    "percent_of_materials": 26.33,
+    "own history": 14.76,
+    "recipe file, corrected by what was really used": 8.1,
+    "same, plus quantities for new items only": 8.14
+   }
+  },
+  "quantities_for_the_biggest_items": [
+   {
+    "percent_of_items": 0,
+    "quantities": 0.0,
+    "error_percent": 10.87,
+    "safety_stock_weeks": 3.03
+   },
+   {
+    "percent_of_items": 10.0,
+    "quantities": 766.67,
+    "error_percent": 9.97,
+    "safety_stock_weeks": 3.18
+   },
+   {
+    "percent_of_items": 20.0,
+    "quantities": 1516.67,
+    "error_percent": 9.37,
+    "safety_stock_weeks": 3.11
+   },
+   {
+    "percent_of_items": 50.0,
+    "quantities": 3812.67,
+    "error_percent": 8.55,
+    "safety_stock_weeks": 2.78
+   },
+   {
+    "percent_of_items": 100,
+    "quantities": 7630.0,
+    "error_percent": 7.1,
+    "safety_stock_weeks": 2.08
+   }
+  ]
+ }
+}

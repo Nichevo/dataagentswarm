@@ -1,9 +1,10 @@
-"""Tests four decisions on top of finished test swarms (run swarm.py first).
+"""Tests five decisions on top of finished test swarms (run swarm.py first).
 
 1. Where is a proper forecast worth the effort, and where will a plain average do?
 2. A deciding brain makes that call for each item. Does letting others object help?
-3. A buying budget that is too small for everyone: who gets the stock?
-4. Explaining instead of forecasting: which stores fell, by how much, and does the answer hold up?
+3. A buying budget that is too small for everyone: who gets the stock? Needs prices and costs.
+4. The warehouse has too little of every item: how should the stores share it? Needs no prices or costs.
+5. Explaining instead of forecasting: which stores fell, by how much, and does the answer hold up?
 
     python decisions.py --seeds 1 2 3 4 7
 """
@@ -61,11 +62,26 @@ def decide_and_object(d, wide):
                 perfect_hindsight=error(exam.idxmin(axis=1)))
 
 
+def first_weeks(wide, start):
+    return wide[(wide.start == start) & (wide.t < start + COVER)]
+
+
+def possible_futures(wide, need, rng):
+    """200 possible demands for each item and store, from how far off past four-week forecasts were.
+
+    Items of similar size share the same spread.
+    """
+    past = pd.concat([first_weeks(wide, s) for s in (*CHOOSE, REVIEW)])
+    past = past[past.flag == ""].groupby(["uid", "start"]).agg(f=(MODEL, "sum"), y=("clean", "sum"))
+    edges = [0, 5, 20, 80, np.inf]
+    ratios = (past.y / past.f.clip(lower=.5)).groupby(pd.cut(past.f.clip(lower=.5), edges), observed=False).apply(np.array)
+    return np.stack([n * rng.choice(ratios.iloc[np.searchsorted(edges, max(n, .5)) - 1], 200) for n in need])
+
+
 def share_a_budget(wide, seed):
     """Buy four weeks of stock with 70% of the money needed, then sell against what really happened."""
     rng = np.random.default_rng(seed)
-    first = lambda start: wide[(wide.start == start) & (wide.t < start + COVER)]
-    now = first(WEEKS).groupby("uid").agg(need=(MODEL, "sum"), sold=("true", "sum"), price=("price", "first"))
+    now = first_weeks(wide, WEEKS).groupby("uid").agg(need=(MODEL, "sum"), sold=("true", "sum"), price=("price", "first"))
     margin = pd.Series(rng.uniform(.2, .6, 60), [f"I{i:02d}" for i in range(60)])
     now["cost"] = now.price * (1 - margin.reindex(now.index.str[4:]).to_numpy())
     budget = .7 * (now.need * now.cost).sum()
@@ -74,13 +90,7 @@ def share_a_budget(wide, seed):
         sold = np.minimum(buy, now.sold)
         return ((now.price - now.cost) * sold - HOLDING * now.cost * (buy - sold)).sum()
 
-    # How far off were past four-week forecasts? Items of similar size share the same spread.
-    past = pd.concat([first(s) for s in (*CHOOSE, REVIEW)])
-    past = past[past.flag == ""].groupby(["uid", "start"]).agg(f=(MODEL, "sum"), y=("clean", "sum"))
-    edges = [0, 5, 20, 80, np.inf]
-    ratios = (past.y / past.f.clip(lower=.5)).groupby(pd.cut(past.f.clip(lower=.5), edges), observed=False).apply(np.array)
-    futures = np.stack([need * rng.choice(ratios.iloc[np.searchsorted(edges, max(need, .5)) - 1], 200)
-                        for need in now.need])
+    futures = possible_futures(wide, now.need, rng)
 
     def greedy(futures, floor=0.0):
         """Give everyone `floor` of their need, then keep buying whatever adds most expected profit per dollar."""
@@ -106,6 +116,27 @@ def share_a_budget(wide, seed):
                 trade_off=[dict(minimum_percent=round(100 * f),
                                 extra_profit_percent=100 * (profit(greedy(futures, floor=f)) / profit(equal) - 1))
                            for f in np.arange(0, .75, .1)])
+
+
+def share_scarce_stock(wide, seed):
+    """The warehouse has 70% of what the stores need of every item for four weeks. Count units sold, not money."""
+    now = first_weeks(wide, WEEKS).groupby("uid").agg(need=(MODEL, "sum"), sold=("true", "sum"))
+    need, item = now.need.to_numpy(), now.index.str[4:]
+    futures = possible_futures(wide, now.need, np.random.default_rng(seed))
+    steps = np.linspace(0, 3, 61)
+    best, biggest_first = np.zeros(len(now)), np.zeros(len(now))
+    for one in np.unique(item):
+        stores = np.flatnonzero(item == one)
+        stock = .7 * need[stores].sum()
+        plan = need[stores, None] * steps
+        gain = np.diff(np.minimum(plan[:, :, None], futures[stores, None, :]).mean(axis=2), axis=1) / np.diff(plan, axis=1).clip(1e-9)
+        order = np.argsort(-gain, axis=None, kind="stable")             # the next unit goes where it is most likely to sell
+        order = order[np.cumsum(np.diff(plan, axis=1).ravel()[order]) <= stock]
+        best[stores] = np.bincount(order // gain.shape[1], minlength=len(stores)) * need[stores] * steps[1]
+        queue = stores[np.argsort(-need[stores])]
+        biggest_first[queue] = np.clip(stock - (np.cumsum(need[queue]) - need[queue]), 0, need[queue])
+    show = lambda sent: dict(units_sold=float(np.minimum(sent, now.sold).sum()), stores_and_items_with_no_stock=int((sent < .05 * need).sum()))
+    return dict(everyone_gets_70_percent=show(.7 * need), optimised_for_units_sold=show(best), biggest_stores_first=show(biggest_first))
 
 
 def explain_a_drop(d):
@@ -140,7 +171,7 @@ def main():
         d, _, wide = load(args.runs / f"seed-{seed}")
         results[f"seed-{seed}"] = dict(where_forecasting_pays=where_forecasting_pays(wide[wide.start == WEEKS]),
                                        decide_and_object=decide_and_object(d, wide), share_a_budget=share_a_budget(wide, seed),
-                                       explain_a_drop=explain_a_drop(d))
+                                       share_scarce_stock=share_scarce_stock(wide, seed), explain_a_drop=explain_a_drop(d))
     text = json.dumps(results, indent=1, default=lambda v: v.item())
     text = json.dumps(json.loads(text, parse_float=lambda v: round(float(v), 1)), indent=1)
     print(text)

@@ -48,5 +48,36 @@
   "TSB": 0.4,
   "Theta": 25.3,
   "WindowAverage": 0.4
+ },
+ "in_units": {
+  "each_method_alone": {
+   "AutoETS": 40.4,
+   "CrostonSBA": 43.5,
+   "GBM_all": 33.1,
+   "GBM_fam": 32.2,
+   "MSTL": 39.4,
+   "SES": 39.8,
+   "SeasTheta": 40.6,
+   "SeasWindowAvg": 45.9,
+   "SeasonalNaive": 46.0,
+   "TSB": 42.7,
+   "Theta": 40.4,
+   "WindowAverage": 42.9,
+   "SES (raw)": 39.8,
+   "SeasWindowAvg (raw)": 46.1,
+   "SeasonalNaive (raw)": 46.5
+  },
+  "same_week_last_year_raw_data": 46.5,
+  "one_model_per_family_raw_data": 35.0,
+  "every_item_picks_its_own": 34.2,
+  "one_model_per_family_clean_data": 32.2,
+  "safe_answer_with_reviewed_exceptions": 32.3,
+  "best_possible": 30.5,
+  "exceptions_tried": 4,
+  "exceptions_kept": 1,
+  "own_picks_promised": 32.2,
+  "own_picks_delivered": 34.5,
+  "safe_answer_promised": 34.0,
+  "safe_answer_delivered": 33.0
  }
 }
