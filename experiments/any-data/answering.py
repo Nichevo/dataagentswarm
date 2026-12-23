@@ -155,23 +155,35 @@ def promise(marks):
 
 # What comes next?
 
-def pattern(y, dates):
-    """The shape of the week and the year, as factors around 1, for each column of y."""
-    step = (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)
-    week = lambda d: np.ones((len(d), y.shape[1]))
-    if step < 2:
-        days = (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).reindex(range(7)).fillna(1).to_numpy()
-        week = lambda d: days[d.dayofweek]
-    year = round(364 / step)
+def wave(dates):
+    angle = 2 * np.pi * dates.dayofyear.to_numpy() / 365.25
+    return np.stack([np.ones(len(dates)), np.sin(angle), np.cos(angle)], axis=1)
+
+
+def shape_of_year(y):
+    """One smooth wave through the year for each column of y, to go with `wave`. None if there is less than a year and a half to see it in."""
+    year = round(364 * max(len(y) - 1, 1) / max((y.index[-1] - y.index[0]).days, 1))
     if len(y) < 1.5 * year:
-        return week(y.index), week(dates)
-    level = (y / week(y.index).clip(.05)).rolling(year).mean().shift(-(year // 2))
-    ratio = (y / week(y.index).clip(.05) / level.replace(0, np.nan)).fillna(1)[level.notna().all(axis=1)]
-    angle = lambda d: 2 * np.pi * d.dayofyear.to_numpy() / 365.25
-    wave = lambda d: np.stack([np.ones(len(d)), np.sin(angle(d)), np.cos(angle(d))], axis=1)
+        return None
+    level = y.rolling(year).mean().shift(-(year // 2))
+    ratio = (y / level.replace(0, np.nan)).fillna(1)[level.notna().all(axis=1)]
     fit = np.linalg.lstsq(wave(ratio.index), ratio.to_numpy(), rcond=None)[0]
-    shape = lambda d: week(d) * np.clip(wave(d) @ (fit / fit[:1]), .2, None)
-    return shape(y.index), shape(dates)
+    return fit / fit[:1]
+
+
+def shape_of_week(y):
+    """A factor for each day of the week and column of y. All 1 if there is less than a number a day."""
+    if (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1) >= 2:
+        return np.ones((7, y.shape[1]))
+    return (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).reindex(range(7)).fillna(1).to_numpy()
+
+
+def pattern(y, dates, year=None):
+    """The shape of the week and the year, as factors around 1, for each column of y. `year` is what is remembered of it, for when y is too short."""
+    week = shape_of_week(y)
+    seen = shape_of_year(y / week[y.index.dayofweek].clip(.05))
+    year = seen if seen is not None else np.outer((1, 0, 0) if year is None else year, np.ones(y.shape[1]))
+    return tuple(week[d.dayofweek] * np.clip(wave(d) @ year, .2, None) for d in (y.index, dates))
 
 
 def expected(y, days=AHEAD):
@@ -181,19 +193,31 @@ def expected(y, days=AHEAD):
     return shape * (y / shape).rolling(size, center=True, min_periods=size // 2).median()
 
 
-def comes_back(y, dates):
-    """What happens at the same time every year, as a factor for each past and future date. It is 1 if nothing does."""
+def in_spells(dates, spells):
+    """The size of the spell each date is in, as a factor. A spell goes from one day of the year to another, such as "20 Dec" to "3 Jan"."""
+    size, day = np.ones(len(dates)), dates.month * 100 + dates.day
+    for first, last, share in spells:
+        a, b = (100 * d.month + d.day for d in (first, last))
+        size[(day >= a) & (day <= b) if a <= b else (day >= a) | (day <= b)] = 1 + share
+    return size
+
+
+def comes_back(y, dates, spells=(), told=()):
+    """What happens at the same time every year, as a factor for each past and future date. It is 1 if nothing does.
+
+    `spells` is what is remembered of it, for when y is too short. `told` came from a person, and always wins.
+    """
     y = y.sum(axis=1).to_frame()
     step = max(round((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)), 1)
     if (y.index[-1] - y.index[0]).days + step < 2 * 364:
-        return np.ones(len(y)), np.ones(len(dates))
+        return tuple(in_spells(d, [*spells, *told]) for d in (y.index, dates))
     place = lambda d: ((d - y.index[0]).days // step) % round(364 / step)
     off = (y / expected(y) - 1).iloc[:, 0].rolling(5 if step < 2 else 1, center=True, min_periods=1).mean()
     years = off.groupby([place(y.index), (y.index - y.index[0]).days // 364]).mean().unstack()
     wobble = 1.4826 * (off - off.median()).abs().median()
     sure = (years.count(axis=1) > 1) & ((years.min(axis=1) > 2 * wobble) | (years.max(axis=1) < -2 * wobble))
     size = 1 + years.mean(axis=1).where(sure, 0).clip(-.8, None)
-    return size.reindex(place(y.index)).fillna(1).to_numpy(), size.reindex(place(dates)).fillna(1).to_numpy()
+    return tuple(np.where((said := in_spells(d, told)) != 1, said, size.reindex(place(d)).fillna(1)) for d in (y.index, dates))
 
 
 def moved_by(data, n, driver, slope, y):
@@ -209,10 +233,11 @@ def recent(y, step):
 
 
 class Forecaster:
-    """Answers "what comes next?" for any number, using its own past and anything it is connected to."""
+    """Answers "what comes next?" for any number, using its own past, anything it is connected to, and what is remembered about it."""
 
-    def __init__(self, data, found):
-        self.data, self.found, self.picks, self.known, self.past, self.promised = data, found, {}, {}, {}, {}
+    def __init__(self, data, found, memory=None):
+        self.data, self.found, self.memory = data, found, memory or {}
+        self.picks, self.known, self.past, self.promised = {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
         y = data.wide(n, grid)
@@ -298,11 +323,12 @@ class Forecaster:
         for driver, number in [k for k in known if k != EVERY_YEAR]:
             slope = moves(data, driver, number, sure=False)[1]          # learned again, from this data only
             effect = effect * moved_by(data, n, replace(driver, things=number.things), slope, effect)
-        y = y / effect.loc[y.index]
-        past, future = pattern(y.T.groupby(group).sum().T, dates)
+        y, about = y / effect.loc[y.index], self.memory.get(n, {})
+        past, future = pattern(y.T.groupby(group).sum().T, dates, about.get("year"))
         past, future = past[:, group], future[:, group]
         if EVERY_YEAR in known:
-            past, future = (shape * back[:, None] for shape, back in zip((past, future), comes_back(y, dates)))
+            back = comes_back(y, dates, about.get("spells", ()), about.get("told", ()))
+            past, future = (shape * size[:, None] for shape, size in zip((past, future), back))
         return pd.DataFrame(recent(y / past.clip(.05), data.tables[n.table].step).to_numpy() * future, dates, y.columns) * effect.loc[dates]
 
     def from_balance(self, data, n, y, dates):
