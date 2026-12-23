@@ -24,16 +24,19 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import EVERY_YEAR, Forecaster, as_at, comes_back, ends, expected, how_long, how_long_tools, in_spells, late_by, moved_by, recent, shape_of_week, shape_of_year, wave, with_context
-from connecting import Data, connect, learn_mix
+from answering import EVERY_YEAR, Forecaster, as_at, comes_back, ends, expected, how_long_tools, in_spells, late_by, moved_by, recent, shape_of_week, shape_of_year, wave, with_context
+from connecting import Data, connect, learn_mix, name_of
 from reading import CLOSED, read, stages
 
 FADES = .8                                      # every test counts a fifth less than the one after it
 GROWN = 1.25                                    # look for new connections when there is a quarter more history
+BROKEN = 2                                      # a method that misses by this many times what it promised has to win its job again,
+SMALL = .05                                     # unless it is only a few points
 IS, FLOWS, FOLLOWS, PLAN, MOVED, YEAR, METHOD = "is", "in and out", "follows", "planned by", "moved by", "time of year", "method"
 CONNECTIONS = (FLOWS, FOLLOWS, PLAN, MOVED)
 OTHER = {"a level": "an amount", "an amount": "a level"}
 COLUMNS = ["about", "belief", "details", "score", "tests", "since", "yours"]
+FORECASTS = ["about", "date", "thing", "forecast", "simplest"]
 
 
 @dataclass
@@ -99,7 +102,9 @@ class Memory:
         self.beliefs, self.removed = [], set()
         self.last = self.looked = None                                          # the last day in the files, on the last run, and when it last looked for connections
         self.said = {}                                                          # what was forecast on that day, with the chosen tool and with the simplest one
+        self.on_paper = None                                                    # the same, if it was read from a file and not looked at yet
         self.looks_like = {}                                                    # what each column looks like today, before anything is remembered
+        self.broke = set()                                                      # the numbers that were forecast much worse than promised since the last run
 
     def about(self, name, *beliefs):
         return [b for b in self.beliefs if b.about == name and b.belief in beliefs]
@@ -177,13 +182,13 @@ class Memory:
         out = {}
         for name, n in named(data).items():
             year = [b for b in self.about(name, YEAR) if b.used]
-            method = [b for b in self.about(name, METHOD) if b.used]
+            method = [b for b in self.about(name, METHOD) if b.used and name not in self.broke]
             out[n] = dict(year=next((top(b.says) for b in year if b.says.startswith("highest")), None),
                           spells=[spell(b.says) for b in year if not b.yours and not b.says.startswith("highest")],
                           told=[spell(b.says) for b in year if b.yours and not b.says.startswith("highest")],
                           method=method[0].says.split(", using ")[-1] if method else None)
         for b in self.beliefs:
-            if b.belief == METHOD and b.about in data.tables and b.used:
+            if b.belief == METHOD and b.about in data.tables and b.used and b.about not in self.broke:
                 out[b.about] = dict(method=b.says.split(", using ")[-1])
         return out
 
@@ -192,7 +197,9 @@ class Memory:
 
     def test(self, data):
         """Puts every belief to the test on the rows that are new since the last run, also those that are not used at the moment."""
-        believed, past, series = self.found(data), as_at(data, self.last), named(data)
+        believed, past, series, self.broke = self.found(data), as_at(data, self.last), named(data), set()
+        if self.on_paper is not None:
+            self.said, self.on_paper = {name: self.read_back(data, series[name], rows) for name, rows in self.on_paper.groupby("about") if name in series}, None
         for b in [b for b in self.beliefs if b.yours.lower() != "no"]:
             if b.belief == YEAR and not b.says.startswith("highest") and b.about in series:
                 years = self.each_year(b, data, series[b.about])                # it only comes round once a year, so look at every year in the files
@@ -210,6 +217,11 @@ class Memory:
             if b.belief == IS and b.score < .5 and not b.yours:                  # it must be one or the other
                 b.details, b.tests = OTHER[b.details], "y" * (len(b.tests) - len(b.tests.rstrip("n")))
 
+    def read_back(self, data, n, rows):
+        """The last forecast for this number, with the chosen tool and with the simplest one, the way they were before they went on paper."""
+        columns = data.wide(n).columns
+        return tuple(rows.pivot(index="date", columns="thing", values=v).reindex(columns=list(map(name_of, columns))).set_axis(columns, axis=1).dropna(axis=1, how="all") for v in ("forecast", "simplest"))
+
     def trial(self, b, data, found, past):
         """How far off the brains would have been on the new rows, with this belief and without it. None if those rows cannot tell."""
         series = named(data)
@@ -221,6 +233,8 @@ class Memory:
                 marks = [Forecaster(data, found).mark(data, n, f) for f in forecasts] if len(forecasts[0]) else [(0, 0)] * 2
                 miss, lean, tool = self.how_good(b)
                 if len(forecasts[0]):
+                    if marks[0][0] > max(BROKEN * miss, miss + SMALL):
+                        self.broke.add(b.about)
                     b.details = self.words(.7 * miss + .3 * marks[0][0], .7 * lean + .3 * marks[0][1], tool)
                 return marks[0][0], marks[1][0]
             if n is None and b.about in data.tables:
@@ -229,6 +243,8 @@ class Memory:
                 days = [late_by(now, t, self.last, tools[x](t, self.last)) for x in (tool, "usual time") if x in tools]
                 if len(days) < 2 or not len(days[0]):
                     return None
+                if np.abs(days[0]).mean() > max(BROKEN * miss, miss + 1):
+                    self.broke.add(b.about)
                 b.details = self.words(.7 * miss + .3 * np.abs(days[0]).mean(), .7 * lean + .3 * days[0].mean(), tool, days=True)
                 return np.abs(days[0]).mean(), np.abs(days[1]).mean()
             return None
@@ -300,7 +316,7 @@ class Memory:
 
     def remember(self, data, ask):
         """Writes down which tool has the job, what it forecasts, and what was seen of the year."""
-        self.said = {}
+        self.said, self.broke = {}, set()                                       # whoever has the job now has won it
         for name, n in named(data).items():
             if data.tables[n.table].kind[n.column] == "ahead":
                 continue
@@ -336,7 +352,7 @@ class Memory:
     # On paper
 
     def save(self, folder):
-        """Three small files. memory.csv is for people, removed.csv holds what they deleted, and the last one is a copy, to see what they changed."""
+        """Four small files. memory.csv is for people. The others hold what they deleted, a copy to see what they changed, and the last forecasts, to be marked next time."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         lines = [Belief("the files", "last day", str(self.last.date())), Belief("the files", "looked for connections", str(self.looked.date()))]
@@ -346,6 +362,9 @@ class Memory:
         for name in ("memory.csv", "memory-as-written.csv"):
             table.to_csv(folder / name, index=False)
         pd.DataFrame(sorted(self.removed), columns=["about", "belief", "details"]).to_csv(folder / "removed.csv", index=False)
+        said = [f.set_axis(list(map(name_of, f.columns)), axis=1).rename_axis("date").melt(ignore_index=False, var_name="thing", value_name="forecast").reset_index()
+                .assign(about=name, simplest=simplest.reindex(index=f.index, columns=f.columns).to_numpy().T.ravel()) for name, (f, simplest) in self.said.items() if len(f)]
+        pd.concat([pd.DataFrame(columns=FORECASTS), *said])[FORECASTS].to_csv(folder / "last-forecast.csv", index=False)
 
     @classmethod
     def load(cls, folder):
@@ -359,6 +378,7 @@ class Memory:
         memory.last, memory.looked = first["last day"], first["looked for connections"]
         memory.beliefs = [b for b in lines if b.about != "the files"]
         memory.removed = {tuple(row) for row in pd.read_csv(folder / "removed.csv", dtype=str, keep_default_na=False).itertuples(index=False)}
+        memory.on_paper = pd.read_csv(folder / "last-forecast.csv", dtype={"about": str, "thing": str}, parse_dates=["date"], keep_default_na=False, na_values={"forecast": [""], "simplest": [""]})
         here = {b.key for b in memory.beliefs}
         memory.removed |= {b.key for b in written if b.about != "the files" and b.key not in here and b.belief not in (IS, METHOD)}
         return memory

@@ -153,12 +153,16 @@ def pick(marks, locked=None):
     return best
 
 
-def promise(marks):
-    """How far off the chosen tool will be. Each earlier day in turn is kept apart: choose on the other days, and mark on that one."""
+def picks_apart(marks):
+    """The tool for each earlier day, chosen on the other days only."""
     marks = {tool: m for tool, m in marks.items() if len(m) == max(map(len, marks.values()))}
     days = range(len(next(iter(marks.values()))))
-    chosen = [pick({tool: m[:d] + m[d + 1:] for tool, m in marks.items()}) if len(days) > 1 else next(iter(marks)) for d in days]
-    return np.mean([marks[tool][d][0] for d, tool in zip(days, chosen)])
+    return [pick({tool: m[:d] + m[d + 1:] for tool, m in marks.items()}) if len(days) > 1 else next(iter(marks)) for d in days]
+
+
+def promise(marks):
+    """How far off the chosen tool will be. Each earlier day in turn is kept apart: choose on the other days, and mark on that one."""
+    return np.mean([marks[tool][d][0] for d, tool in enumerate(picks_apart(marks))])
 
 
 # What comes next?
@@ -255,6 +259,8 @@ def comes_back(y, dates, spells=(), told=()):
 def moved_by(data, n, driver, slope, y):
     """The effect of an outside influence, as a factor for each date and thing in y. `n` and `driver` name their things in the same way."""
     x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))), y.index, average=True)
+    if (days := round(data.tables[driver.table].step / max((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1), 1))) > 1:
+        x = x.ffill(limit=days - 1)                         # a number for a whole week holds on each day of it
     names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
     x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
     return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
@@ -274,7 +280,7 @@ class Forecaster:
     def __init__(self, data, found, memory=None, look=True):
         """`memory` holds what is remembered about each number. Unless told to `look`, a tool that already has the job is not reviewed again."""
         self.data, self.found, self.memory, self.look = data, found, memory or {}, look
-        self.picks, self.known, self.past, self.promised = {}, {}, {}, {}
+        self.picks, self.known, self.past, self.promised, self.marks = {}, {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
         y = data.wide(n, grid)
@@ -397,7 +403,11 @@ class Forecaster:
         if opening:                                             # a level read at the start of each step already lags by one
             latest = sum(size * data.wide(flow, y.index).reindex(columns=y.columns).fillna(0).iloc[-1] for flow, size in flows)
             change = change.shift().fillna(latest)
-        return y.iloc[-1] + change.cumsum()
+        level, floor, levels = y.iloc[-1].to_numpy(float), 0 if (y.to_numpy() >= 0).all() else -np.inf, []
+        for step in change.to_numpy():                          # what never went below nothing stays at nothing until more comes in
+            level = np.maximum(level + step, floor)
+            levels.append(level)
+        return pd.DataFrame(levels, dates, y.columns)
 
     def usual_events(self, data, flow, y, dates):
         x = data.wide(flow, y.index).reindex(columns=y.columns).fillna(0)
@@ -454,31 +464,41 @@ class Forecaster:
                 marks |= self.review(n, needs)
                 if pick({best: marks[best], locked: marks[locked]}, locked) == locked:
                     best, known = locked, needs
-            self.picks[n], self.known[n], self.promised[n] = best, known, promise(marks) if marks else np.nan
+            self.picks[n], self.known[n], self.promised[n], self.marks[n] = best, known, promise(marks) if marks else np.nan, marks
         return self.picks[n]
 
-    def review(self, n, known=()):
-        """The miss and the lean of every tool, on this day a year ago and on three later days. Everything after each day is hidden.
+    def earlier_days(self, n):
+        """This day a year ago and three later days, or as many of them as the history allows. Returns each day with everything after it hidden.
 
         What only happens in August can only be tested in August. That is what the first day is for.
         """
-        marks, dates = {}, self.data.wide(n).dropna(how="all").index
+        dates = self.data.wide(n).dropna(how="all").index
         for back in (364, 3 * AHEAD, 2 * AHEAD, AHEAD):
             day = self.data.today - pd.Timedelta(days=back)
             if (dates <= day).sum() < 8 or back == 364 and (day - dates[0]).days < 350:
                 continue                                        # too little history to go back this far
             if day not in self.past:
                 self.past[day] = as_at(self.data, day)
-            past = self.past[day]
+            yield self.past[day]
+
+    def review(self, n, known=()):
+        """The miss and the lean of every tool, on each of the earlier days."""
+        marks = {}
+        for past in self.earlier_days(n):
             for tool, ask in self.tools(past, n, self.dates(past, n), known).items():
                 if not known or tool.startswith("pattern of "):
                     marks.setdefault(tool, []).append(self.mark(self.data, n, ask()))
         usable, most = self.tools(self.data, n, self.dates(self.data, n), known), max(map(len, marks.values()), default=0)
         return {tool: m for tool, m in marks.items() if tool in usable and len(m) == most}
 
-    def mark(self, data, n, forecast):
-        """The share missed, and the share too high or too low overall: over blocks of four weeks for amounts, and step by step over four weeks for levels."""
+    def mark(self, data, n, forecast, group=None):
+        """The share missed, and the share too high or too low overall: over blocks of four weeks for amounts, and step by step over four weeks for levels.
+
+        With `group`, only the total of each group has to be right.
+        """
         real = data.wide(n).reindex(index=forecast.index, columns=forecast.columns)
+        if group is not None:
+            forecast, real = (x.T.groupby(group).sum(min_count=1).T for x in (forecast, real))
         step = data.tables[n.table].step
         if data.tables[n.table].kind[n.column] == "level":
             size = max(round(MONTH / step), 1)

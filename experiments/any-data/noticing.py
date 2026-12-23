@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from answering import Forecaster, expected, moved_by
-from connecting import LUCK
+from connecting import LUCK, learn_mix
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,48 @@ def unexplained(data, found, n):
         if s.score > LUCK and not any(s.about_the_same_as(k) for k in kept):
             kept.append(s)
     return kept
+
+
+def reason(data, found, n, surprise):
+    """Why was this number so unusual then? Returns what kind of reason it is, and the other number it lies with, if there is one.
+
+        ran out     nothing can go out of what is empty
+        planned     the plan was just as unusual
+        follows     so was the number that this one follows from
+        every year  the same happened a year earlier
+    """
+    mine = lambda x: x[[c for c in x if surprise.thing == "all" or surprise.thing in (c if isinstance(c, tuple) else (c,))]]
+    within = lambda x, back=0: x[(x.index >= surprise.first - pd.Timedelta(days=back)) & (x.index <= surprise.last - pd.Timedelta(days=back))]
+    as_unusual = lambda size: np.sign(size) == np.sign(surprise.size) and abs(size) > abs(surprise.size) / 2
+
+    def size(x, back=0):
+        """How far this was from its own surroundings at the same time."""
+        x = mine(x).sum(axis=1).to_frame()
+        return within(x, back).to_numpy().sum() / max(within(expected(x), back).to_numpy().sum(), 1e-9) - 1
+
+    for level, (flows, _) in found["balance"].items() if surprise.size < 0 else ():
+        if any(sign < 0 and (flow.table, flow.column) == (n.table, n.column) for flow, sign in flows):
+            have = mine(data.wide(level).fillna(0))
+            empty = have <= .02 * have.mean()
+            before = pd.Timedelta(days=data.tables[level.table].step)               # what was left just before counts too
+            then = empty[(empty.index >= surprise.first - before) & (empty.index <= surprise.last)]
+            if len(then) and then.to_numpy().mean() > max(.1, min(3 * empty.to_numpy().mean(), .5)):
+                return "ran out", level
+    y = data.wide(n).dropna(how="all").fillna(0)
+    if n in found["plan"]:
+        plan = data.wide(found["plan"][n]).reindex(columns=y.columns).fillna(0)
+        if data.tables[found["plan"][n].table].step <= data.tables[n.table].step and as_unusual(size(plan[plan.index <= data.today])):
+            return "planned", found["plan"][n]
+    if n in found["mix"]:
+        source, (link, a, b) = found["mix"][n]
+        x, t = data.wide(source, y.index).fillna(0), data.tables[link]
+        pairs = set(zip(t.rows[a], t.rows[b]))
+        mix = learn_mix(x.to_numpy(), y.to_numpy(), np.array([[(i, j) in pairs for j in y.columns] for i in x.columns]))
+        if as_unusual(size(pd.DataFrame(x.to_numpy() @ mix, y.index, y.columns))):
+            return "follows", source
+    if surprise.first - pd.Timedelta(days=364) >= y.index[0] and as_unusual(size(y, 364)):
+        return "every year", None
+    return None, None
 
 
 def worth_asking(data, found, n):

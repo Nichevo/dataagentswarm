@@ -25,7 +25,6 @@ import numpy as np
 import pandas as pd
 
 from businesses import BUSINESSES, TODAY
-from connecting import Data
 from remembering import CONNECTIONS, FLOWS, FOLLOWS, IS, METHOD, MOVED, OTHER, PLAN, YEAR, Belief, Memory, named, say, think
 from test_brains import after_today, last_months, visible
 

@@ -26,7 +26,7 @@ class Number:
     things: tuple
 
     def __str__(self):
-        return f"{self.table}.{self.column or "count"}"
+        return f"{self.table}.{self.column or 'count'}"
 
 
 class Data:
@@ -92,6 +92,11 @@ class Data:
         if grid is None:
             made[asked] = table.copy()
         return table if grid is None else table.reindex(grid)
+
+
+def name_of(column):
+    """The name of each column of a table of dates x things, such as "S1, 1001"."""
+    return ", ".join(map(str, column)) if isinstance(column, tuple) else str(column)
 
 
 def explained(x, y):

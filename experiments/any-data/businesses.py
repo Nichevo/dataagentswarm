@@ -21,7 +21,7 @@ and about its connections, which the brains should find. Those marked "also" are
 way, such as promotions that move stock because they move sales. They are fine to find and fine to miss.
 
 The brains were written against the first three. The others were new to them, and were tried in this order.
-How they did the first time is kept in results/first-run.json. What they showed up was then fixed, so the
+How they did the first time is kept in results/first-try.txt. What they showed up was then fixed, so the
 last word is a run on versions of all eight that were never looked at before: see README.md.
 """
 import numpy as np

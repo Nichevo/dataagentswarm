@@ -225,13 +225,13 @@ def summarise(results):
     for way in [w for w in results if w != "one less"]:
         rows = []
         for name, runs in results[way].items():
-            r = list(runs.values())
+            r = list(runs.values()) if way != "one only" else [x for files in runs.values() for x in files.values()]
             nexts, waits = [v for x in r for v in x["next"].values()], [w for x in r for w in x["wait"].values()]
             waits = [w for w in waits if w["days_off"] is not None]             # leave out files with nothing unfinished to ask about
             promised = [w["promised"] for w in waits if w["promised"] is not None]
             rows.append([name, right(r, "columns"), right(r, "connections"), str(sum(len(x["connections"]["false"]) for x in r)),
                          f"{100 * mean(v['simple'] for v in nexts):.1f}%", f"{100 * mean(v['miss'] for v in nexts):.1f}%",
-                         f"{mean(promised):.1f}" if promised else "", f"{mean(w['usual'] for w in waits):.1f}", f"{mean(w['days_off'] for w in waits):.1f}"])
+                         f"{mean(promised):.1f}" if promised else "", *(f"{mean(w[k] for w in waits):.1f}" if waits else "" for k in ("usual", "days_off"))])
         print(f"\n{way}")
         table(["", "columns right", "connections found", "false", "miss: simple", "brains", "days off: promise", "usual", "brains"], rows)
 

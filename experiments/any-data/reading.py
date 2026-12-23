@@ -14,7 +14,6 @@ and a table is one of
     facts     one row per thing, such as the family it belongs to
 """
 from dataclasses import dataclass, field
-from itertools import combinations
 
 import numpy as np
 import pandas as pd
