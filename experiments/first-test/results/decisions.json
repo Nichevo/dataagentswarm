@@ -1,0 +1,437 @@
+{
+ "seed-1": {
+  "where_forecasting_pays": {
+   "top quarter": {
+    "share_of_sales": 85.9,
+    "plain_average": 46.1,
+    "family_model": 31.9,
+    "best_possible": 29.6
+   },
+   "second": {
+    "share_of_sales": 9.0,
+    "plain_average": 54.3,
+    "family_model": 41.8,
+    "best_possible": 40.3
+   },
+   "third": {
+    "share_of_sales": 3.7,
+    "plain_average": 65.6,
+    "family_model": 49.2,
+    "best_possible": 47.4
+   },
+   "bottom quarter": {
+    "share_of_sales": 1.4,
+    "plain_average": 75.6,
+    "family_model": 67.0,
+    "best_possible": 65.4
+   }
+  },
+  "decide_and_object": {
+   "items": 60,
+   "sent_to_plain_average": 5,
+   "objections": 4,
+   "upheld": 2,
+   "objections_right": 1,
+   "upheld_right": 1,
+   "decider_alone": 33.9,
+   "every_objection_wins": 33.9,
+   "objections_reviewed": 33.9,
+   "perfect_hindsight": 33.8
+  },
+  "share_a_budget": {
+   "everyone_gets_70_percent": {
+    "profit": 321592.9,
+    "items_with_no_stock": 0,
+    "units_short": 28067.7,
+    "units_left": 553.4
+   },
+   "optimised_trusting_forecast": {
+    "profit": 377658.7,
+    "items_with_no_stock": 162,
+    "units_short": 23387.6,
+    "units_left": 4432.4,
+    "profit_promised": 407457.3
+   },
+   "optimised_allowing_for_error": {
+    "profit": 384563.1,
+    "items_with_no_stock": 148,
+    "units_short": 24087.5,
+    "units_left": 4101.4
+   },
+   "optimised_with_a_minimum_for_everyone": {
+    "profit": 374502.2,
+    "items_with_no_stock": 0,
+    "units_short": 23867.7,
+    "units_left": 2364.0
+   }
+  },
+  "explain_a_drop": {
+   "stores_that_really_fell": [
+    6,
+    9
+   ],
+   "real_change_percent": -35.0,
+   "stores_found": {
+    "6": {
+     "change_percent": -35.7,
+     "first_half": -36.3,
+     "second_half": -35.7
+    },
+    "9": {
+     "change_percent": -33.9,
+     "first_half": -34.6,
+     "second_half": -33.7
+    }
+   },
+   "usual_spread_percent": 3.7
+  }
+ },
+ "seed-2": {
+  "where_forecasting_pays": {
+   "top quarter": {
+    "share_of_sales": 81.5,
+    "plain_average": 41.2,
+    "family_model": 31.1,
+    "best_possible": 29.2
+   },
+   "second": {
+    "share_of_sales": 12.4,
+    "plain_average": 46.4,
+    "family_model": 38.4,
+    "best_possible": 37.3
+   },
+   "third": {
+    "share_of_sales": 4.7,
+    "plain_average": 54.2,
+    "family_model": 45.7,
+    "best_possible": 44.3
+   },
+   "bottom quarter": {
+    "share_of_sales": 1.4,
+    "plain_average": 72.6,
+    "family_model": 64.0,
+    "best_possible": 62.8
+   }
+  },
+  "decide_and_object": {
+   "items": 60,
+   "sent_to_plain_average": 3,
+   "objections": 4,
+   "upheld": 3,
+   "objections_right": 2,
+   "upheld_right": 2,
+   "decider_alone": 33.2,
+   "every_objection_wins": 33.2,
+   "objections_reviewed": 33.2,
+   "perfect_hindsight": 33.2
+  },
+  "share_a_budget": {
+   "everyone_gets_70_percent": {
+    "profit": 295356.1,
+    "items_with_no_stock": 0,
+    "units_short": 34984.2,
+    "units_left": 702.4
+   },
+   "optimised_trusting_forecast": {
+    "profit": 332679.5,
+    "items_with_no_stock": 380,
+    "units_short": 37059.9,
+    "units_left": 5192.9,
+    "profit_promised": 367941.7
+   },
+   "optimised_allowing_for_error": {
+    "profit": 334846.1,
+    "items_with_no_stock": 264,
+    "units_short": 35916.4,
+    "units_left": 4979.6
+   },
+   "optimised_with_a_minimum_for_everyone": {
+    "profit": 324541.6,
+    "items_with_no_stock": 0,
+    "units_short": 33925.7,
+    "units_left": 3135.7
+   }
+  },
+  "explain_a_drop": {
+   "stores_that_really_fell": [
+    11,
+    19
+   ],
+   "real_change_percent": -35.0,
+   "stores_found": {
+    "11": {
+     "change_percent": -33.8,
+     "first_half": -34.1,
+     "second_half": -34.1
+    },
+    "19": {
+     "change_percent": -36.2,
+     "first_half": -36.1,
+     "second_half": -36.9
+    }
+   },
+   "usual_spread_percent": 2.8
+  }
+ },
+ "seed-3": {
+  "where_forecasting_pays": {
+   "top quarter": {
+    "share_of_sales": 76.9,
+    "plain_average": 39.0,
+    "family_model": 31.2,
+    "best_possible": 30.0
+   },
+   "second": {
+    "share_of_sales": 14.8,
+    "plain_average": 45.3,
+    "family_model": 37.3,
+    "best_possible": 35.8
+   },
+   "third": {
+    "share_of_sales": 6.2,
+    "plain_average": 51.4,
+    "family_model": 44.6,
+    "best_possible": 43.2
+   },
+   "bottom quarter": {
+    "share_of_sales": 2.0,
+    "plain_average": 67.7,
+    "family_model": 61.4,
+    "best_possible": 59.9
+   }
+  },
+  "decide_and_object": {
+   "items": 60,
+   "sent_to_plain_average": 4,
+   "objections": 12,
+   "upheld": 4,
+   "objections_right": 2,
+   "upheld_right": 2,
+   "decider_alone": 33.5,
+   "every_objection_wins": 34.0,
+   "objections_reviewed": 33.6,
+   "perfect_hindsight": 33.5
+  },
+  "share_a_budget": {
+   "everyone_gets_70_percent": {
+    "profit": 312833.5,
+    "items_with_no_stock": 0,
+    "units_short": 35227.5,
+    "units_left": 415.1
+   },
+   "optimised_trusting_forecast": {
+    "profit": 339364.9,
+    "items_with_no_stock": 280,
+    "units_short": 38255.5,
+    "units_left": 5708.0,
+    "profit_promised": 372404.4
+   },
+   "optimised_allowing_for_error": {
+    "profit": 344340.0,
+    "items_with_no_stock": 192,
+    "units_short": 35462.6,
+    "units_left": 3552.9
+   },
+   "optimised_with_a_minimum_for_everyone": {
+    "profit": 337741.7,
+    "items_with_no_stock": 0,
+    "units_short": 34719.7,
+    "units_left": 2498.9
+   }
+  },
+  "explain_a_drop": {
+   "stores_that_really_fell": [
+    3,
+    13
+   ],
+   "real_change_percent": -35.0,
+   "stores_found": {
+    "3": {
+     "change_percent": -34.4,
+     "first_half": -33.3,
+     "second_half": -34.6
+    },
+    "13": {
+     "change_percent": -33.6,
+     "first_half": -33.2,
+     "second_half": -33.1
+    }
+   },
+   "usual_spread_percent": 2.7
+  }
+ },
+ "seed-4": {
+  "where_forecasting_pays": {
+   "top quarter": {
+    "share_of_sales": 73.6,
+    "plain_average": 42.8,
+    "family_model": 31.0,
+    "best_possible": 29.2
+   },
+   "second": {
+    "share_of_sales": 17.5,
+    "plain_average": 44.1,
+    "family_model": 33.8,
+    "best_possible": 32.2
+   },
+   "third": {
+    "share_of_sales": 6.9,
+    "plain_average": 45.7,
+    "family_model": 37.1,
+    "best_possible": 35.5
+   },
+   "bottom quarter": {
+    "share_of_sales": 2.0,
+    "plain_average": 55.1,
+    "family_model": 47.3,
+    "best_possible": 45.9
+   }
+  },
+  "decide_and_object": {
+   "items": 60,
+   "sent_to_plain_average": 2,
+   "objections": 1,
+   "upheld": 1,
+   "objections_right": 1,
+   "upheld_right": 1,
+   "decider_alone": 32.2,
+   "every_objection_wins": 32.2,
+   "objections_reviewed": 32.2,
+   "perfect_hindsight": 32.2
+  },
+  "share_a_budget": {
+   "everyone_gets_70_percent": {
+    "profit": 535792.6,
+    "items_with_no_stock": 0,
+    "units_short": 53645.8,
+    "units_left": 586.9
+   },
+   "optimised_trusting_forecast": {
+    "profit": 581692.5,
+    "items_with_no_stock": 360,
+    "units_short": 52292.5,
+    "units_left": 10929.9,
+    "profit_promised": 639583.3
+   },
+   "optimised_allowing_for_error": {
+    "profit": 587008.4,
+    "items_with_no_stock": 245,
+    "units_short": 48020.3,
+    "units_left": 8283.6
+   },
+   "optimised_with_a_minimum_for_everyone": {
+    "profit": 575737.3,
+    "items_with_no_stock": 0,
+    "units_short": 48911.4,
+    "units_left": 5980.8
+   }
+  },
+  "explain_a_drop": {
+   "stores_that_really_fell": [
+    15,
+    16
+   ],
+   "real_change_percent": -35.0,
+   "stores_found": {
+    "15": {
+     "change_percent": -34.2,
+     "first_half": -33.9,
+     "second_half": -34.6
+    },
+    "16": {
+     "change_percent": -35.2,
+     "first_half": -35.0,
+     "second_half": -35.4
+    }
+   },
+   "usual_spread_percent": 2.0
+  }
+ },
+ "seed-7": {
+  "where_forecasting_pays": {
+   "top quarter": {
+    "share_of_sales": 73.7,
+    "plain_average": 41.2,
+    "family_model": 32.5,
+    "best_possible": 31.4
+   },
+   "second": {
+    "share_of_sales": 17.2,
+    "plain_average": 48.0,
+    "family_model": 39.3,
+    "best_possible": 37.8
+   },
+   "third": {
+    "share_of_sales": 6.9,
+    "plain_average": 56.0,
+    "family_model": 48.3,
+    "best_possible": 47.0
+   },
+   "bottom quarter": {
+    "share_of_sales": 2.1,
+    "plain_average": 74.1,
+    "family_model": 68.8,
+    "best_possible": 67.2
+   }
+  },
+  "decide_and_object": {
+   "items": 60,
+   "sent_to_plain_average": 6,
+   "objections": 2,
+   "upheld": 0,
+   "objections_right": 2,
+   "upheld_right": 0,
+   "decider_alone": 35.7,
+   "every_objection_wins": 35.6,
+   "objections_reviewed": 35.7,
+   "perfect_hindsight": 35.6
+  },
+  "share_a_budget": {
+   "everyone_gets_70_percent": {
+    "profit": 168452.4,
+    "items_with_no_stock": 0,
+    "units_short": 22303.7,
+    "units_left": 553.2
+   },
+   "optimised_trusting_forecast": {
+    "profit": 188196.7,
+    "items_with_no_stock": 160,
+    "units_short": 17661.3,
+    "units_left": 5747.1,
+    "profit_promised": 210897.6
+   },
+   "optimised_allowing_for_error": {
+    "profit": 190029.7,
+    "items_with_no_stock": 103,
+    "units_short": 16786.2,
+    "units_left": 6866.2
+   },
+   "optimised_with_a_minimum_for_everyone": {
+    "profit": 186687.6,
+    "items_with_no_stock": 0,
+    "units_short": 16977.2,
+    "units_left": 4903.2
+   }
+  },
+  "explain_a_drop": {
+   "stores_that_really_fell": [
+    11,
+    14
+   ],
+   "real_change_percent": -35.0,
+   "stores_found": {
+    "11": {
+     "change_percent": -35.3,
+     "first_half": -36.2,
+     "second_half": -34.2
+    },
+    "14": {
+     "change_percent": -34.0,
+     "first_half": -31.7,
+     "second_half": -36.1
+    }
+   },
+   "usual_spread_percent": 1.8
+  }
+ }
+}

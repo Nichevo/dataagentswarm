@@ -1,0 +1,13 @@
+# Real data never goes in this repository
+data/
+*.csv
+*.parquet
+*.xlsx
+*.db
+*.db-shm
+*.db-wal
+*.pkl
+
+__pycache__/
+.venv/
+runs/
