@@ -14,18 +14,39 @@ Many small brains that work through your supply chain data together. Each one wa
 
 Read the full [design](docs/design.md).
 
+## The decisions it should help with
+
+1. How much raw material to order
+2. How much to make
+3. How much to ship
+4. How much safety stock to hold
+5. What lead time to plan with
+
+It reads sales, stock on hand at each place, stock in transit, lead times, production plans and actuals, and raw materials, in weeks or months.
+
 ## What the first tests showed
 
-Tested on five made-up datasets of 1,200 item and store combinations each. See [experiments/first-test](experiments/first-test).
+Each test used five made-up datasets.
+
+**Finding, explaining and forecasting** ([first-test](experiments/first-test), 60 items in 20 stores)
 
 | Question | Result |
 | --- | --- |
-| Is it quick enough for one PC? | About a minute on 4 CPU cores, or 5.5 minutes with one very slow method included |
+| Is it quick enough for one PC? | 20 stores by 1,000 items took 71 seconds on 4 CPU cores with the quick methods |
 | Can it find bad data? | It found 802 of 808 hidden stockouts and the store with the unit mix-up every time |
 | Can it forecast? | 33.7% error after cleaning, against 49.9% for "same week last year". The best possible was 32.1% |
 | Can it explain? | It found all 10 stores with a lasting drop and sized it at 34% to 36%. The truth was 35% |
 | Can it optimise? | 13% more profit from the same buying budget, though 190 of 1,200 item and store pairs were left with no stock. Giving everyone a minimum fixed that for about 2% less profit |
 | Do objections help? | The reviewer sorted good objections from bad ones, but the overall error did not improve in this first test |
+
+**Making the five decisions** ([supply-chain](experiments/supply-chain) and [stock-decisions](experiments/stock-decisions))
+
+| Decision | Result at about 98% of demand met from stock |
+| --- | --- |
+| Make and buy | One joined-up plan needed 9% less stock than each site planning alone, with 40% smaller swings in raw material orders |
+| Ship | Forgetting stock in transit more than doubled the stock |
+| Lead time | Planning with a quoted 14 days that was really 19, and the same weeks of cover for every item, needed 22% more stock |
+| Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser |
 
 Made-up data is tidier than real data, so treat these as a check that the idea works, not as a promise.
 

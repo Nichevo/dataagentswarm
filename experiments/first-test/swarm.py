@@ -7,6 +7,7 @@ killed on purpose to check that the others pick up its job.
 
     python swarm.py --seed 1                 about a minute on 4 cores
     python swarm.py --seed 7 --arima         about 5.5 minutes
+    python swarm.py --items 1000 --fast --no-crash      a full-size run: 20 stores by 1,000 items
 """
 import argparse
 import multiprocessing as mp
@@ -31,16 +32,17 @@ HORIZON = 13         # weeks forecast each time; the 13 after WEEKS are the lock
 CHOOSE = (WEEKS - 39, WEEKS - 26)   # forecast start weeks used to choose methods
 REVIEW = WEEKS - 13                 # start of the unseen weeks used only by the reviewer
 STORES, ITEMS, FAMILIES = 20, 60, 6
-CHUNK = 60           # series per job for the one-item-at-a-time methods
-LEASE = 20           # seconds before a silent worker's job is handed to someone else
+SLICES = 20          # equal slices of items, most valuable first, for the one-item-at-a-time methods
+LEASE = 20           # seconds before a silent worker's job is handed to someone else (longer for bigger data)
 WORKERS = 4
 
 STATISTICAL = ["SeasonalNaive", "WindowAverage", "SES", "CrostonSBA", "TSB",
                "SeasWindowAvg", "Theta", "SeasTheta", "MSTL", "AutoETS"]
+FAST = ["SeasonalNaive", "WindowAverage", "SES", "TSB", "SeasWindowAvg"]
 ALSO_ON_RAW = ["SeasonalNaive", "SES", "SeasWindowAvg"]
 
 
-def make_sales(seed):
+def make_sales(seed, items=ITEMS):
     """Made-up weekly sales with stockouts, a unit mix-up, lasting drops and new items hidden inside."""
     rng = np.random.default_rng(seed)
     weeks = WEEKS + HORIZON
@@ -53,17 +55,17 @@ def make_sales(seed):
         for year in range(4):
             promo[f, (year * 52 + rng.choice(52, 4, replace=False)).clip(0, weeks - 1)] = True
 
-    item_level = np.exp(rng.normal(2.2, 1.3, ITEMS))
-    price = np.exp(rng.normal(2.2, .6, ITEMS))
+    item_level = np.exp(rng.normal(2.2, 1.3, items))
+    price = np.exp(rng.normal(2.2, .6, items))
     store_size = np.exp(rng.normal(0, .4, STORES))
-    trend = rng.normal(0, .0018, ITEMS)
-    new_items = set(rng.choice(ITEMS, 4, replace=False))
+    trend = rng.normal(0, .0018, items)
+    new_items = set(rng.choice(items, 4, replace=False))
     dropped_stores = set(rng.choice(STORES, 2, replace=False))
     mixup_store = int(rng.choice([s for s in range(STORES) if s not in dropped_stores]))
 
     frames, truth = [], []
     for s in range(STORES):
-        for i in range(ITEMS):
+        for i in range(items):
             f, uid = i % FAMILIES, f"S{s:02d}_I{i:02d}"
             level = item_level[i] * store_size[s] * np.exp(rng.normal(0, .35))
             expected = (level * (1 + swing[f] * np.sin(2 * np.pi * (t - peak[f]) / 52))
@@ -160,7 +162,7 @@ def open_board(path):
     return board
 
 
-def post_jobs(board, d, methods):
+def post_jobs(board, d, methods, everything):
     """One job = one method, one slice of data, one forecast start week. Most valuable slices go first."""
     board.execute("""create table jobs(id integer primary key, method, data, slice, start, priority real,
                      status default 'open', worker, lease real, cpu real, result blob)""")
@@ -168,14 +170,16 @@ def post_jobs(board, d, methods):
     share = value / value.sum()
     jobs = [(m, "clean", str(k), share[k]) for m in methods for k in share.index]
     jobs += [(m, "y", str(k), share[k]) for m in ALSO_ON_RAW for k in share.index]
-    jobs += [("GBM_all", "clean", "all", .5)] + [("GBM_fam", "clean", f"F{f}", .5) for f in range(FAMILIES)]
+    if everything:
+        jobs += [("GBM_all", "clean", "all", .5)]
+    jobs += [("GBM_fam", "clean", f"F{f}", .5) for f in range(FAMILIES)]
     for method, column, piece, priority in jobs:
         for start in (*CHOOSE, REVIEW, WEEKS):
             board.execute("insert into jobs(method, data, slice, start, priority) values(?,?,?,?,?)",
                           (method, column, piece, start, priority))
 
 
-def work(name, folder, crash):
+def work(name, folder, crash, lease):
     """A worker: claim the best open job, do it, post the result, repeat until nothing is left."""
     board = open_board(folder / "board.db")
     d = pd.read_pickle(folder / "sales.pkl")
@@ -194,7 +198,7 @@ def work(name, folder, crash):
             continue
         number, method, column, piece, start = job
         board.execute("update jobs set status='taken', worker=?, lease=? where id=?",
-                      (name, time.time() + LEASE, number))
+                      (name, time.time() + lease, number))
         board.execute("commit")
         if crash and finished == 3:
             os._exit(1)
@@ -219,29 +223,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=1, help="which made-up dataset to use")
     parser.add_argument("--arima", action="store_true", help="also run AutoARIMA, which is very slow")
+    parser.add_argument("--fast", action="store_true", help="only the quick methods and one model per family")
+    parser.add_argument("--items", type=int, default=ITEMS, help="how many items to make up, in 20 stores")
+    parser.add_argument("--no-crash", action="store_true", help="do not kill a worker on purpose")
     parser.add_argument("--runs", type=Path, default=Path("runs"), help="where to keep the results")
     args = parser.parse_args()
 
-    folder = args.runs / f"seed-{args.seed}"
+    folder = args.runs / (f"seed-{args.seed}" if args.items == ITEMS else f"seed-{args.seed}-items-{args.items}")
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("board.db*"):
         old.unlink()
 
-    d, truth = make_sales(args.seed)
+    d, truth = make_sales(args.seed, args.items)
     d.loc[d.t >= WEEKS, "y"] = np.nan        # lock the exam weeks away before anyone looks
+    began = time.time()
     d = repair(d)
+    print(f"{d.uid.nunique():,} item and store pairs repaired in {time.time() - began:.0f} seconds")
     recent = d[(d.t >= WEEKS - 52) & (d.t < WEEKS)]
     value = (recent.clean * recent.price).groupby(recent.uid).sum().sort_values(ascending=False)
     d["value"] = d.uid.map(value)
-    d["chunk"] = d.uid.map({uid: k // CHUNK for k, uid in enumerate(value.index)})
+    d["chunk"] = d.uid.map({uid: k * SLICES // len(value) for k, uid in enumerate(value.index)})
     d.loc[d.t >= WEEKS, "clean"] = np.nan    # the repair also draws lines past the end, so blank those
     d.to_pickle(folder / "sales.pkl")
     truth.to_pickle(folder / "truth.pkl")
 
     board = open_board(folder / "board.db")
-    post_jobs(board, d, STATISTICAL + (["AutoARIMA"] if args.arima else []))
+    methods = FAST if args.fast else STATISTICAL + (["AutoARIMA"] if args.arima else [])
+    post_jobs(board, d, methods, everything=not args.fast)
+    lease = LEASE * max(1, args.items // ITEMS)
     began = time.time()
-    crew = [mp.Process(target=work, args=(f"worker-{k + 1}", folder, k == WORKERS - 1)) for k in range(WORKERS)]
+    crew = [mp.Process(target=work, args=(f"worker-{k + 1}", folder, k == WORKERS - 1 and not args.no_crash, lease)) for k in range(WORKERS)]
     for p in crew:
         p.start()
     for p in crew:

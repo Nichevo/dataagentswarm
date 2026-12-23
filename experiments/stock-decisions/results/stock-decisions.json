@@ -1,0 +1,257 @@
+{
+ "seed-1": {
+  "planning_rules": {
+   "quoted lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 467109.3,
+    "service_if_dial_set_on_past": 97.3
+   },
+   "padded lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 401710.7,
+    "service_if_dial_set_on_past": 97.5
+   },
+   "typical lead time, safety stock from each item's own risk": {
+    "service": 98.0,
+    "stock": 376729.9,
+    "service_if_dial_set_on_past": 97.4
+   },
+   "same, but ignoring stock in transit": {
+    "service": 99.6,
+    "stock": 905451.0
+   },
+   "typical lead time, safety stock optimised across items": {
+    "service": 98.0,
+    "stock": 388901.8,
+    "service_if_dial_set_on_past": 97.0
+   }
+  },
+  "late_supplier_deals": {
+   "as today": {
+    "service": 98.0,
+    "on_shelf": 233765.1,
+    "in_transit": 284554.0
+   },
+   "5 days faster, just as erratic": {
+    "service": 98.0,
+    "on_shelf": 221587.3,
+    "in_transit": 209453.0
+   },
+   "same average, half as erratic": {
+    "service": 98.0,
+    "on_shelf": 197640.6,
+    "in_transit": 284748.5
+   }
+  },
+  "actual_lead_times": {
+   "steady_mean": 14.0,
+   "steady_9_in_10": 15.0,
+   "late_mean": 18.8,
+   "late_9_in_10": 27.0
+  }
+ },
+ "seed-2": {
+  "planning_rules": {
+   "quoted lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 588934.7,
+    "service_if_dial_set_on_past": 97.6
+   },
+   "padded lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 491763.2,
+    "service_if_dial_set_on_past": 97.9
+   },
+   "typical lead time, safety stock from each item's own risk": {
+    "service": 98.0,
+    "stock": 464298.0,
+    "service_if_dial_set_on_past": 97.9
+   },
+   "same, but ignoring stock in transit": {
+    "service": 99.8,
+    "stock": 1090691.4
+   },
+   "typical lead time, safety stock optimised across items": {
+    "service": 98.1,
+    "stock": 471607.1,
+    "service_if_dial_set_on_past": 97.6
+   }
+  },
+  "late_supplier_deals": {
+   "as today": {
+    "service": 98.0,
+    "on_shelf": 293059.8,
+    "in_transit": 357058.8
+   },
+   "5 days faster, just as erratic": {
+    "service": 98.0,
+    "on_shelf": 269936.9,
+    "in_transit": 265883.1
+   },
+   "same average, half as erratic": {
+    "service": 98.0,
+    "on_shelf": 239849.0,
+    "in_transit": 351149.4
+   }
+  },
+  "actual_lead_times": {
+   "steady_mean": 14.0,
+   "steady_9_in_10": 15.0,
+   "late_mean": 19.0,
+   "late_9_in_10": 27.0
+  }
+ },
+ "seed-3": {
+  "planning_rules": {
+   "quoted lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 669284.0,
+    "service_if_dial_set_on_past": 97.6
+   },
+   "padded lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 594543.9,
+    "service_if_dial_set_on_past": 97.7
+   },
+   "typical lead time, safety stock from each item's own risk": {
+    "service": 98.0,
+    "stock": 566276.8,
+    "service_if_dial_set_on_past": 97.7
+   },
+   "same, but ignoring stock in transit": {
+    "service": 99.5,
+    "stock": 1358867.4
+   },
+   "typical lead time, safety stock optimised across items": {
+    "service": 98.0,
+    "stock": 585408.8,
+    "service_if_dial_set_on_past": 97.3
+   }
+  },
+  "late_supplier_deals": {
+   "as today": {
+    "service": 98.0,
+    "on_shelf": 419640.8,
+    "in_transit": 482358.1
+   },
+   "5 days faster, just as erratic": {
+    "service": 98.0,
+    "on_shelf": 399509.6,
+    "in_transit": 357617.3
+   },
+   "same average, half as erratic": {
+    "service": 98.0,
+    "on_shelf": 349775.9,
+    "in_transit": 477498.5
+   }
+  },
+  "actual_lead_times": {
+   "steady_mean": 14.0,
+   "steady_9_in_10": 15.0,
+   "late_mean": 19.1,
+   "late_9_in_10": 27.0
+  }
+ },
+ "seed-4": {
+  "planning_rules": {
+   "quoted lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 529454.1,
+    "service_if_dial_set_on_past": 98.2
+   },
+   "padded lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 489633.1,
+    "service_if_dial_set_on_past": 98.3
+   },
+   "typical lead time, safety stock from each item's own risk": {
+    "service": 98.0,
+    "stock": 450504.5,
+    "service_if_dial_set_on_past": 98.3
+   },
+   "same, but ignoring stock in transit": {
+    "service": 99.7,
+    "stock": 1054222.7
+   },
+   "typical lead time, safety stock optimised across items": {
+    "service": 98.0,
+    "stock": 451143.7,
+    "service_if_dial_set_on_past": 98.0
+   }
+  },
+  "late_supplier_deals": {
+   "as today": {
+    "service": 98.0,
+    "on_shelf": 288366.1,
+    "in_transit": 344426.6
+   },
+   "5 days faster, just as erratic": {
+    "service": 98.0,
+    "on_shelf": 277429.0,
+    "in_transit": 253869.3
+   },
+   "same average, half as erratic": {
+    "service": 98.0,
+    "on_shelf": 249328.2,
+    "in_transit": 343229.5
+   }
+  },
+  "actual_lead_times": {
+   "steady_mean": 14.0,
+   "steady_9_in_10": 15.0,
+   "late_mean": 18.9,
+   "late_9_in_10": 27.0
+  }
+ },
+ "seed-5": {
+  "planning_rules": {
+   "quoted lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 601979.7,
+    "service_if_dial_set_on_past": 96.7
+   },
+   "padded lead time, same weeks of cover for all": {
+    "service": 98.0,
+    "stock": 523017.4,
+    "service_if_dial_set_on_past": 96.8
+   },
+   "typical lead time, safety stock from each item's own risk": {
+    "service": 98.0,
+    "stock": 487484.6,
+    "service_if_dial_set_on_past": 96.9
+   },
+   "same, but ignoring stock in transit": {
+    "service": 99.6,
+    "stock": 1117001.9
+   },
+   "typical lead time, safety stock optimised across items": {
+    "service": 98.0,
+    "stock": 505199.2,
+    "service_if_dial_set_on_past": 96.6
+   }
+  },
+  "late_supplier_deals": {
+   "as today": {
+    "service": 98.0,
+    "on_shelf": 344248.5,
+    "in_transit": 370496.9
+   },
+   "5 days faster, just as erratic": {
+    "service": 98.0,
+    "on_shelf": 330955.5,
+    "in_transit": 274221.9
+   },
+   "same average, half as erratic": {
+    "service": 98.0,
+    "on_shelf": 281895.7,
+    "in_transit": 367371.0
+   }
+  },
+  "actual_lead_times": {
+   "steady_mean": 14.0,
+   "steady_9_in_10": 15.0,
+   "late_mean": 19.1,
+   "late_9_in_10": 27.0
+  }
+ }
+}

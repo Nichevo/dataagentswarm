@@ -102,7 +102,10 @@ def share_a_budget(wide, seed):
     promised = ((now.price - now.cost) * np.minimum(certain, now.need)).sum()
     return dict(everyone_gets_70_percent=show(equal), optimised_trusting_forecast=show(certain) | dict(profit_promised=promised),
                 optimised_allowing_for_error=show(unsure),
-                optimised_with_a_minimum_for_everyone=show(greedy(futures, floor=.4)))
+                optimised_with_a_minimum_for_everyone=show(greedy(futures, floor=.4)),
+                trade_off=[dict(minimum_percent=round(100 * f),
+                                extra_profit_percent=100 * (profit(greedy(futures, floor=f)) / profit(equal) - 1))
+                           for f in np.arange(0, .75, .1)])
 
 
 def explain_a_drop(d):
