@@ -14,7 +14,8 @@ from connecting import Data, learn_mix, moves
 from reading import AHEAD, stages
 
 MONTH = 28                                      # days
-CLEARLY = .98                                   # a new tool must score at least 2% better
+CLEARLY = .98                                   # a tool must score at least 2% better than a simpler one
+MUCH = .9                                       # and at least 10% better than the one that already has the job
 EVERY_YEAR = "what comes back every year"
 
 
@@ -108,40 +109,48 @@ def late_by(t, past, day, answer):
     return off[~np.isnan(off)]
 
 
-def how_long(data, name):
-    """Try every tool on ten earlier days, and keep the simplest good one."""
+def how_long(data, name, locked=None):
+    """Try every tool on ten earlier days, and keep the simplest good one, or the one that already had the job."""
     now, groupings = with_context(data, name)
-    tools, wrong = how_long_tools(now, groupings), {}
+    tools, marks = how_long_tools(now, groupings), {}
     for back in range(1, 11):
         day = data.today - pd.Timedelta(days=MONTH * back)
         t = with_context(as_at(data, day), name)[0]
         if t.rows[stages(now)[-1]].notna().sum() < 20:
             continue                                            # too few have finished to learn from
         for tool, ask in tools.items():
-            wrong.setdefault(tool, []).append(late_by(now, t, day, ask(t, day)))
-    scores = {tool: score(np.abs(off), off) for tool, w in wrong.items() if len(off := np.concatenate(w))}
-    return pick(scores or {next(iter(tools)): 0}), tools, now
+            if len(off := late_by(now, t, day, ask(t, day))):
+                marks.setdefault(tool, []).append((np.abs(off).mean(), off.mean()))
+    return pick(marks, locked) or locked or next(iter(tools)), tools, now
 
 
-def score(miss, lean):
-    """How far off, plus how far it leans the same way time after time. Misses that cancel out are only counted once. Lower is better."""
-    return np.mean(miss) + abs(np.mean(lean))
+def score(marks):
+    """How far off, plus how far it leans the same way time after time. Misses that cancel out only count once. Lower is better."""
+    miss, lean = np.transpose(marks)
+    return miss.mean() + abs(lean.mean())
 
 
-def pick(scores):
-    """The simplest tool, unless a later one clearly does better."""
-    best = next(iter(scores))
-    for tool, s in scores.items():
-        if s < CLEARLY * scores[best]:
+def pick(marks, locked=None):
+    """The simplest tool, unless a later one clearly does better.
+
+    A tool that already has the job keeps it, unless the new one does much better, and on at least three out of four days.
+    """
+    best = next(iter(marks), None)
+    for tool, m in marks.items():
+        if score(m) < CLEARLY * score(marks[best]):
             best = tool
+    if locked in marks and best != locked:
+        wins = np.mean([new[0] < old[0] for new, old in zip(marks[best], marks[locked])])
+        if wins < .75 or score(marks[best]) > MUCH * score(marks[locked]):
+            return locked
     return best
 
 
 def promise(marks):
     """How far off the chosen tool will be. Each earlier day in turn is kept apart: choose on the other days, and mark on that one."""
-    days = len(next(iter(marks.values())))
-    chosen = [pick({tool: score(*np.transpose(m[:d] + m[d + 1:])) for tool, m in marks.items()}) if days > 1 else next(iter(marks)) for d in range(days)]
-    return np.mean([marks[tool][d][0] for d, tool in enumerate(chosen)])
+    days = range(len(next(iter(marks.values()))))
+    chosen = [pick({tool: m[:d] + m[d + 1:] for tool, m in marks.items()}) if len(days) > 1 else next(iter(marks)) for d in days]
+    return np.mean([marks[tool][d][0] for d, tool in zip(days, chosen)])
 
 
 # What comes next?
@@ -348,16 +357,14 @@ class Forecaster:
         if n not in self.picks:
             self.picks[n] = "recent average"                    # until the review is done, so that two numbers never wait for each other
             marks, known, better = self.review(n), (), True
-            scores = lambda some, last=0: {tool: score(*np.transpose(m[-last:])) for tool, m in some.items()}
-            best = pick(scores(marks, 3) or {next(iter(self.tools(self.data, n, self.dates(self.data, n)))): 0})
+            best = pick({tool: m[-3:] for tool, m in marks.items()}) or next(iter(self.tools(self.data, n, self.dates(self.data, n))))
             could = self.could_matter(n) if marks else []
             while better:
                 better = False
                 for one_more in [k for k in could if k not in known]:
                     trial = self.review(n, (*known, one_more))
-                    tool = pick(scores(trial))
                     marks |= trial
-                    if scores(marks)[tool] < CLEARLY * scores(marks)[best]:
+                    if pick({best: marks[best], (tool := pick(trial)): trial[tool]}) != best:
                         better, best, now = True, tool, (*known, one_more)
                 known = now if better else known
             self.picks[n], self.known[n], self.promised[n] = best, known, promise(marks) if marks else np.nan
