@@ -2,13 +2,14 @@
 
     python test_brains.py --seeds 1 2 3 4 5
 
-Seven made-up businesses, each tried in four ways:
+Seven made-up businesses, each tried in several ways:
 
     plain      file and column names hidden, rows and columns shuffled, dates written in different ways
     messy      also wide tables with dates or things as headings, a file split by year, total rows,
                row numbers, notes, an empty column, commas and dollar signs in numbers, and times after dates
-    short      as plain, but with only the last six months of history
+    6 months   as plain, but with only the last six months of history. Any number of months will do
     one less   each file taken away in turn
+    one only   each file on its own. The brains may then look at the clock, to tell what is still to come
 
 The brains only see what would be in the files today. They are marked on the 12 weeks after that.
 """
@@ -26,6 +27,7 @@ import pandas as pd
 from answering import AHEAD, Forecaster, how_long, late_by
 from businesses import BUSINESSES, TODAY
 from connecting import Data, connect
+from noticing import worth_asking
 from reading import read, stages
 
 warnings.filterwarnings("ignore")
@@ -49,7 +51,7 @@ def visible(rows, kinds):
     return rows
 
 
-def last_months(rows, kinds, days=182):
+def last_months(rows, kinds, days):
     first = next((c for c, k in kinds.items() if k in ("when", "start")), None)
     return rows if first is None else rows[rows[first] > TODAY - pd.Timedelta(days=days)]
 
@@ -71,8 +73,8 @@ def disguise(files, rng, way):
 
     for name, (rows, kinds) in files.items():
         rows = visible(rows, kinds)
-        if way == "short":
-            rows = last_months(rows, kinds)
+        if way.endswith(" months"):
+            rows = last_months(rows, kinds, round(364 / 12 * int(way.split()[0])))
         rows = rows.sample(frac=1, random_state=int(rng.integers(10 ** 6)))[list(rng.permutation(rows.columns))]
         if name == totals:
             thing = rng.choice(only(name, "thing"))
@@ -114,21 +116,22 @@ def disguise(files, rng, way):
 
 
 def after_today(files, key, data):
-    """The same tables with the next 12 weeks filled in, to mark the answers."""
+    """The same tables with the next 12 weeks filled in and the right kinds, to mark the answers."""
     tables = {}
     for t in data.tables.values():
         name, names, order = key[t.name]
         rows = files[name][0].rename(columns={v: k for k, v in names.items()})
         if t.shape == "events":
             rows = rows.loc[order].reset_index(drop=True)
-        tables[t.name] = replace(t, rows=rows.assign(**{c: rows[c].astype(str) for c in t.columns("thing")}))
+        kind = {c: "level" if files[name][1][names[c]] == "level" else "amount" for c in t.columns("amount", "level")}
+        tables[t.name] = replace(t, rows=rows.assign(**{c: rows[c].astype(str) for c in t.columns("thing")}), kind=t.kind | kind)
     full = object.__new__(Data)
     full.tables, full.today, full.family = tables, data.today + pd.Timedelta(days=AHEAD), data.family
     return full
 
 
-def marked(files, truth, shown, key):
-    tables, today = read(shown)
+def marked(files, truth, shown, key, clock=None):
+    tables, today = read(shown, clock)
     data = Data(tables, today)
     found = connect(data)
     real = lambda n: f"{key[n.table][0]}.{key[n.table][1].get(n.column, 'count')}"
@@ -136,7 +139,8 @@ def marked(files, truth, shown, key):
     plain = lambda tool: re.sub(r"\w+", lambda w: named.get(w[0], w[0]), tool)
     at = lambda n: real(n) + (f" at {key[n.table][1][n.when]}" if len(stages(data.tables[n.table])) > 1 else "")
 
-    wrong, asked, columns = [], [], 0
+    matters = {(n.table, n.column) for n in data.numbers("amount", "level") if n.column in data.tables[n.table].unsure and worth_asking(data, found, n)}
+    wrong, asked, left_open, columns = [], [], [], 0
     for t in tables:
         name, names, _ = key[t.name]
         for hidden, c in names.items():
@@ -144,7 +148,7 @@ def marked(files, truth, shown, key):
             got = t.kind.get(hidden, "ignore")
             columns += 1
             if hidden in t.unsure:
-                asked.append(f"{name}.{c}")
+                (asked if t.shape == "events" or (t.name, hidden) in matters else left_open).append(f"{name}.{c}")
             elif got != want and not (want == "moved" and got in ("amount", "fixed")):
                 wrong.append(f"{name}.{c}: {got}, not {want}")
 
@@ -172,7 +176,7 @@ def marked(files, truth, shown, key):
             off = {k: late_by(full.tables[t.name], now, today, v(now, today)).mean() for k, v in tools.items()}
             waits[key[t.name][0]] = dict(tool=plain(tool), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
     words = lambda some: [" ".join(x) for x in some]
-    return dict(columns=dict(total=columns, asked=asked, wrong=wrong),
+    return dict(columns=dict(total=columns, asked=asked, open=left_open, wrong=wrong),
                 connections=dict(total=len(known), asked=words(unclear), missed=words(t for t in missed if t not in unclear), false=words(false)),
                 next=nexts, wait=waits)
 
@@ -181,17 +185,19 @@ def one(job):
     name, seed, way = job
     files, truth = BUSINESSES[name](np.random.default_rng(seed))
     rng = np.random.default_rng([seed, 1])
-    if way != "one less":
-        return job, marked(files, truth, *disguise(files, rng, way))
     shown, key = disguise(files, rng, way)
-    return job, {key[gone][0]: marked(files, truth, {k: v for k, v in shown.items() if k != gone}, key) for gone in shown}
+    if way == "one less":
+        return job, {key[gone][0]: marked(files, truth, {k: v for k, v in shown.items() if k != gone}, key) for gone in shown}
+    if way == "one only":
+        return job, {key[k][0]: marked(files, truth, {k: v}, key, TODAY + pd.Timedelta(days=1)) for k, v in shown.items()}
+    return job, marked(files, truth, shown, key)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seeds", type=int, nargs="+", default=[1])
     parser.add_argument("--businesses", nargs="+", default=list(BUSINESSES))
-    parser.add_argument("--ways", nargs="+", default=["plain", "messy", "short", "one less"])
+    parser.add_argument("--ways", nargs="+", default=["plain", "messy", "6 months", "one less", "one only"])
     parser.add_argument("--save", type=Path, help="file to write the results to")
     args = parser.parse_args()
     jobs = [(name, seed, way) for way in args.ways for name in args.businesses for seed in args.seeds]
@@ -199,7 +205,7 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         for (name, seed, way), result in pool.map(one, jobs):
             results.setdefault(way, {}).setdefault(name, {})[f"seed-{seed}"] = result
-    text = json.dumps(json.loads(json.dumps(results, default=float), parse_float=lambda v: round(float(v), 4)), indent=1)
+    text = json.dumps(json.loads(json.dumps(results, default=float), parse_float=lambda v: round(float(v), 4), parse_constant=lambda _: None), indent=1)
     if args.save:
         args.save.write_text(text + "\n")
     summarise(json.loads(text))
@@ -210,8 +216,8 @@ def summarise(results):
 
     def right(runs, what):
         """Such as "160 of 165, 2 asked"."""
-        total, bad = sum(r[what]["total"] for r in runs), {k: sum(len(r[what].get(k, [])) for r in runs) for k in ("asked", "wrong", "missed")}
-        return f"{total - sum(bad.values())} of {total}" + (f", {bad['asked']} asked" if bad["asked"] else "")
+        total, bad = sum(r[what]["total"] for r in runs), {k: sum(len(r[what].get(k, [])) for r in runs) for k in ("asked", "open", "wrong", "missed")}
+        return f"{total - sum(bad.values())} of {total}" + "".join(f", {bad[k]} {k}" for k in ("asked", "open") if bad[k])
 
     def table(head, rows):
         width = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
@@ -222,6 +228,7 @@ def summarise(results):
         for name, runs in results[way].items():
             r = list(runs.values())
             nexts, waits = [v for x in r for v in x["next"].values()], [w for x in r for w in x["wait"].values()]
+            waits = [w for w in waits if w["days_off"] is not None]             # leave out files with nothing unfinished to ask about
             promised = [w["promised"] for w in waits if w["promised"] is not None]
             rows.append([name, right(r, "columns"), right(r, "connections"), str(sum(len(x["connections"]["false"]) for x in r)),
                          f"{100 * mean(v['simple'] for v in nexts):.1f}%", f"{100 * mean(v['miss'] for v in nexts):.1f}%",

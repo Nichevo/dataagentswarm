@@ -42,13 +42,12 @@ def show(name, seed):
     print("\nHow the files connect\n")
     for level, (flows, _) in found["balance"].items():
         print(f"  {say(level)} = what it was" + "".join(f" {'+' if size > 0 else '-'} {flow(n)}" for n, size in sorted(flows, key=lambda f: -f[1])))
-    for target, (source, _) in found["mix"].items():
-        print(f"  {say(source)} goes into {say(target)}")
+    for target, (source, (link, _, _)) in found["mix"].items():
+        print(f"  {say(target)} follows from {say(source)}, through the list in {names[link]}")
     for real, plan in found["plan"].items():
         print(f"  {say(plan)} is a plan for {say(real)}")
-    for number, drivers in found["driver"].items():
-        for strength, _, driver in drivers:
-            print(f"  {say(number)} goes {'up' if strength > 0 else 'down'} when {say(driver)} goes up")
+    for line in dict.fromkeys(f"  {say(d)} pushes {say(n)} {'up' if strength > 0 else 'down'}" for n, drivers in found["driver"].items() for strength, _, d in drivers):
+        print(line)
 
     questions = [f"Does {names[c]} in {names[t.name]} add up over time, or is it a reading at one moment?" for t in tables for c in t.unsure if t.shape == "series"]
     questions += [f"Is the {names[c]} date in {names[t.name]} a promise, or did it really happen then?" for t in tables for c in t.unsure if t.shape == "events"]

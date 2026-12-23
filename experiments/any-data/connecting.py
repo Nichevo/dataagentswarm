@@ -70,8 +70,8 @@ class Data:
     def grid(self, number):
         return pd.DatetimeIndex(np.sort(self.tables[number.table].rows[number.when].dropna().unique()))
 
-    def wide(self, number, grid=None, late=False):
-        """Dates x things. On another grid, each date belongs to the step it falls in, or with `late`, to the next one."""
+    def wide(self, number, grid=None, late=False, average=False):
+        """Dates x things, added up or averaged. On another grid, each date belongs to the step it falls in, or with `late`, to the next one."""
         t = self.tables[number.table]
         rows = t.rows[t.rows[number.when].notna()]
         value = rows[number.column] if number.column else pd.Series(1., rows.index)
@@ -81,7 +81,8 @@ class Data:
             inside = (at >= 0) & (at < len(grid)) & (when < grid[-1] + (grid[-1] - grid[-2]) if not late else True)
             rows, value, when = rows[inside], value[inside], pd.Series(grid[at[inside]], rows.index[inside])
         keys = [rows[c].to_numpy() for c in number.things]
-        table = value.groupby([when.to_numpy(), *keys]).sum(min_count=1)
+        table = value.groupby([when.to_numpy(), *keys])
+        table = table.mean() if average else table.sum(min_count=1)
         table = table.unstack(list(range(1, len(keys) + 1))) if keys else table.to_frame("all")
         return table if grid is None else table.reindex(grid)
 
@@ -196,9 +197,7 @@ def moves(data, driver, number):
     steps = [max(data.tables[n.table].step, 1) for n in (driver, number)]
     grid = data.grid(driver) if steps[0] >= steps[1] else data.grid(number)
     grid = grid[grid <= data.today - pd.Timedelta(days=max(steps) - 1)]
-    x, y = data.wide(driver, grid), data.wide(number, grid).fillna(0)
-    if data.tables[driver.table].step < steps[1]:
-        x = x / steps[1]
+    x, y = data.wide(driver, grid, average=True), data.wide(number, grid).fillna(0)
     y = y / y.mean().replace(0, np.nan)
     if not driver.things:
         y.columns = x.columns

@@ -3,7 +3,7 @@
 Only the values are used. A column is one of
     when      dates
     thing     who, what or where: a label or a code that keeps coming back
-    amount    a number that adds up over time. Yesterday says little about today
+    amount    a number that adds up over time. Each day starts again from nothing
     level     a reading at one moment. If yesterday was high, today is high too
     ahead     a number or a date known in advance, such as a plan or a promise
     ignore    empty, always the same, or different on every row
@@ -23,6 +23,8 @@ FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d %b %Y", "%b %Y", "%Y-%m")
 CLOCK = r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$"      # the time of day, after a date
 SIGNS = r"[,%$€£¥]"                             # found in and around numbers
 MOST = .98                                      # share of a column that must fit before it is believed
+CLOSED = 3                                      # days in a row that a business may be shut
+AHEAD = 84                                      # days to look ahead
 
 
 @dataclass
@@ -125,7 +127,7 @@ def find_codes(table, known):
     events = len(when) > 1 or len(when) == 1 and rows.duplicated(when + table.columns("thing")).any()
     for c in table.columns("number"):
         if whole(rows[c]) and rows[c].nunique() == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
-            kind[c] = "ignore"                  # row or order numbers never repeat
+            kind[c] = "ignore" if when or rows[c].min() <= 1 else "thing"      # row and order numbers never repeat. In a list of things, a code may not either
 
 
 def drop_totals(table):
@@ -149,10 +151,13 @@ def yearly(dates, values):
     return wave[:, 1:] @ fit[1:]
 
 
-def remembers(table, column):
-    """How much a number remembers, from 0 to 1, once the shape of the week and the year is taken out.
+def level_or_amount(table, column):
+    """How much a number behaves like a level, from 0 to 1, once the shape of the week and the year is taken out.
 
-    In an amount, steps up and down cancel out. In a level they do not.
+    It looks for three signs, because any one of them can mislead:
+        memory      in an amount, one step up is followed by a step down. A level stays where it went
+        distance    in an amount, next week is no closer to today than next month is. A level drifts away slowly
+        lopsided    what is used up and filled again goes down in many small steps and up in a few big ones
     """
     rows = table.rows.dropna(subset=column)     # a plan in the same file may go on after today
     wide = rows.pivot_table(column, table.columns("when"), table.columns("thing") or (lambda _: 0), "sum").sort_index()
@@ -160,13 +165,74 @@ def remembers(table, column):
         return 0.                               # rows that only appear when something happens are amounts
     if table.step < 2:
         wide = wide - wide.groupby(wide.index.dayofweek).transform("mean")
-    steps = (wide - yearly(wide.index, wide)).diff().iloc[1:]
-    twin = (steps * steps.shift()).sum().sum() / max((steps ** 2).sum().sum(), 1e-9)
-    return float(np.clip(1 + 2 * twin, 0, 1))
+    wide = wide - yearly(wide.index, wide)
+    steps = wide.diff().iloc[1:]
+    alike = (steps / steps.std().replace(0, np.nan)).to_numpy().ravel()
+    if abs(pd.Series(alike).skew()) > .6:
+        return 1.
+    memory = np.clip(1 + 2 * (steps * steps.shift()).sum().sum() / max((steps ** 2).sum().sum(), 1e-9), 0, 1)
+    apart = np.array([(wide.diff(k) ** 2).mean().to_numpy() for k in (1, 2, 3, 4)])
+    start = np.clip(np.polyfit((1, 2, 3, 4), np.nan_to_num(apart), 1)[1] / np.maximum(np.nan_to_num(apart[0]), 1e-9), 0, 1)
+    return float(memory + 1 - np.average(start, weights=np.nan_to_num(wide.var().to_numpy()) + 1e-9)) / 2
 
 
-def read(files):
-    """All files, as tables. `files` maps a name to a DataFrame of raw values."""
+def periods(t, known, days):
+    """A list of when something held, from one date until another, as a number for every day. It is 0 on all other days.
+
+    Such a list is known in advance: school holidays, a promotion, a closed road. Anything already used as a thing
+    in other files stays a thing. Any other label becomes a table of its own.
+    """
+    first, last = stages(t)
+    things = [c for c in t.columns("thing") if any(same_things(set(t.rows[c]), other) for other in known)]
+    labels_ = [c for c in t.columns("thing") if c not in things]
+    out = []
+    for label, rows in t.rows.groupby(labels_) if labels_ else [((), t.rows)]:
+        spells = pd.DataFrame({"day": [pd.date_range(a, b) for a, b in zip(rows[first], rows[last])]}, rows.index).explode("day")
+        for c in t.columns("number") or [None]:
+            on = rows[things].join(spells).assign(on=rows[c] if c else 1.)
+            on = on.pivot_table("on", "day", things or (lambda _: 0), "sum").reindex(days).fillna(0)
+            on = on.stack(list(range(on.columns.nlevels))).rename("on").reset_index() if things else on.iloc[:, 0].rename("on").rename_axis("day").reset_index()
+            name = ": ".join([t.name, *map(str, label), *([str(c)] if c else [])])
+            out.append(Table(name, on.set_axis(["day", *things, "on"], axis=1), {"day": "when", "on": "ahead"} | {c: "thing" for c in things}, "series", 1.))
+    return out
+
+
+def last_day(t, column):
+    """The last day a column covers."""
+    if t.shape == "events":
+        return t.rows[column].max()
+    return t.rows.loc[t.rows[column].notna(), t.columns("when")[0]].max() + pd.Timedelta(days=round(t.step) - 1)
+
+
+def filled_later(t, column):
+    """Is a date missing from the newest rows only? Then it is written down when it happens, so it is not a promise."""
+    start, blank = t.rows[stages(t)[0]], t.rows[column].isna()
+    return blank.any() and start[blank].median() > start.quantile(.9)
+
+
+def find_today(tables, clock):
+    """The day that fits the most files. Each file says: this is my last day, and my next row is not due yet."""
+    fits = {}
+    for t in tables:
+        if t.shape == "series":
+            start, days = t.rows[t.columns("when")[0]].min(), [last_day(t, c) for c in t.columns("number")]
+            last, step = min(d for d in days if d >= start + (max(days) - start) / 2), t.step     # columns that go on for longer may be plans
+        elif t.shape == "events":
+            first, *later = stages(t)
+            last = max(last_day(t, c) for c in [first] + [c for c in later if filled_later(t, c)])
+            step = pd.Series(np.sort(t.rows[first].dropna().unique())).diff().quantile(.95) / pd.Timedelta(days=1)
+        else:
+            continue
+        fits[t.name] = last, last + pd.Timedelta(days=step + CLOSED)
+    votes = {day: sum(a <= day <= b for a, b in fits.values()) for day, _ in fits.values() if clock is None or day <= clock}
+    return min(votes, key=lambda day: (-votes[day], day), default=clock), fits
+
+
+def read(files, clock=None):
+    """All files, as tables, and the day they were made. `files` maps a name to a DataFrame of raw values.
+
+    `clock` is the date on the computer, if it is known. Nothing that really happened can be later.
+    """
     raws = {}
     for name, raw in files.items():             # files with the same headings are one table in several parts
         raws.setdefault(tuple(sorted(map(str, raw.columns))), []).append((name, raw))
@@ -206,34 +272,44 @@ def read(files):
         else:
             t.shape = "events"
 
-    # Today is the day most columns stop. Whatever goes further is a plan or a promise.
-    last = {}
-    for t in tables:
-        for c in t.columns("when") if t.shape == "events" else []:
-            last[t.name, c] = t.rows[c].max()
-        for c in t.columns("number") if t.shape == "series" else []:
-            last[t.name, c] = t.rows.loc[t.rows[c].notna(), t.columns("when")[0]].max() + pd.Timedelta(days=round(t.step) - 1)
-    today = pd.Series(last).mode().min()
+    # A list of dates from and until: both filled in on every row, and never two at once for the same thing.
+    lists = []
+    for t in [t for t in tables if t.shape == "events" and len(t.columns("when")) == 2]:
+        first, last = stages(t)
+        rows, things = t.rows.sort_values(first), t.columns("thing")
+        before = rows.groupby(things)[last].shift() if things else rows[last].shift()
+        if rows[[first, last]].notna().all().all() and (rows[first] <= rows[last]).all() and not (rows[first] <= before).any():
+            lists.append(t)
+    tables = [t for t in tables if t not in lists]
+
+    # Whatever goes further than today is a plan or a promise.
+    today, fits = find_today(tables, clock)
     for t in tables:
         if t.shape == "events":
-            first, *_ = stages(t)
+            first, *later = stages(t)
+            sure = any(a <= today <= b for name, (a, b) in fits.items() if name != t.name) or any(filled_later(t, c) for c in later)
             for c in t.columns("when"):
-                if last[t.name, c] > today:
+                if last_day(t, c) > today:
                     t.kind[c] = "ahead"
+                    if not sure:
+                        t.unsure.add(c)         # or was the file made long after its last row started?
                 elif c != first and t.rows[c].notna().all():
                     t.unsure.add(c)             # nothing still to come, and nothing after today: did it happen, or is it a promise?
         elif t.shape == "series":
             for c in t.columns("number"):
-                if last[t.name, c] > today + pd.Timedelta(days=round(t.step) - 1):
+                if last_day(t, c) > today + pd.Timedelta(days=round(t.step) - 1):
                     t.kind[c] = "ahead"
                 else:
-                    memory = remembers(t, c)
-                    t.kind[c] = "level" if memory > .5 else "amount"
-                    if .3 < memory < .7 or t.rows[t.columns("when")[0]].nunique() < 12:
+                    like = level_or_amount(t, c)
+                    t.kind[c] = "level" if like > .5 else "amount"
+                    if .35 < like < .6 or t.rows[t.rows[c].notna()][t.columns("when")[0]].nunique() < 12:
                         t.unsure.add(c)
-        else:
-            for c in t.columns("number"):
-                t.kind[c] = "fixed"
         for c in t.columns("number"):
             t.kind[c] = "fixed"
+            if len(tables) == 1 and whole(t.rows[c]) and t.rows[c].nunique() < len(t.rows) / 10:
+                t.unsure.add(c)                 # with no other file to compare with, a whole number could be a code
+    if lists and fits:
+        others, dates = known(tables), [t.rows[c] for t in tables + lists for c in t.columns("when")]
+        days = pd.date_range(min(d.min() for d in dates), max(today + pd.Timedelta(days=AHEAD), *(t.rows[stages(t)[1]].max() for t in lists)))
+        tables += [table for t in lists for table in periods(t, others, days)]
     return tables, today

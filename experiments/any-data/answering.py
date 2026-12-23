@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 
 from connecting import Data, learn_mix
-from reading import stages
+from reading import AHEAD, stages
 
-AHEAD, MONTH = 84, 28                           # days
+MONTH = 28                                      # days
 CLEARLY = .98                                   # a new tool must cut the miss by at least 2%
 
 
@@ -28,7 +28,7 @@ def next_date(date, step):
 
 
 def as_at(data, day):
-    """The data as it would have looked at the end of an earlier day."""
+    """The data as it would have looked at the end of an earlier day. A plan is known no further ahead than it is today."""
     tables = []
     for t in data.tables.values():
         rows, when = t.rows, t.columns("when")
@@ -36,6 +36,7 @@ def as_at(data, day):
             done = rows[when[0]].map(ends(rows[when[0]], t.step)) <= day
             real = t.columns("amount", "level")
             rows = rows[done] if not t.columns("ahead") else rows.assign(**{c: rows[c].where(done) for c in real})
+            rows = rows[rows[when[0]] <= day + (t.rows[when[0]].max() - data.today)] if t.columns("ahead") else rows
         elif t.shape == "events":
             rows = rows[rows[stages(t)[0]] <= day]
             rows = rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when})
@@ -149,6 +150,36 @@ def pattern(y, dates):
     return shape(y.index), shape(dates)
 
 
+def expected(y, days=AHEAD):
+    """The level around each date, times the shape of the week and the year. Only for looking back."""
+    shape = np.clip(pattern(y, y.index[-1:])[0], .05, None)
+    size = max(round(days * (len(y) - 1) / max((y.index[-1] - y.index[0]).days, 1)) | 1, 5)
+    return shape * (y / shape).rolling(size, center=True, min_periods=size // 2).median()
+
+
+def comes_back(y, dates):
+    """What happens at the same time every year, as a factor for each past and future date. It is 1 if nothing does."""
+    y = y.sum(axis=1).to_frame()
+    step = max(round((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)), 1)
+    if len(y) * step < 2 * 364:
+        return np.ones(len(y)), np.ones(len(dates))
+    place = lambda d: ((d - y.index[0]).days // step) % round(364 / step)
+    off = (y / expected(y) - 1).iloc[:, 0].rolling(5 if step < 2 else 1, center=True, min_periods=1).mean()
+    years = off.groupby([place(y.index), (y.index - y.index[0]).days // 364]).mean().unstack()
+    wobble = 1.4826 * (off - off.median()).abs().median()
+    sure = (years.count(axis=1) > 1) & ((years.min(axis=1) > 2 * wobble) | (years.max(axis=1) < -2 * wobble))
+    size = 1 + years.mean(axis=1).where(sure, 0).clip(-.8, None)
+    return size.reindex(place(y.index)).fillna(1).to_numpy(), size.reindex(place(dates)).fillna(1).to_numpy()
+
+
+def moved_by(data, n, driver, slope, y):
+    """The effect of an outside influence, as a factor for each date and thing in y."""
+    x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))), y.index, average=True)
+    names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
+    x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
+    return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
+
+
 def recent(y, step):
     return y.tail(max(round(56 / step), 3)).mean()
 
@@ -184,6 +215,8 @@ class Forecaster:
         drivers = [(driver, slope) for driver, slope in self.known_drivers(n)]
         for name, group in shared.items():
             tools[f"recent average x pattern of {name}"] = lambda g=group: self.shaped(data, n, y, dates, g)
+        for name, group in shared.items():
+            tools[f"pattern of {name}, and what comes back every year"] = lambda g=group: self.shaped(data, n, y, dates, g, yearly=True)
         for driver, slope in drivers:
             for name, group in shared.items():
                 tools[f"pattern of {name}, moved by {driver}"] = lambda g=group, d=driver, s=slope: self.shaped(data, n, y, dates, g, d, s)
@@ -212,7 +245,9 @@ class Forecaster:
         real = data.wide(n, grid).reindex(columns=y.columns).fillna(0)[ends(pd.Series(grid), step).to_numpy() <= data.today].tail(26 if step < 28 else 12)
         plan = plan * (real.sum() / plan.reindex(real.index).sum().replace(0, np.nan))
         if step <= data.tables[n.table].step:
-            return plan.reindex(dates).fillna(0)
+            answer, beyond = plan.reindex(dates).fillna(0), dates > plan.dropna(how="all").index[-1]
+            answer[beyond] = self.shaped(data, n, y, dates, np.zeros(y.shape[1], int))[beyond]      # the plan does not reach this far
+            return answer
         within = grid.searchsorted(dates, "right") - 1
         days = ((ends(pd.Series(grid), step) - ends(pd.Series(grid), step).index).dt.days + 1).to_numpy()
         shape = pattern(y.tail(364).sum(axis=1).to_frame(), dates)[1]
@@ -237,16 +272,15 @@ class Forecaster:
                     if self.data.tables[driver.table].kind[driver.column] == "ahead":
                         yield replace(driver, things=number.things), slope
 
-    def shaped(self, data, n, y, dates, group, driver=None, slope=0.):
+    def shaped(self, data, n, y, dates, group, driver=None, slope=0., yearly=False):
         """The recent average, with the shape of the week and the year of its group, and the effect of anything known in advance."""
         past, future = pattern(y.T.groupby(group).sum().T, dates)
         past, future = past[:, group], future[:, group]
+        if yearly:
+            past, future = (shape * back[:, None] for shape, back in zip((past, future), comes_back(y, dates)))
         effect = pd.DataFrame(1., y.index.union(dates), y.columns)
         if driver:
-            x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))))
-            names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
-            x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
-            effect = (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).reindex(effect.index).fillna(1)
+            effect = moved_by(data, n, driver, slope, effect)
         level = recent(y / past.clip(.05) / effect.loc[y.index], data.tables[n.table].step)
         return pd.DataFrame(level.to_numpy() * future, dates, y.columns) * effect.loc[dates]
 
