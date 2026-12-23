@@ -1,10 +1,11 @@
-"""Five made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
+"""Six made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
 
     shops        sales, stock, deliveries, promotions, production and raw materials
     clinic       admissions, beds, waiting lists, operations and supplies
     water        pumping, tank levels, repairs, upkeep and chemicals
     help desk    tickets, open tickets, staff hours, logins and server requests
     bike hire    hires, bikes at each station, van moves, workshop repairs and parts
+    farm         milk, animals, feed, feed orders, vet visits and harvest
 
 Each file comes with the truth about its columns, so the brains can be marked afterwards:
 
@@ -14,7 +15,8 @@ Each file comes with the truth about its columns, so the brains can be marked af
     ahead                       a plan, or anything else known in advance
     fixed, moved                belongs to one row, and adds up over rows
 
-The last two businesses were kept back until the brains were finished.
+The brains were written against the first three. The help desk and the bike hire were kept
+back until they were finished, and the farm was made after that.
 """
 import numpy as np
 import pandas as pd
@@ -287,5 +289,49 @@ def bike_hire(rng):
         ("goes into", "services.serviced", "parts.used"), ("plan for", "budget.hires", "hires.taken"), ("moves", "weather.rain", "hires.taken")]
 
 
-BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire}
-KEPT_BACK = ("help desk", "bike hire")
+def farm(rng):
+    herds, feeds = [f"herd {k}" for k in range(1, 7)], ["hay", "barley", "silage", "beet", "minerals"]
+    fields = [f"F{k}" for k in range(11, 19)]
+    hot = 16 + 8 * np.sin(YEAR - 1.7)
+    extra = np.zeros(D)
+    for d in range(1, D):
+        extra[d] = .8 * extra[d - 1] + rng.normal(0, 2)
+    hot, rain = hot + extra, np.where(rng.random(D) < .3, rng.gamma(1, 7, D), 0)
+    animals = np.round(np.stack([rng.uniform(40, 150) * wander(rng, .006) for _ in herds], axis=1))
+    milk = animals * rng.uniform(18, 30, 6) * yearly(rng, .1)[:, None] * (1 - .012 * (hot - 16))[:, None] * np.exp(rng.normal(0, .04, (D, 6)))
+    recipe, fed = used_up(rng, animals, feeds, 2, 4, loss=0, noise=.05)
+    order, days = fed.mean(0) * 25, rng.uniform(5, 18, 5)
+    silo, coming, left, orders = order * 1.5, np.zeros((D + 200, 5)), [], []
+    for d in range(D):
+        silo = np.maximum(silo + coming[d] - fed[d], 0)
+        fed[d] = np.where(silo > 0, fed[d], 0)
+        left.append(silo)
+        for f in np.flatnonzero(silo + coming[d + 1:].sum(0) < fed.mean(0) * (days + 12)):
+            waits = 1 + rng.gamma(4, days[f] / 4)
+            kilos = np.round(order[f] * rng.uniform(.8, 1.2), 1)
+            coming[min(d + int(waits), D + 199), f] += kilos
+            orders.append((feeds[f], kilos, DAY[d], DAY[d] + pd.Timedelta(days=round(days[f] * .8)), DAY[d] + pd.Timedelta(days=int(waits))))
+    orders = pd.DataFrame(orders, columns=["feed", "kilos", "ordered", "promised", "came"]).assign(ref=lambda t: [f"FO{k}" for k in rng.permutation(len(t))])
+    why = dict(zip(["hoof", "udder", "calving"], [12, 7, 3]))
+    vet = jobs(rng, 1.5, [lambda r: (2 + 0 * r.reason.map(why), .6), lambda r: (r.reason.map(why), .5)], None, herd=herds, reason=list(why))
+    want = rng.uniform(100, 500, 8) * (1 + .6 * np.sin(2 * np.pi * (MONTH.month.to_numpy() - 4) / 12))[:, None]
+    plan, cut = follow_plan(rng, want, rng.uniform(.7, 1.1, 8))
+    price = .4 * wander(rng, .01, W)
+    weeks = np.array(left)[6::7]
+    return {
+        "milk": (table(DAY, dict(herd=herds), litres=milk.round()), dict(when="when", herd="thing", litres="amount")),
+        "animals": (table(DAY, dict(herd=herds), animals=animals), dict(when="when", herd="thing", animals="level")),
+        "ration": (links(recipe, herds, feeds, ("herd", "feed")), dict(herd="thing", feed="thing")),
+        "fed": (table(DAY, dict(feed=feeds), kilos=fed.round(2)), dict(when="when", feed="thing", kilos="amount")),
+        "feed store": (table(WEEK, dict(feed=feeds), kilos_left=weeks.round(1)), dict(when="when", feed="thing", kilos_left="level")),
+        "feed orders": (orders, dict(ref="id", feed="thing", kilos="fixed", ordered="start", promised="due", came="end")),
+        "vet": (vet.rename(columns=dict(started="called", stage1="seen", stage2="well_again")), dict(ref="id", herd="thing", reason="thing", called="start", seen="stage", well_again="end")),
+        "harvest": (table(MONTH, dict(field=fields), planned=plan, cut=cut), dict(when="when", field="thing", planned="ahead", cut="amount")),
+        "weather": (pd.DataFrame(dict(when=DAY, hot=hot.round(1), rain=rain.round(1))), dict(when="when", hot="level", rain="amount")),
+        "milk price": (pd.DataFrame(dict(when=WEEK, price=price.round(3))), dict(when="when", price="level")),
+    }, [("in and out", "feed store.kilos_left", "fed.kilos", "feed orders.kilos at came"), ("goes into", "animals.animals", "fed.kilos"),
+        ("plan for", "harvest.planned", "harvest.cut"), ("moves", "weather.hot", "milk.litres")]
+
+
+BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire, "farm": farm}
+KEPT_BACK = ("help desk", "bike hire", "farm")
