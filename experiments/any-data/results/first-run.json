@@ -951,6 +951,333 @@
      }
     }
    }
+  },
+  "library": {
+   "seed-1": {
+    "columns": {
+     "total": 40,
+     "asked": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.people": {
+      "tool": "pattern of everything, moved by holidays.school_out",
+      "miss": 0.0119,
+      "simple": 0.2186
+     },
+     "on loan.lent_out": {
+      "tool": "pattern of everything, moved by holidays.school_out",
+      "miss": 0.0567,
+      "simple": 0.0846
+     },
+     "clubs.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0251,
+      "simple": 0.1986
+     },
+     "craft store.used": {
+      "tool": "what it goes into or comes from",
+      "miss": 0.0264,
+      "simple": 0.1347
+     },
+     "staff.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0806,
+      "simple": 0.1452
+     },
+     "building.warmth": {
+      "tool": "stays as it is",
+      "miss": 0.0146,
+      "simple": 0.0146
+     },
+     "bus fare.fare": {
+      "tool": "stays as it is",
+      "miss": 0.0101,
+      "simple": 0.0101
+     }
+    },
+    "wait": {
+     "loans": {
+      "tool": "usual time, for each kind",
+      "days_off": 4.2692,
+      "promised": 4.6308,
+      "usual": 5.0077
+     },
+     "new books": {
+      "tool": "stage by stage, for each publisher",
+      "days_off": 5.0238,
+      "promised": 7.7143,
+      "usual": 8.7143
+     }
+    }
+   },
+   "seed-2": {
+    "columns": {
+     "total": 40,
+     "asked": [
+      "visits.people",
+      "building.warmth"
+     ],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.people": {
+      "tool": "pattern of everything, moved by holidays.school_out",
+      "miss": 0.0129,
+      "simple": 0.1339
+     },
+     "on loan.lent_out": {
+      "tool": "recent average",
+      "miss": 0.0527,
+      "simple": 0.0617
+     },
+     "clubs.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0361,
+      "simple": 0.2363
+     },
+     "craft store.used": {
+      "tool": "what it goes into or comes from",
+      "miss": 0.0282,
+      "simple": 0.1511
+     },
+     "staff.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0523,
+      "simple": 0.1471
+     },
+     "building.warmth": {
+      "tool": "stays as it is",
+      "miss": 0.0264,
+      "simple": 0.0264
+     },
+     "bus fare.fare": {
+      "tool": "stays as it is",
+      "miss": 0.0128,
+      "simple": 0.0128
+     }
+    },
+    "wait": {
+     "loans": {
+      "tool": "usual time, for each kind",
+      "days_off": 4.2751,
+      "promised": 4.7249,
+      "usual": 5.1092
+     },
+     "new books": {
+      "tool": "stage by stage, for each publisher",
+      "days_off": 7.3636,
+      "promised": 12.0455,
+      "usual": 9.6364
+     }
+    }
+   },
+   "seed-3": {
+    "columns": {
+     "total": 40,
+     "asked": [
+      "visits.people"
+     ],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.people": {
+      "tool": "pattern of everything, moved by holidays.school_out",
+      "miss": 0.0147,
+      "simple": 0.1333
+     },
+     "on loan.lent_out": {
+      "tool": "recent average",
+      "miss": 0.049,
+      "simple": 0.0619
+     },
+     "clubs.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0219,
+      "simple": 0.1916
+     },
+     "craft store.used": {
+      "tool": "what it goes into or comes from",
+      "miss": 0.0143,
+      "simple": 0.1072
+     },
+     "staff.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0701,
+      "simple": 0.132
+     },
+     "building.warmth": {
+      "tool": "stays as it is",
+      "miss": 0.0079,
+      "simple": 0.0079
+     },
+     "bus fare.fare": {
+      "tool": "stays as it is",
+      "miss": 0.013,
+      "simple": 0.013
+     }
+    },
+    "wait": {
+     "loans": {
+      "tool": "usual time, for each kind",
+      "days_off": 4.2028,
+      "promised": 4.6415,
+      "usual": 5.0708
+     },
+     "new books": {
+      "tool": "stage by stage",
+      "days_off": 3.1111,
+      "promised": 6.9444,
+      "usual": 4.0556
+     }
+    }
+   },
+   "seed-4": {
+    "columns": {
+     "total": 40,
+     "asked": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.people": {
+      "tool": "pattern of each area, moved by holidays.school_out",
+      "miss": 0.0199,
+      "simple": 0.1463
+     },
+     "on loan.lent_out": {
+      "tool": "recent average",
+      "miss": 0.0463,
+      "simple": 0.0373
+     },
+     "clubs.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.032,
+      "simple": 0.191
+     },
+     "craft store.used": {
+      "tool": "what it goes into or comes from",
+      "miss": 0.0234,
+      "simple": 0.096
+     },
+     "staff.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0602,
+      "simple": 0.1823
+     },
+     "building.warmth": {
+      "tool": "stays as it is",
+      "miss": 0.0394,
+      "simple": 0.0394
+     },
+     "bus fare.fare": {
+      "tool": "stays as it is",
+      "miss": 0.0276,
+      "simple": 0.0276
+     }
+    },
+    "wait": {
+     "loans": {
+      "tool": "usual time, for each kind",
+      "days_off": 4.2961,
+      "promised": 4.7864,
+      "usual": 5.2427
+     },
+     "new books": {
+      "tool": "stage by stage",
+      "days_off": 2.8125,
+      "promised": 4.75,
+      "usual": 2.625
+     }
+    }
+   },
+   "seed-5": {
+    "columns": {
+     "total": 40,
+     "asked": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.people": {
+      "tool": "pattern of everything, moved by holidays.school_out",
+      "miss": 0.0109,
+      "simple": 0.0965
+     },
+     "on loan.lent_out": {
+      "tool": "stays as it is",
+      "miss": 0.0454,
+      "simple": 0.0454
+     },
+     "clubs.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0343,
+      "simple": 0.1507
+     },
+     "craft store.used": {
+      "tool": "what it goes into or comes from",
+      "miss": 0.0219,
+      "simple": 0.0467
+     },
+     "staff.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0752,
+      "simple": 0.1625
+     },
+     "building.warmth": {
+      "tool": "stays as it is",
+      "miss": 0.0097,
+      "simple": 0.0097
+     },
+     "bus fare.fare": {
+      "tool": "stays as it is",
+      "miss": 0.0071,
+      "simple": 0.0071
+     }
+    },
+    "wait": {
+     "loans": {
+      "tool": "usual time, for each kind",
+      "days_off": 4.6425,
+      "promised": 5.4203,
+      "usual": 5.3623
+     },
+     "new books": {
+      "tool": "stage by stage, for each publisher",
+      "days_off": 6.8125,
+      "promised": 15.375,
+      "usual": 9.6875
+     }
+    }
+   }
   }
  }
 }

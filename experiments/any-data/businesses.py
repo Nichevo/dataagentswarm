@@ -1,4 +1,4 @@
-"""Six made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
+"""Seven made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
 
     shops        sales, stock, deliveries, promotions, production and raw materials
     clinic       admissions, beds, waiting lists, operations and supplies
@@ -6,6 +6,7 @@
     help desk    tickets, open tickets, staff hours, logins and server requests
     bike hire    hires, bikes at each station, van moves, workshop repairs and parts
     farm         milk, animals, feed, feed orders, vet visits and harvest
+    library      visits, loans, clubs, craft supplies, new books and staff hours. Closed on Sundays
 
 Each file comes with the truth about its columns, so the brains can be marked afterwards:
 
@@ -18,8 +19,9 @@ Each file comes with the truth about its columns, so the brains can be marked af
 and about its connections, which the brains should find. Those marked "also" are true in a roundabout
 way, such as promotions that move stock because they move sales. They are fine to find and fine to miss.
 
-The brains were written against the first three. The help desk and the bike hire were kept
-back until they were finished, and the farm was made after that.
+The brains were written against the first three. The others were new to them, and were tried in this
+order. What the help desk and the farm showed up was fixed. The library came last, and nothing in
+the brains was changed after it.
 """
 import numpy as np
 import pandas as pd
@@ -339,5 +341,50 @@ def farm(rng):
         ("plan for", "harvest.planned", "harvest.cut"), ("moves", "weather.hot", "milk.litres")]
 
 
-BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire, "farm": farm}
-KEPT_BACK = ("help desk", "bike hire", "farm")
+def library(rng):
+    branches, kinds, area = ["Central", "Harbour", "Hillside", "Park", "Station"], ["book", "film", "game"], ["town", "coast", "coast", "town", "town"]
+    clubs, craft = [f"club {k}" for k in range(1, 10)], ["card", "clay", "glue", "paint", "paper", "wool"]
+    open_ = np.flatnonzero(DAY.dayofweek < 6)                                   # closed on Sundays
+    school_out = np.zeros(D)
+    for start in range(int(rng.integers(20, 60)), D, 91):                       # two weeks off, four times a year
+        school_out[start:start + 14] = 1
+    busy = weekday(rng, .08) * yearly(rng, .15) * (1 + .5 * school_out)
+    people = rng.poisson(rng.uniform(80, 400, 5) * busy[:, None] * np.exp(rng.normal(0, .06, (D, 5))))
+    limit = dict(book=21, film=7, game=14)
+    rate = 24 * weekday(rng, .1) * (1 + .3 * school_out) * (DAY.dayofweek < 6)
+    loans = jobs(rng, rate, [lambda r: (r.kind.map(limit) * .85, .45)], lambda r: r.kind.map(limit).to_numpy(), branch=branches, kind=kinds)
+    out = lambda c: np.stack([np.bincount(((loans[c] - DAY[0]).dt.days)[loans.branch == b].clip(upper=D), minlength=D + 1)[:D] for b in branches], axis=1)
+    lent = 80 + np.cumsum(out("started") - out("stage1"), axis=0)
+    want = np.exp(rng.normal(3.2, .5, 9)) * (1 + .3 * np.sin(YEAR - rng.uniform(0, 6, 9)[:, None]).T)[::7]
+    plan, came = follow_plan(rng, want, rng.uniform(.6, 1.05, 9))
+    recipe, used = used_up(rng, came, craft, 2, 4)
+    firm = dict(zip(["Alder", "Birch", "Cedar"], rng.uniform(8, 30, 3)))
+    new = jobs(rng, .9, [lambda r: (r.publisher.map(firm), .4), lambda r: (6 + 0 * r.publisher.map(firm), .5)],
+               lambda r: np.round(r.publisher.map(firm) * .8).to_numpy(), publisher=list(firm))
+    new.insert(1, "copies", rng.integers(1, 9, len(new)) * 5)
+    hours = rng.uniform(150, 260, 5) * np.exp(rng.normal(0, .05, (len(MONTH), 5)))
+    rota, worked = follow_plan(rng, hours, rng.uniform(.85, 1.1, 5))
+    warmth = np.cumsum(rng.normal(0, .3, D))
+    warmth = 19 + (warmth - warmth.mean()) / warmth.std()
+    fare = 2.5 * wander(rng, .01, W)
+    return {
+        "visits": (table(DAY[open_], dict(branch=branches), people=people[open_]), dict(when="when", branch="thing", people="amount")),
+        "holidays": (pd.DataFrame(dict(when=DAY, school_out=school_out.astype(int))), dict(when="when", school_out="ahead")),
+        "loans": (loans.rename(columns=dict(started="borrowed", stage1="returned")),
+                  dict(ref="id", branch="thing", kind="thing", borrowed="start", due="due", returned="end")),
+        "on loan": (table(DAY[open_], dict(branch=branches), lent_out=lent[open_]), dict(when="when", branch="thing", lent_out="level")),
+        "branches": (pd.DataFrame(dict(branch=branches, area=area)), dict(branch="thing", area="thing")),
+        "clubs": (table(WEEK, dict(club=clubs), booked=plan, came=came), dict(when="when", club="thing", booked="ahead", came="amount")),
+        "club kits": (links(recipe, clubs, craft, ("club", "craft")), dict(club="thing", craft="thing")),
+        "craft store": (table(WEEK, dict(craft=craft), used=used.round(1)), dict(when="when", craft="thing", used="amount")),
+        "new books": (new.rename(columns=dict(started="ordered", stage1="arrived", stage2="on_shelf", due="promised")),
+                      dict(ref="id", publisher="thing", copies="fixed", ordered="start", promised="due", arrived="stage", on_shelf="end")),
+        "staff": (table(MONTH, dict(branch=branches), planned=rota, worked=worked), dict(when="when", branch="thing", planned="ahead", worked="amount")),
+        "building": (pd.DataFrame(dict(when=DAY, warmth=warmth.round(1))), dict(when="when", warmth="level")),
+        "bus fare": (pd.DataFrame(dict(when=WEEK, fare=fare.round(2))), dict(when="when", fare="level")),
+    }, [("in and out", "on loan.lent_out", "loans.count at borrowed", "loans.count at returned"), ("goes into", "clubs.came", "craft store.used"),
+        ("plan for", "clubs.booked", "clubs.came"), ("plan for", "staff.planned", "staff.worked"), ("moves", "holidays.school_out", "visits.people"),
+        ("also", "moves", "holidays.school_out", "visits", "loans", "on loan")]
+
+
+BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire, "farm": farm, "library": library}

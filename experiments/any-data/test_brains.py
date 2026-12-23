@@ -2,7 +2,7 @@
 
     python test_brains.py --seeds 1 2 3 4 5
 
-Six made-up businesses, each tried in four ways:
+Seven made-up businesses, each tried in four ways:
 
     plain      file and column names hidden, rows and columns shuffled, dates written in different ways
     messy      also wide tables with dates or things as headings, a file split by year, total rows,
@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from answering import AHEAD, Forecaster, how_long, late_by
-from businesses import BUSINESSES, KEPT_BACK, TODAY
+from businesses import BUSINESSES, TODAY
 from connecting import Data, connect
 from reading import read, stages
 
