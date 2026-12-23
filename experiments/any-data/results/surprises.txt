@@ -1,0 +1,9 @@
+            surprises: hidden  there   first ones at the right time   miss: hidden  listed  there
+shops                     871     98                      50 of  50          14.7%   11.7%  11.7%
+clinic                     19     13                      12 of  14           9.0%           9.0%
+water                      73      1                      49 of  49           3.5%           3.5%
+help desk                   5      3                       5 of   5                              
+bike hire                 148     18                      50 of  50           3.2%           3.2%
+farm                      151     76                      41 of  50           4.4%           4.4%
+library                    60      0                      50 of  50           2.0%    2.0%   2.0%
+gym                       102     30                      34 of  50           5.3%    6.8%   6.8%

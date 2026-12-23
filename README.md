@@ -1,36 +1,48 @@
 # DataAgentSwarm
 
-Many small brains that work through your supply chain data together. Each one wakes up, takes one job, does it with one well-understood method, posts what it found and shuts down. Others challenge and check the result, so the overall picture improves the longer it runs.
+A swarm of small programs, called brains. They read a folder of data files, work out for themselves what is in them, and tell you what is going on and what comes next. They are ordinary code and not a language model, and they run on one normal PC without a graphics card.
 
-**Status: design and first tests. There is no tool to run on your own data yet.**
+Nobody tells them what the data is about, so they are not tied to any topic. Supply chain is one example. It is not built in.
+
+**Status: a design, and experiments that work on made-up data. There is no tool to run on your own files yet.**
+
+![Who passes what to whom](docs/images/parts.png)
 
 ## The idea
 
-- **Ordinary code, not a language model.** The brains use statistics, machine learning and optimisation methods, and run on a normal PC with no graphics card.
-- **One shared board.** Brains never talk to each other. They take jobs from a board and post results to it, so any of them can stop or crash without harm.
-- **Decide before computing.** A Decider brain chooses what each piece of data is for: explain it, forecast it, optimise with it, keep it simple, use it as context, or ask a person.
-- **Disagreement is allowed.** Any brain can object to a decision if it brings evidence. A separate Reviewer settles it on data neither side has used.
-- **People decide.** It recommends and explains. It never places an order.
+- **Simple, but adaptable.** The brains know a handful of basic kinds of data, such as "adds up over time" and "a reading at one moment". They work out the rest from the numbers.
+- **They build their own understanding.** They guess how files fit together, test the guess, and keep it only if it holds up. When something surprises them, they look for the reason in the other files.
+- **They remember, and mark themselves.** What they learned is in one small table. Every new file puts each line to the test. You can correct or delete any line, but you never have to.
+- **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
+- **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
+- **People decide.** The swarm explains and recommends. It never places an order.
 
-Read the full [design](docs/design.md).
+## Read more
 
-## The decisions it should help with
+| | |
+| --- | --- |
+| [The plan](docs/plan.md) | Start here. Short, with seven pictures of how the parts work together |
+| [Details](docs/details.md) | The reasons behind it, longer lists, and what could go wrong |
+| [Supply chain example](docs/supply-chain.md) | How much to order, make, ship and hold, and what lead time to plan with |
+| [An example of the page](docs/images/example-page.png) | What you would get to read |
 
-1. How much raw material to order
-2. How much to make
-3. How much to ship
-4. How much safety stock to hold
-5. What lead time to plan with
+## What the tests showed
 
-It reads sales, stock on hand at each place, stock in transit, lead time targets with real shipping and arrival dates, production plans and actuals, and raw materials, in weeks or months. It also helps choose which items to make to stock and which to make to order.
+Everything below is on made-up data. It is tidier than real data, so treat it as a check that the idea works, not as a promise.
 
-Costs and margins are optional. Everything works in units, weeks of stock and service without them.
+**Any data** ([any-data](experiments/any-data)): eight made-up businesses, from shops to a farm and a gym, with every file and column name hidden
 
-## What the first tests showed
+| Question | Result |
+| --- | --- |
+| Can they read files they know nothing about? | 1,317 of 1,325 columns were right. Of the other 8, they were not sure about 7 |
+| Do they see how the files fit together? | They found 167 of 175 connections and asked about 6. Two were false |
+| Can they forecast? | They missed by 10.3% on average, a simple average by 16.1% |
+| Do they know how good they are? | They expected to miss by 10.4% |
+| Can they find groups by themselves? | Yes. The forecast was as good as with the real product families |
+| Does the memory help? | A number changes method 0.5 times a year instead of 4, and a run takes 1 second instead of 5. That cost 0.3 points of accuracy |
+| Is the story true? | The checker caught 2,036 of 2,055 mistakes that were put in on purpose |
 
-Each test used five made-up datasets.
-
-**Finding, explaining and forecasting** ([first-test](experiments/first-test), 60 items in 20 stores)
+**Supply chain, finding and forecasting** ([first-test](experiments/first-test), 60 items in 20 stores)
 
 | Question | Result |
 | --- | --- |
@@ -40,7 +52,7 @@ Each test used five made-up datasets.
 | Can it explain? | It found all 10 stores with a lasting drop and sized it at 34% to 36%. The truth was 35% |
 | Do objections help? | The reviewer sorted good objections from bad ones, but the overall error did not improve in this first test |
 
-**Making the five decisions**, all in units
+**Supply chain, making the five decisions**, all in units and with no need for costs
 
 | Decision | Result | Test |
 | --- | --- | --- |
@@ -51,8 +63,6 @@ Each test used five made-up datasets.
 | Lead time | Planning with a 14-day target that was really 19 days, and the same weeks of cover for every item, needed 21% more stock | [stock-decisions](experiments/stock-decisions) |
 | Late orders | Using the shipping date spotted 80% of late orders a week or two before they were due | [lead-times](experiments/lead-times) |
 | Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser | [stock-decisions](experiments/stock-decisions) |
-
-Made-up data is tidier than real data, so treat these as a check that the idea works, not as a promise.
 
 ## Data and privacy
 
