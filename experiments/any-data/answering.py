@@ -1,0 +1,313 @@
+"""Two questions, asked of everything: what comes next, and how long will it take?
+
+Every answer is reviewed in the same way. Go back to an earlier day, hide everything after it,
+let each tool answer, and compare with what really happened. The simplest tool keeps the job
+unless another one clearly does better.
+"""
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+
+from connecting import Data, learn_mix, unusual
+
+AHEAD, MONTH = 84, 28                           # days
+CLEARLY = .98                                   # a new tool must cut the miss by at least 2%
+
+
+def ends(dates, step):
+    """The day each step is complete."""
+    dates = pd.DatetimeIndex(np.sort(dates.unique()))
+    after = dates[1:].append(pd.DatetimeIndex([next_date(dates[-1], step)]))
+    return pd.Series(after - pd.Timedelta(days=1), dates)
+
+
+def next_date(date, step):
+    return date + (pd.DateOffset(months=1) if step >= 28 else pd.Timedelta(days=max(round(step), 1)))
+
+
+def as_at(data, day):
+    """The data as it would have looked at the end of an earlier day."""
+    tables = []
+    for t in data.tables.values():
+        rows, when = t.rows, t.columns("when")
+        if t.shape == "series":
+            done = rows[when[0]].map(ends(rows[when[0]], t.step)) <= day
+            real = t.columns("amount", "level")
+            rows = rows[done] if not t.columns("ahead") else rows.assign(**{c: rows[c].where(done) for c in real})
+        elif t.shape == "events":
+            start = min(when, key=lambda c: rows[c].median())
+            rows = rows[rows[start] <= day]
+            rows = rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when})
+        tables.append(replace(t, rows=rows))
+    past = object.__new__(Data)
+    past.tables, past.today, past.family = {t.name: t for t in tables}, day, data.family
+    return past
+
+
+# How long will it take?
+
+def stages(t):
+    """The real dates of an event table, from first to last."""
+    return sorted(t.columns("when"), key=lambda c: (t.rows[c] - t.rows[t.columns("when")[0]]).median())
+
+
+def left_to_run(past, so_far):
+    """The middle past duration, among those that lasted longer than this one already has."""
+    past = np.sort(past)
+    first = np.searchsorted(past, so_far, "right")
+    return np.where(first < len(past), past[np.minimum((first + len(past)) // 2, len(past) - 1)], so_far + 1)
+
+
+def groups(t, by):
+    return t.rows.groupby(by).indices if by else {"all": np.arange(len(t.rows))}
+
+
+def expected_end(t, day, dates, by, recent=182):
+    """When will each unfinished row reach the last of these dates? `dates` holds the stages to go through."""
+    x = (t.rows[dates].to_numpy(dtype="datetime64[D]") - np.datetime64(day, "D")).astype(float)
+    x[np.isnat(t.rows[dates].to_numpy(dtype="datetime64[D]"))] = np.nan
+    answer = np.full(len(x), np.nan)
+    for rows in groups(t, by).values():
+        part = x[rows]
+        at = part[:, 0].copy()
+        moving = np.zeros(len(rows), bool)              # past its latest known stage: from here on it is all guesswork
+        for a, b in zip(part.T[:-1], part.T[1:]):
+            known = b[~np.isnan(b) & (b > -recent)] - a[~np.isnan(b) & (b > -recent)]
+            known = known if len(known) >= 10 else (b - a)[~np.isnan(b)]
+            if not len(known):
+                return answer
+            waiting = np.isnan(b) & ~moving
+            guess = np.where(waiting, at + left_to_run(known, -at), at + np.median(known))
+            moving = moving | np.isnan(b)
+            at = np.where(np.isnan(b), guess, b)
+        answer[rows] = np.where(moving, at, np.nan)
+    return answer
+
+
+def how_long_tools(t):
+    """Simplest first."""
+    dates, things = stages(t), t.columns("thing")
+    promise = t.columns("ahead")
+    options = [[]] + [[c] for c in things] + ([things] if len(things) > 1 else [])
+    tools = {"the promised date": lambda past, day: (past.rows[promise[0]] - day).dt.days.to_numpy(float)} if promise else {}
+    for by in options:
+        tools["usual time" + (f", for each {' and '.join(map(str, by))}" if by else "")] = lambda past, day, by=by: expected_end(past, day, [dates[0], dates[-1]], by)
+    if len(dates) > 2:
+        for by in options:
+            tools["stage by stage" + (f", for each {' and '.join(map(str, by))}" if by else "")] = lambda past, day, by=by: expected_end(past, day, dates, by)
+    return tools
+
+
+def late_by(t, past, day, answer):
+    """Days between the expected and the real end, for everything unfinished on that day."""
+    end = stages(t)[-1]
+    real = (t.rows.loc[past.rows.index, end] - day).dt.days.to_numpy(float)
+    return np.abs(np.maximum(answer, 1) - real)[past.rows[end].isna().to_numpy() & ~np.isnan(real)]
+
+
+def how_long(data, name):
+    """Try every tool on ten earlier days, and keep the simplest good one."""
+    tools, wrong = how_long_tools(data.tables[name]), {}
+    for back in range(1, 11):
+        day = data.today - pd.Timedelta(days=MONTH * back)
+        t = as_at(data, day).tables[name]
+        if t.rows[stages(data.tables[name])[-1]].notna().sum() < 20:
+            continue                                            # too few have finished to learn from
+        for tool, ask in tools.items():
+            wrong.setdefault(tool, []).append(late_by(data.tables[name], t, day, ask(t, day)))
+    scores = {tool: np.nanmean(np.concatenate(w)) for tool, w in wrong.items() if any(map(len, w))}
+    return pick(scores or {next(iter(tools)): 0}), tools
+
+
+def pick(wrong):
+    """The simplest tool, unless a later one clearly does better."""
+    best = next(iter(wrong))
+    for tool, w in wrong.items():
+        if w < CLEARLY * wrong[best]:
+            best = tool
+    return best
+
+
+# What comes next?
+
+def pattern(y, dates):
+    """The shape of the week and the year, as factors around 1, for each column of y."""
+    step = (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)
+    week = lambda d: np.ones((len(d), y.shape[1]))
+    if step < 2:
+        days = (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).fillna(1).to_numpy()
+        week = lambda d: days[d.dayofweek]
+    year = round(364 / step)
+    if len(y) < 1.5 * year:
+        return week(y.index), week(dates)
+    level = (y / week(y.index).clip(.05)).rolling(year).mean().shift(-(year // 2))
+    ratio = (y / week(y.index).clip(.05) / level.replace(0, np.nan)).fillna(1)[level.notna().all(axis=1)]
+    angle = lambda d: 2 * np.pi * d.dayofyear.to_numpy() / 365.25
+    wave = lambda d: np.stack([np.ones(len(d)), np.sin(angle(d)), np.cos(angle(d))], axis=1)
+    fit = np.linalg.lstsq(wave(ratio.index), ratio.to_numpy(), rcond=None)[0]
+    shape = lambda d: week(d) * np.clip(wave(d) @ (fit / fit[:1]), .2, None)
+    return shape(y.index), shape(dates)
+
+
+def recent(y, step):
+    return y.tail(max(round(56 / step), 3)).mean()
+
+
+class Forecaster:
+    """Answers "what comes next?" for any number, using its own past and anything it is connected to."""
+
+    def __init__(self, data, found):
+        self.data, self.found, self.picks, self.past = data, found, {}, {}
+
+    def history(self, data, n, grid=None):
+        y = data.wide(n, grid)
+        t = data.tables[n.table]
+        if grid is None and t.shape == "series":
+            y = y[y.notna().any(axis=1)]
+        return y.fillna(0) if t.kind.get(n.column) != "level" else y.ffill().fillna(0)
+
+    def tools(self, data, n, dates):
+        """Every tool that fits, simplest first, as functions that return a table of dates x things."""
+        step = data.tables[n.table].step
+        y = self.history(data, n)
+        still = lambda values: pd.DataFrame(np.tile(np.asarray(values, float), (len(dates), 1)), dates, y.columns)
+
+        def shaped(source):
+            past, future = pattern(source, dates)
+            return pd.DataFrame(recent(y / past.clip(.05), step).to_numpy() * future, dates, y.columns)
+        tools = {"stays as it is": lambda: still(y.iloc[-1]), "recent average": lambda: still(recent(y, step))}
+        if data.tables[n.table].kind[n.column] != "level":
+            tools = dict(reversed(tools.items()))
+        tools["recent average x shared pattern"] = lambda: shaped(y.sum(axis=1).to_frame())
+        tools["recent average x its own pattern"] = lambda: shaped(y)
+        if n in self.found["plan"]:
+            tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
+        if n in self.found["mix"]:
+            tools["what it goes into or comes from"] = lambda: self.from_mix(data, n, y, dates)
+        for driver, slope in self.known_drivers(n):
+            tools[f"pattern, moved by {driver}"] = lambda d=driver, s=slope: self.from_driver(data, n, y, dates, d, s)
+        if n in self.found["balance"]:
+            tools["what comes in and goes out"] = lambda: self.from_balance(data, n, y, dates)
+        return tools
+
+    def dates(self, data, n, days=AHEAD):
+        step, day = data.tables[n.table].step, self.history(data, n).index[-1]
+        out = []
+        while next_date(next_date(day, step), step) - pd.Timedelta(days=1) <= data.today + pd.Timedelta(days=days):
+            day = next_date(day, step)
+            out.append(day)
+        return pd.DatetimeIndex(out)
+
+    def from_plan(self, data, n, y, dates):
+        """The plan, times the usual ratio of real to planned. A monthly plan is shared out over the days or weeks in it."""
+        name = self.found["plan"][n]
+        plan = data.wide(name).reindex(columns=y.columns)
+        grid, step = plan.index, data.tables[name.table].step
+        real = data.wide(n, grid).reindex(columns=y.columns).fillna(0)[ends(pd.Series(grid), step).to_numpy() <= data.today].tail(26 if step < 28 else 12)
+        plan = plan * (real.sum() / plan.reindex(real.index).sum().replace(0, np.nan))
+        if step <= data.tables[n.table].step:
+            return plan.reindex(dates).fillna(0)
+        within = grid.searchsorted(dates, "right") - 1
+        days = ((ends(pd.Series(grid), step) - ends(pd.Series(grid), step).index).dt.days + 1).to_numpy()
+        shape = pattern(y.tail(364).sum(axis=1).to_frame(), dates)[1]
+        return pd.DataFrame(plan.to_numpy()[within] / days[within, None] * data.tables[n.table].step * shape, dates, y.columns).fillna(0)
+
+    def from_mix(self, data, n, y, dates):
+        source, (link, a, b) = self.found["mix"][n]
+        x = self.history(data, source, y.index).fillna(0)
+        t = data.tables[link]
+        pairs = set(zip(t.rows[a], t.rows[b]))
+        linked = np.array([[(i, j) in pairs for j in y.columns] for i in x.columns])
+        mix = learn_mix(x.to_numpy()[-104:], y.to_numpy()[-104:], linked)
+        ahead = self.answer(data, source).reindex(columns=x.columns).fillna(0)
+        fix = y.tail(13).sum().to_numpy() / np.maximum((x.tail(13).to_numpy() @ mix).sum(axis=0), 1e-9)
+        return pd.DataFrame(ahead.reindex(dates).fillna(0).to_numpy() @ mix * fix, dates, y.columns)
+
+    def known_drivers(self, n):
+        """Whatever moves this number, or its total over some of its things, and is known in advance."""
+        for number, drivers in self.found["driver"].items():
+            if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things):
+                for _, slope, driver in drivers:
+                    if self.data.tables[driver.table].kind[driver.column] == "ahead":
+                        yield replace(driver, things=number.things), slope
+
+    def from_driver(self, data, n, y, dates, driver, slope):
+        x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))))
+        level = [n.things.index(c) for c in driver.things]
+        names = [y.columns.get_level_values(i) for i in level]
+        x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
+        x.columns = y.columns
+        effect = (1 + slope * (x - x.mean())).clip(.1)
+        past, future = pattern(y, dates)
+        level = recent(y / past.clip(.05) / effect.reindex(y.index).fillna(1), data.tables[n.table].step)
+        return pd.DataFrame(level.to_numpy() * future, dates, y.columns) * effect.reindex(dates).fillna(1)
+
+    def from_balance(self, data, n, y, dates):
+        flows, _ = self.found["balance"][n]
+        change = pd.DataFrame(0., dates, y.columns)
+        for flow, size in flows:
+            t = data.tables[flow.table]
+            if t.shape == "events" and len(stages(t)) > 1 and flow.when != stages(t)[0]:
+                x = self.on_the_way(data, flow, y, dates)
+            else:
+                x = self.answer(data, flow) if t.shape == "series" else self.usual_events(data, flow, y, dates)
+            change += size * x.reindex(index=dates, columns=y.columns).fillna(0)
+        return y.iloc[-1] + change.cumsum()
+
+    def usual_events(self, data, flow, y, dates):
+        x = data.wide(flow, y.index).reindex(columns=y.columns).fillna(0)
+        past, future = pattern(x.sum(axis=1).to_frame(), dates)
+        return pd.DataFrame(recent(x / past.clip(.05), data.tables[flow.table].step or 7).to_numpy() * future, dates, y.columns)
+
+    def on_the_way(self, data, flow, y, dates):
+        """What has started and is expected to end in each step, plus the usual amount from what has not started yet."""
+        t = data.tables[flow.table]
+        tool, tools = self.wait(flow.table)
+        days = np.maximum(tools[tool](t, data.today), 1)
+        open_ = ~np.isnan(days) & t.rows[stages(t)[-1]].isna().to_numpy()
+        rows = t.rows[open_].assign(**{flow.when: data.today + pd.to_timedelta(np.round(days[open_]), unit="D")})
+        known = replace(t, rows=rows)
+        past = object.__new__(Data)
+        past.tables, past.family = {flow.table: known}, data.family
+        x = past.wide(flow, dates).reindex(columns=y.columns).fillna(0) if len(rows) else pd.DataFrame(0., dates, y.columns)
+        took = (t.rows[flow.when] - t.rows[stages(t)[0]]).dt.days.dropna().tail(2000)
+        share = np.array([(took <= (d - data.today).days).mean() for d in dates])
+        return x + self.usual_events(data, flow, y, dates) * share[:, None]
+
+    def wait(self, name):
+        if name not in self.picks:
+            self.picks[name] = how_long(self.data, name)
+        return self.picks[name]
+
+    def answer(self, data, n):
+        dates = self.dates(data, n)
+        tools = self.tools(data, n, dates)
+        return tools[self.pick(n)]()
+
+    def pick(self, n):
+        if n not in self.picks:
+            self.picks[n] = "recent average"                    # until the review is done, so that two numbers never wait for each other
+            wrong = {}
+            for back in (3, 2, 1):
+                day = self.data.today - pd.Timedelta(days=AHEAD * back)
+                if (self.data.wide(n).dropna(how="all").index <= day).sum() < 8:
+                    continue                                    # too little history to go back this far
+                past = self.past.setdefault(day, as_at(self.data, day))
+                for tool, ask in self.tools(past, n, self.dates(past, n)).items():
+                    wrong.setdefault(tool, []).append(self.miss(self.data, n, ask()))
+            tools = self.tools(self.data, n, self.dates(self.data, n))
+            self.picks[n] = pick({tool: np.mean(wrong[tool]) for tool in tools if tool in wrong} or {next(iter(tools)): 0})
+        return self.picks[n]
+
+    def miss(self, data, n, forecast):
+        """The share missed: over blocks of four weeks for amounts, and step by step over four weeks for levels."""
+        real = data.wide(n).reindex(index=forecast.index, columns=forecast.columns)
+        step = data.tables[n.table].step
+        if data.tables[n.table].kind[n.column] == "level":
+            size = max(round(MONTH / step), 1)
+            forecast, real = forecast[:size], real[:size]
+        elif step < MONTH:
+            blocks = np.arange(len(forecast)) // round(MONTH / step)
+            forecast, real = forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
+        return np.abs(forecast - real).to_numpy().sum() / max(np.abs(real).to_numpy().sum(), 1e-9)

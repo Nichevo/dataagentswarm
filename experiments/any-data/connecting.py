@@ -1,0 +1,233 @@
+"""Finds how the files connect, from the values alone.
+
+    in and out     a level changes by what comes in and what goes out
+    goes into      one set of amounts is made up of another, along the links in a file
+    plan for       something known in advance follows something that really happened
+    moves          when this is unusually high, so is that, in both halves of the history
+"""
+from dataclasses import dataclass
+from itertools import product
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import nnls
+
+from reading import same_things
+
+
+@dataclass(frozen=True)
+class Number:
+    """A number for each date and thing: a column of a series, or events counted or added up by one of their dates."""
+    table: str
+    column: str
+    when: str
+    things: tuple
+
+    def __str__(self):
+        return f"{self.table}.{self.column or "count"}"
+
+
+class Data:
+    def __init__(self, tables, today):
+        self.tables, self.today = {t.name: t for t in tables}, today
+        self.family = {}                                    # columns that hold the same things share a family
+        for t in tables:
+            for c in t.columns("thing"):
+                values = set(t.rows[c].dropna())
+                match = next((f for f, known in self.family.values() if same_things(values, known)), len(self.family))
+                self.family[t.name, c] = match, values
+
+    def families(self, table, things):
+        return tuple(self.family[table, c][0] for c in things)
+
+    def numbers(self, *kinds):
+        """Every number in the series."""
+        return [Number(t.name, c, t.columns("when")[0], tuple(t.columns("thing")))
+                for t in self.tables.values() if t.shape == "series" for c in t.columns(*kinds)]
+
+    def grouped(self, families, step):
+        """Everything that really happened, for each of these families of things: series, and events counted and added up."""
+        for t in self.tables.values():
+            if t.shape not in ("series", "events") or t.step > step:
+                continue
+            places = [[c for c in t.columns("thing") if self.family[t.name, c][0] == f] for f in families]
+            columns = t.columns("amount", "level") if t.shape == "series" else [None] + t.columns("fixed")
+            for things in product(*places):
+                for when, c in product(t.columns("when"), columns):
+                    yield Number(t.name, c, when, things)
+
+    def grid(self, number):
+        return pd.DatetimeIndex(np.sort(self.tables[number.table].rows[number.when].dropna().unique()))
+
+    def wide(self, number, grid=None, late=False):
+        """Dates x things. On another grid, each date belongs to the step it falls in, or with `late`, to the next one."""
+        t = self.tables[number.table]
+        rows = t.rows[t.rows[number.when].notna()]
+        value = rows[number.column] if number.column else pd.Series(1., rows.index)
+        when = rows[number.when]
+        if grid is not None:
+            at = grid.searchsorted(when, "left") if late else grid.searchsorted(when, "right") - 1
+            inside = (at >= 0) & (at < len(grid)) & (when < grid[-1] + (grid[-1] - grid[-2]) if not late else True)
+            rows, value, when = rows[inside], value[inside], pd.Series(grid[at[inside]], rows.index[inside])
+        keys = [rows[c].to_numpy() for c in number.things]
+        table = value.groupby([when.to_numpy(), *keys]).sum(min_count=1)
+        table = table.unstack(list(range(1, len(keys) + 1))) if keys else table.to_frame("all")
+        return table if grid is None else table.reindex(grid)
+
+
+def explained(x, y):
+    return 1 - ((y - x) ** 2).sum() / max((y ** 2).sum(), 1e-9)
+
+
+def in_and_out(data, level):
+    """Is each change in this number the sum of other numbers? Returns the share explained and [(number, + or -)]."""
+    have = data.wide(level)
+    grid, step = have.index, data.tables[level.table].step
+    others = [n for n in data.grouped(data.families(level.table, level.things), step) if (n.table, n.column) != (level.table, level.column)]
+    best = 0, [], None
+    # Dates may mark the start or the end of a step. The first half may lack things that started before the files did.
+    for skip, late, ahead in product((0, len(grid) // 2), (False, True), (False, True)):
+        if skip and best[0] > .9:
+            break
+        change = have.diff().shift(-1 if ahead else 0)
+        flows = [data.wide(n, grid, late).reindex(columns=have.columns).fillna(0).to_numpy() for n in others]
+        use = change.notna().to_numpy() & (grid <= data.today)[:, None]
+        use[-1] = use[:skip] = False
+        if use.any(axis=1).sum() < 12:                              # too few steps to be sure of anything
+            continue
+        y, x = change.to_numpy()[use], np.stack([f[use] for f in flows], axis=1) if flows else np.zeros((use.sum(), 0))
+        keep = [i for i in range(len(others)) if x[:, i].any()]
+        fit = lambda k: explained(x[:, k] @ np.linalg.lstsq(x[:, k], y, rcond=None)[0], y) if k else 0
+        score = fit(keep)
+        while len(keep) > 1:                                        # drop whatever is not needed
+            trials = [fit([i for i in keep if i != j]) for j in keep]
+            if max(trials) < score - .01:
+                break
+            keep.pop(int(np.argmax(trials)))
+            score = max(trials)
+        if score > best[0] + 1e-6:
+            sizes = np.linalg.lstsq(x[:, keep], y, rcond=None)[0]
+            best = score, [(others[i], float(s)) for i, s in zip(keep, sizes)], (late, ahead)
+    return best
+
+
+def usual(y, window=4):
+    """What a simple recent average would have said."""
+    return y.rolling(window, min_periods=1).mean().shift()
+
+
+def miss(forecast, real):
+    both = (forecast.notna() & real.notna()).to_numpy()
+    return np.abs(forecast - real).to_numpy()[both].sum() / max(np.abs(real.to_numpy()[both]).sum(), 1e-9)
+
+
+def learn_mix(source, target, linked):
+    """How much of each source thing goes into each target thing. Nothing can be negative."""
+    mix = np.zeros((source.shape[1], target.shape[1]))
+    for j in range(target.shape[1]):
+        use = linked[:, j] & (source.sum() > 0)
+        if use.any():
+            mix[use, j] = nnls(source[:, use], target[:, j], maxiter=10000)[0]
+    return mix
+
+
+def goes_into(data, link):
+    """For one file of links: which amounts on one side are made up of which amounts on the other?"""
+    t = data.tables[link]
+    found = []
+    for a, b in ((a, b) for a in t.columns("thing") for b in t.columns("thing") if a != b):
+        fa, fb = data.families(link, [a]), data.families(link, [b])
+        for target in [n for n in data.numbers("amount", "level") if data.families(n.table, n.things) == fb]:
+            y = data.wide(target)
+            y = y[y.notna().any(axis=1)].fillna(0)
+            for source in data.grouped(fa, data.tables[target.table].step):
+                x = data.wide(source, y.index).fillna(0)
+                pairs = set(zip(t.rows[a], t.rows[b]))
+                linked = np.array([[(i, j) in pairs for j in y.columns.get_level_values(-1)] for i in x.columns.get_level_values(-1)])
+                cut = int(.7 * len(y))
+                mix = learn_mix(x.to_numpy()[:cut], y.to_numpy()[:cut], linked)
+                wrong = miss(pd.DataFrame(x.to_numpy()[cut:] @ mix, y.index[cut:], y.columns), y[cut:])
+                if wrong < .6 * miss(usual(y)[cut:], y[cut:]):
+                    found.append((wrong, source, target, (link, a, b)))
+    return min(found, key=lambda f: f[0]) if found else None
+
+
+def plan_for(data, plan):
+    """What really happened that this plan was about, or None."""
+    p = data.wide(plan)
+    p = p[p.index <= data.today]
+    families, step = data.families(plan.table, plan.things), data.tables[plan.table].step
+    found = []
+    for real in data.grouped(families, step):
+        r = data.wide(real, p.index).reindex(columns=p.columns)
+        r = r[r.notna().any(axis=1)].fillna(0)
+        if len(r) < 5:
+            continue
+        q, half = p.reindex(r.index), len(r) // 2
+        ratio = r[:half].sum() / q[:half].sum().replace(0, np.nan)
+        wrong = miss(q[half:] * ratio, r[half:])
+        if .3 < r.sum().sum() / max(q.sum().sum(), 1e-9) < 3 and wrong < .8 * miss(usual(r)[half:], r[half:]):
+            found.append((wrong, real))
+    return min(found, key=lambda f: f[0]) if found else None
+
+
+def unusual(x, step):
+    """How far each value is from its own surroundings, after taking out the days of the week."""
+    if step < 2:
+        x = x / x.groupby(x.index.dayofweek).transform("mean").replace(0, np.nan) * x.mean()
+    return x - x.rolling(9, center=True, min_periods=5).mean()
+
+
+def moves(data, driver, number):
+    """Are the two unusual at the same times, and the same way round in both halves of the history?"""
+    steps = [max(data.tables[n.table].step, 1) for n in (driver, number)]
+    grid = data.grid(driver) if steps[0] >= steps[1] else data.grid(number)
+    grid = grid[grid <= data.today - pd.Timedelta(days=max(steps) - 1)]
+    x, y = data.wide(driver, grid), data.wide(number, grid).fillna(0)
+    if data.tables[driver.table].step < steps[1]:
+        x = x / steps[1]
+    y = y / y.mean().replace(0, np.nan)
+    if not driver.things:
+        y.columns = x.columns
+    x, y = unusual(x, max(steps)), unusual(y.reindex(columns=x.columns), max(steps))
+    use, half = (x.notna() & y.notna()).to_numpy(), len(grid) // 2
+    x, y = x.to_numpy(), y.to_numpy()
+    link = lambda part: np.nan_to_num(np.corrcoef(x[part][use[part]], y[part][use[part]])[0, 1])
+    whole, first, second = link(slice(None)), link(slice(0, half)), link(slice(half, None))
+    n = use.sum() ** .5
+    sure = abs(whole) > max(3.5 / n, .1) and min(first * second, 1) > 0 and min(abs(first), abs(second)) > 1.5 / n
+    slope = (x[use] * y[use]).sum() / (x[use] ** 2).sum() if sure else 0.
+    return whole if sure else 0., slope
+
+
+def connect(data):
+    """Everything that can be found, in the order that makes the next step easier."""
+    found = dict(balance={}, mix={}, plan={}, driver={})
+    for level in data.numbers("amount", "level"):
+        share, flows, how = in_and_out(data, level)
+        if share > .9:
+            found["balance"][level] = flows, how
+            data.tables[level.table].kind[level.column] = "level"       # now it is certain
+            data.tables[level.table].unsure.discard(level.column)
+            for n, _ in flows:
+                if data.tables[n.table].shape == "series":
+                    data.tables[n.table].kind[n.column] = "amount"
+                    data.tables[n.table].unsure.discard(n.column)
+    for link in [t.name for t in data.tables.values() if t.shape == "links"]:
+        if best := goes_into(data, link):
+            found["mix"][best[2]] = best[1], best[3]
+    for plan in data.numbers("ahead"):
+        if best := plan_for(data, plan):
+            found["plan"][best[1]] = plan
+    # Outside influences: things nothing else explains, that either concern everything or are known in advance.
+    plans = set(found["plan"].values())
+    for driver in data.numbers("amount", "level", "ahead"):
+        ahead = data.tables[driver.table].kind[driver.column] == "ahead"
+        if driver in plans or driver.things and not ahead:
+            continue
+        for number in data.grouped(data.families(driver.table, driver.things), 99):
+            if (number.table, number.column) != (driver.table, driver.column) and (number.things or data.tables[number.table].columns("thing")):
+                strength, slope = moves(data, driver, number)
+                if strength:
+                    found["driver"].setdefault(number, []).append((strength, slope, driver))
+    return found

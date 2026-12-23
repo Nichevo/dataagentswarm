@@ -1,0 +1,287 @@
+"""Five made-up businesses, each a set of files with 3 years of history and 12 weeks of future.
+
+    shops        sales, stock, deliveries, promotions, production and raw materials
+    clinic       admissions, beds, waiting lists, operations and supplies
+    water        pumping, tank levels, repairs, upkeep and chemicals
+    help desk    tickets, open tickets, staff hours, logins and server requests
+    bike hire    hires, bikes at each station, van moves, workshop repairs and parts
+
+Each file comes with the truth about its columns, so the brains can be marked afterwards:
+
+    when, start, stage, end     real dates          due     a promised date
+    thing                       who, what or where  id      a different value on every row
+    amount                      adds up over time   level   a reading at one moment
+    ahead                       a plan, or anything else known in advance
+
+The last two businesses were kept back until the brains were finished.
+"""
+import numpy as np
+import pandas as pd
+
+TODAY = pd.Timestamp("2026-06-28")                      # a Sunday
+BACK, AHEAD = 1092, 84                                  # days
+DAY = pd.date_range(TODAY - pd.Timedelta(days=BACK - 1), TODAY + pd.Timedelta(days=AHEAD))
+WEEK, D = DAY[::7], len(DAY)
+W = len(WEEK)
+MONTH = pd.date_range(DAY[0], DAY[-1], freq="MS")[:-1]  # full months only
+YEAR = 2 * np.pi * np.arange(D) / 365.25
+
+
+def yearly(rng, size):
+    return 1 + size * np.sin(YEAR - rng.uniform(0, 2 * np.pi))
+
+
+def weekday(rng, size):
+    return np.tile(rng.dirichlet(np.full(7, 1 / size)) * 7, D // 7)
+
+
+def wander(rng, size, n=D):
+    """A slow drift around 1."""
+    return np.exp(np.cumsum(rng.normal(0, size, n)))
+
+
+def table(when, things, **numbers):
+    """One row per date and thing. Each number is an array of dates x things (x more things)."""
+    axes = [when, *things.values()]
+    grid = pd.MultiIndex.from_product(axes, names=["when", *things]).to_frame(index=False)
+    return grid.assign(**{name: np.asarray(x).ravel() for name, x in numbers.items()})
+
+
+def jobs(rng, a_day, waits, promise=None, **labels):
+    """Events with a start and one or more later dates.
+
+    `waits` holds a function per stage, which turns the labels into (average, spread) in days.
+    """
+    start = np.repeat(np.arange(D), rng.poisson(np.broadcast_to(a_day, D)))
+    n = len(start)
+    rows = pd.DataFrame({name: rng.choice(values, n) for name, values in labels.items()})
+    at, dates = start.astype(float), {"started": start}
+    for i, wait in enumerate(waits):
+        average, spread = wait(rows)
+        at = at + np.maximum(rng.gamma(1 / spread ** 2, average * spread ** 2), 0)
+        dates[f"stage{i + 1}"] = np.floor(at)
+    if promise is not None:
+        dates["due"] = start + promise(rows)
+    for name, x in dates.items():
+        rows[name] = DAY[0] + pd.to_timedelta(x, unit="D")
+    return rows.assign(ref=rng.permutation(np.arange(10 ** 5, 10 ** 5 + n)))
+
+
+def used_up(rng, made, parts, few, many, loss=.05, noise=.03):
+    """Which part goes into what (the link file has no quantities), and how much of each part was used."""
+    n, m = made.shape[1], len(parts)
+    recipe = np.zeros((n, m))
+    for i in range(n):
+        recipe[i, rng.choice(m, rng.integers(few, many + 1), replace=False)] = 1
+    for j in np.flatnonzero(recipe.sum(0) == 0):
+        recipe[rng.integers(n), j] = 1
+    quantity = recipe * np.exp(rng.normal(-1, .8, recipe.shape))
+    return recipe, made @ quantity * (1 + loss) * np.exp(rng.normal(0, noise, (len(made), m)))
+
+
+def links(recipe, a, b, names):
+    i, j = np.nonzero(recipe)
+    return pd.DataFrame({names[0]: np.array(a)[i], names[1]: np.array(b)[j]})
+
+
+def follow_plan(rng, want, bias):
+    """A plan rounded to whole tens, and what really happened."""
+    plan = np.maximum(np.round(want * np.exp(rng.normal(0, .1, want.shape)) / 10) * 10, 10)
+    return plan, np.round(plan * bias * np.exp(rng.normal(0, .08, want.shape)))
+
+
+def by_month(real, rng, noise):
+    """A monthly plan for something recorded daily: right on average for some things, and too high or too low for others."""
+    total = np.stack([real[(DAY >= m) & (DAY < m + pd.offsets.MonthBegin())].sum(0) for m in MONTH])
+    return np.round(total / rng.uniform(.8, 1.2, real.shape[1]) * np.exp(rng.normal(0, noise, total.shape)) / 10) * 10
+
+
+def shops(rng):
+    stores, items, materials = ["S1", "S2", "S3", "S4"], np.arange(1001, 1026), [f"M{i:02d}" for i in range(1, 16)]
+    season = np.stack([yearly(rng, .3)[::7] for _ in range(3)])[np.arange(25) % 3]                 # items x weeks
+    discount = np.where(rng.random((W, 25)) < .1, rng.choice([10, 20, 30], (W, 25)), 0)
+    level = np.exp(rng.normal(3, .7, 25)) * rng.uniform(.5, 1.5, (4, 1))
+    drift = np.exp(np.cumsum(rng.normal(0, .02, (W, 4, 25)), axis=0))
+    demand = rng.poisson(level * season.T[:, None] * (1 + .04 * discount[:, None]) * drift)
+    to_ship, trip = rng.uniform(4, 20, 25), rng.uniform(4, 20, 25)
+    promised = np.round((to_ship + trip) * rng.uniform(.6, 1.05, 25))
+    stock, coming, sold, held, orders = level * 7, np.zeros((W + 40, 4, 25)), [], [], []
+    for w in range(W):
+        stock = stock + coming[w]
+        sale = np.minimum(demand[w], np.floor(stock))
+        stock = stock - sale
+        sold.append(sale)
+        held.append(stock)
+        position = stock + coming[w + 1:].sum(0)
+        for s, i in zip(*np.nonzero(position < level * ((to_ship + trip) / 7 + 3))):
+            day = 7 * w + rng.integers(7)
+            left = day + np.ceil(rng.gamma(6, to_ship[i] / 6))
+            here = left + np.ceil(rng.gamma(20, trip[i] / 20))
+            here = max(here, 7 * w + 7)
+            units = np.ceil(level[s, i] * 5)
+            coming[min(int(here) // 7, W + 39), s, i] += units
+            orders.append((stores[s], items[i], units, day, day + promised[i], left, here))
+    orders = pd.DataFrame(orders, columns=["store", "item", "units", "ordered", "promised", "shipped", "arrived"])
+    for c in ("ordered", "promised", "shipped", "arrived"):
+        orders[c] = DAY[0] + pd.to_timedelta(orders[c], unit="D")
+    orders["ref"] = [f"PO-{70000 + k}" for k in rng.permutation(len(orders))]
+    plan, made = follow_plan(rng, demand.sum(1) * 1.05 + 5, rng.uniform(.75, 1.05, 25))
+    recipe, used = used_up(rng, made, materials, 3, 6)
+    euro = 1.1 * wander(rng, .01, W)
+    return {
+        "sales": (table(WEEK, dict(store=stores, item=items), units=np.array(sold)), dict(when="when", store="thing", item="thing", units="amount")),
+        "stock": (table(WEEK, dict(store=stores, item=items), on_hand=np.array(held)), dict(when="when", store="thing", item="thing", on_hand="level")),
+        "deliveries": (orders, dict(ref="id", store="thing", item="thing", units="fixed", ordered="start", promised="due", shipped="stage", arrived="end")),
+        "promotions": (table(WEEK, dict(item=items), discount=discount), dict(when="when", item="thing", discount="ahead")),
+        "production": (table(WEEK, dict(item=items), planned=plan, made=made), dict(when="when", item="thing", planned="ahead", made="amount")),
+        "recipes": (links(recipe, items, materials, ("item", "material")), dict(item="thing", material="thing")),
+        "materials": (table(WEEK, dict(material=materials), kilos=used.round(1)), dict(when="when", material="thing", kilos="amount")),
+        "exchange rate": (pd.DataFrame(dict(when=WEEK, euro=euro.round(4))), dict(when="when", euro="level")),
+    }, [("in and out", "stock.on_hand", "sales.units", "deliveries.units at arrived"), ("goes into", "production.made", "materials.kilos"),
+        ("plan for", "production.planned", "production.made"), ("moves", "promotions.discount", "sales.units")]
+
+
+def clinic(rng):
+    wards, clinics = [f"Ward {c}" for c in "ABCDEF"], ["Eyes", "Hearts", "Hips", "Skin", "Lungs"]
+    kinds, supplies = [f"OP{i}" for i in range(10, 22)], [f"K-{i}" for i in range(300, 314)]
+    flu = np.clip(40 * (1 + np.sin(YEAR - 4)) * wander(rng, .05), 1, None)[::7]
+    flu = flu * np.exp(rng.normal(0, .1, W))
+    level, stay = rng.uniform(4, 15, 6), rng.uniform(2, 8, 6)
+    came = rng.poisson(level * weekday(rng, .05)[:, None] * (1 + .006 * (np.repeat(flu, 7)[:, None] - 40)).clip(.3))
+    went, beds, inside = np.zeros((D + 200, 6)), [], np.round(level * stay)
+    for w in range(6):
+        for d in np.repeat(np.arange(D), came[:, w]):
+            went[d + int(rng.gamma(2, stay[w] / 2)), w] += 1
+        for d in range(int(inside[w])):
+            went[int(rng.gamma(2, stay[w] / 2)), w] += 1
+    went = went[:D]
+    beds = inside + np.cumsum(came - went, axis=0)
+    slow, urgent = dict(zip(clinics, rng.uniform(15, 60, 5))), dict(urgent=.3, soon=.7, routine=1.3)
+    waiting = jobs(rng, 5, [lambda r: (r.clinic.map(slow) * r.urgency.map(urgent), .4), lambda r: (r.clinic.map(slow) * .5, .5)],
+                   lambda r: r.urgency.map(dict(urgent=14, soon=42, routine=90)), clinic=clinics, urgency=list(urgent))
+    want = np.exp(rng.normal(3.5, .6, 12)) * yearly(rng, .15)[::7, None]
+    plan, done = follow_plan(rng, want, rng.uniform(.7, 1, 12))
+    recipe, used = used_up(rng, done, supplies, 2, 5)
+    parking = rng.poisson(300 * weekday(rng, .1) * yearly(rng, .1))
+    return {
+        "admissions": (table(DAY, dict(ward=wards), admitted=came, discharged=went), dict(when="when", ward="thing", admitted="amount", discharged="amount")),
+        "yearly plan": (table(MONTH, dict(ward=wards), expected=by_month(came, rng, .06)), dict(when="when", ward="thing", expected="ahead")),
+        "beds": (table(DAY, dict(ward=wards), occupied=beds), dict(when="when", ward="thing", occupied="level")),
+        "waiting list": (waiting.rename(columns=dict(started="referred", stage1="seen", stage2="treated", due="target")),
+                         dict(ref="id", clinic="thing", urgency="thing", referred="start", target="due", seen="stage", treated="end")),
+        "operations": (table(WEEK, dict(kind=kinds), booked=plan, done=done), dict(when="when", kind="thing", booked="ahead", done="amount")),
+        "kits": (links(recipe, kinds, supplies, ("kind", "supply")), dict(kind="thing", supply="thing")),
+        "supplies": (table(WEEK, dict(supply=supplies), used=used.round(1)), dict(when="when", supply="thing", used="amount")),
+        "flu": (pd.DataFrame(dict(when=WEEK, cases=flu.round(1))), dict(when="when", cases="level")),
+        "car park": (pd.DataFrame(dict(when=DAY, cars=parking)), dict(when="when", cars="amount")),
+    }, [("in and out", "beds.occupied", "admissions.admitted", "admissions.discharged"), ("goes into", "operations.done", "supplies.used"),
+        ("plan for", "operations.booked", "operations.done"), ("plan for", "yearly plan.expected", "admissions.admitted"),
+        ("moves", "flu.cases", "admissions.admitted")]
+
+
+def water(rng):
+    zones, works, chemicals = ["North", "East", "South", "West", "Hill"], ["Works 1", "Works 2", "Works 3", "Works 4"], ["chlorine", "lime", "alum", "fluoride", "carbon"]
+    warm = 15 + 9 * np.sin(YEAR - 1.8)
+    daily = np.zeros(D)
+    for d in range(1, D):
+        daily[d] = .75 * daily[d - 1] + rng.normal(0, 2)
+    warm = warm + daily
+    rain = np.where(rng.random(D) < .3, rng.gamma(1, 6, D), 0)
+    use = rng.uniform(20, 80, 5) * weekday(rng, .02)[:, None] * (1 + .02 * (warm - 15)[:, None]) * np.exp(rng.normal(0, .04, (D, 5)))
+    size, tank = use.mean(0) * 3, use.mean(0) * 2
+    pumped, levels = [], []
+    for d in range(D):
+        into = np.clip(use.mean(0) + .4 * (size * .7 - tank) + rng.normal(0, .08, 5) * use.mean(0), 0, None)
+        tank = tank + into - use[d]
+        pumped.append(into)
+        levels.append(tank)
+    hard = dict(zip(["leak", "burst", "meter"], [1, .4, 2]))
+    repairs = jobs(rng, 4, [lambda r: (9 * r.fault.map(hard), .7), lambda r: (4 * r.fault.map(hard), .6)],
+                   lambda r: r.fault.map(dict(leak=10, burst=5, meter=21)), zone=zones, fault=list(hard))
+    hours = rng.uniform(150, 600, 5) * np.exp(rng.normal(0, .1, (len(MONTH), 5)))
+    plan, real = follow_plan(rng, hours, rng.uniform(.8, 1.3, 5))
+    treated = np.stack([rng.uniform(100, 600) * yearly(rng, .3)[::7] * wander(rng, .02, W) * np.exp(rng.normal(0, .08, W)) for _ in works], axis=1)
+    recipe, used = used_up(rng, treated, chemicals, 2, 4, loss=0)
+    price = 50 * wander(rng, .01)
+    return {
+        "zones": (table(DAY, dict(zone=zones), pumped=np.round(pumped, 2), used=use.round(2)), dict(when="when", zone="thing", pumped="amount", used="amount")),
+        "tanks": (table(DAY, dict(zone=zones), level=np.round(levels, 2)), dict(when="when", zone="thing", level="level")),
+        "weather": (pd.DataFrame(dict(when=DAY, warm=warm.round(1), rain=rain.round(1))), dict(when="when", warm="level", rain="amount")),
+        "repairs": (repairs.rename(columns=dict(started="reported", stage1="crew_sent", stage2="fixed")),
+                    dict(ref="id", zone="thing", fault="thing", reported="start", due="due", crew_sent="stage", fixed="end")),
+        "upkeep": (table(MONTH, dict(zone=zones), planned=plan, real=real), dict(when="when", zone="thing", planned="ahead", real="amount")),
+        "treatment": (links(recipe, works, chemicals, ("works", "chemical")), dict(works="thing", chemical="thing")),
+        "treated": (table(WEEK, dict(works=works), volume=treated.round(1)), dict(when="when", works="thing", volume="amount")),
+        "chemicals": (table(WEEK, dict(chemical=chemicals), kilos=used.round(1)), dict(when="when", chemical="thing", kilos="amount")),
+        "share price": (pd.DataFrame(dict(when=DAY, price=price.round(2))), dict(when="when", price="level")),
+    }, [("in and out", "tanks.level", "zones.pumped", "zones.used"), ("goes into", "treated.volume", "chemicals.kilos"),
+        ("plan for", "upkeep.planned", "upkeep.real"), ("moves", "weather.warm", "zones.used")]
+
+
+def help_desk(rng):
+    teams, products, servers = ["Red", "Blue", "Green", "Gold"], [f"P{i}" for i in range(1, 11)], [f"srv-{c}" for c in "abcdefgh"]
+    releases = rng.poisson(2, W) + 6 * (rng.random(W) < .1)
+    rate = 14 * weekday(rng, .1) * (1 + .12 * (np.repeat(releases, 7) - 2.6)).clip(.4)
+    effort = dict(zip(teams, rng.uniform(4, 14, 4)))
+    tickets = jobs(rng, rate, [lambda r: (r.team.map(effort) * .4, .9), lambda r: (r.team.map(effort), .7)],
+                   lambda r: np.full(len(r), 7), team=teams, product=products)
+    count = lambda c: np.stack([np.bincount(((tickets[c] - DAY[0]).dt.days)[tickets.team == t].clip(upper=D), minlength=D + 1)[:D] for t in teams], axis=1)
+    backlog = 30 + np.cumsum(count("started") - count("stage2"), axis=0)
+    hours = rng.uniform(150, 500, 4) * yearly(rng, .1)[::7, None]
+    plan, real = follow_plan(rng, hours, rng.uniform(.75, 1.1, 4))
+    users = np.stack([np.exp(rng.normal(3, .8)) * wander(rng, .03, W) * np.exp(rng.normal(0, .05, W)) for _ in products], axis=1)
+    recipe, load = used_up(rng, users, servers, 2, 4, loss=0)
+    price = .2 * wander(rng, .01, W)
+    return {
+        "tickets": (tickets.rename(columns=dict(started="opened", stage1="first_reply", stage2="closed")),
+                    dict(ref="id", team="thing", product="thing", opened="start", due="due", first_reply="stage", closed="end")),
+        "open tickets": (table(DAY, dict(team=teams), still_open=backlog), dict(when="when", team="thing", still_open="level")),
+        "rota": (table(WEEK, dict(team=teams), rostered=plan, worked=real), dict(when="when", team="thing", rostered="ahead", worked="amount")),
+        "logins": (table(WEEK, dict(product=products), logins=users.round(2)), dict(when="when", product="thing", logins="amount")),
+        "runs on": (links(recipe, products, servers, ("product", "server")), dict(product="thing", server="thing")),
+        "requests": (table(WEEK, dict(server=servers), requests=load.round(2)), dict(when="when", server="thing", requests="amount")),
+        "releases": (pd.DataFrame(dict(when=WEEK, releases=releases)), dict(when="when", releases="ahead")),
+        "power price": (pd.DataFrame(dict(when=WEEK, price=price.round(4))), dict(when="when", price="level")),
+    }, [("in and out", "open tickets.still_open", "tickets.count at opened", "tickets.count at closed"), ("goes into", "logins.logins", "requests.requests"),
+        ("plan for", "rota.rostered", "rota.worked"), ("moves", "releases.releases", "tickets.count at opened")]
+
+
+def bike_hire(rng):
+    stations, kinds, parts = np.arange(501, 509), ["city", "electric", "cargo", "child", "tandem"], [f"part {i}" for i in range(1, 11)]
+    rain = np.where(rng.random(D) < .35, rng.gamma(1, 6, D), 0)
+    level = rng.uniform(20, 60, 8)
+    pull = rng.dirichlet(np.full(8, 20))
+    taken = rng.poisson(level * weekday(rng, .05)[:, None] * yearly(rng, .4)[:, None] * np.exp(-.03 * rain)[:, None])
+    back = np.stack([rng.multinomial(n, pull) for n in taken.sum(1)])
+    bikes, held, vans = np.full(8, 60.), [], []
+    for d in range(D):
+        bikes = bikes + back[d] - taken[d]
+        while bikes.max() - bikes.min() > 25:
+            a, b = bikes.argmax(), bikes.argmin()
+            move = np.floor((bikes[a] - bikes[b]) / 2)
+            bikes[a], bikes[b] = bikes[a] - move, bikes[b] + move
+            vans.append((DAY[d], stations[a], stations[b], move))
+        held.append(bikes.copy())
+    vans = pd.DataFrame(vans, columns=["day", "origin", "goes_to", "bikes"]).assign(ref=lambda t: [f"V{k}" for k in rng.permutation(len(t))])
+    hard = dict(zip(kinds, rng.uniform(5, 20, 5)))
+    workshop = jobs(rng, 3, [lambda r: (r.kind.map(hard), .8), lambda r: (3 + 0 * r.kind.map(hard), .5)], None, kind=kinds)
+    serviced = rng.poisson(rng.uniform(10, 60, 5) * yearly(rng, .3)[::7, None])
+    recipe, used = used_up(rng, serviced, parts, 3, 6)
+    petrol = 1.8 * wander(rng, .005)
+    return {
+        "hires": (table(DAY, dict(station=stations), taken=taken, returned=back), dict(when="when", station="thing", taken="amount", returned="amount")),
+        "bikes": (table(DAY, dict(station=stations), at_close=np.array(held)), dict(when="when", station="thing", at_close="level")),
+        "van moves": (vans, dict(ref="id", day="start", origin="thing", goes_to="thing", bikes="fixed")),
+        "workshop": (workshop.rename(columns=dict(started="reported", stage1="parts_in", stage2="back_in_use")),
+                     dict(ref="id", kind="thing", reported="start", parts_in="stage", back_in_use="end")),
+        "budget": (table(MONTH, dict(station=stations), hires=by_month(taken, rng, .06)), dict(when="when", station="thing", hires="ahead")),
+        "parts list": (links(recipe, kinds, parts, ("kind", "part")), dict(kind="thing", part="thing")),
+        "services": (table(WEEK, dict(kind=kinds), serviced=serviced), dict(when="when", kind="thing", serviced="amount")),
+        "parts": (table(WEEK, dict(part=parts), used=used.round(1)), dict(when="when", part="thing", used="amount")),
+        "weather": (pd.DataFrame(dict(when=DAY, rain=rain.round(1), petrol=petrol.round(3))), dict(when="when", rain="amount", petrol="level")),
+    }, [("in and out", "bikes.at_close", "hires.taken", "hires.returned", "van moves.bikes at day by goes_to", "van moves.bikes at day by origin"),
+        ("goes into", "services.serviced", "parts.used"), ("plan for", "budget.hires", "hires.taken"), ("moves", "weather.rain", "hires.taken")]
+
+
+BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire}
+KEPT_BACK = ("help desk", "bike hire")
