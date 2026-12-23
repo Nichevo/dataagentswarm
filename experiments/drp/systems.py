@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 TODAY = pd.Timestamp("2026-06-01")                      # a Monday, and the first of the month. The plan starts here
-FAMILIES = np.array(["Drinks", "Snacks", "Soap", "Paper"])
+FAMILIES, REGIONS = np.array(["Drinks", "Snacks", "Soap", "Paper"]), np.array(["North", "Middle", "South"])
 
 
 @dataclass
@@ -109,9 +109,13 @@ class Company:
     `forecast` are factors, `truck` is the number of weeks that it takes longer, and `line` is another safety stock for each item and store.
     `without` takes causes of trouble away: "short" (the warehouse always has enough), "late", "lean" (no forecast is always too high or
     too low) and "error" (the forecast knows how much will be sold).
+
+    Time can move on. `now` is the week that the files are from, counted from TODAY, so -4 is what was handed over four weeks earlier.
+    `changes` lists what is different from some week on: (week, what, who, value). What can be the "forecast" of a family (times value) or
+    of a family in a region, the "sales" of an item or a family (times value), or how "late" trucks to a store are (weeks).
     """
 
-    def __init__(self, name, seed, items=40, stores=9, safety=1., truck=0, size=1., often=1, forecast=1., line=None, without=()):
+    def __init__(self, name, seed, items=40, stores=9, safety=1., truck=0, size=1., often=1, forecast=1., line=None, without=(), now=0, changes=()):
         self.system = system = SYSTEMS[name]
         self.rng = rng = np.random.default_rng([seed, list(SYSTEMS).index(name)])
         kept, shown, beyond = system.times
@@ -128,6 +132,12 @@ class Company:
         usual = sells[item] * np.exp(rng.normal(0, .5, stores))[store] * np.exp(rng.normal(0, .3, len(item)))
         drift = np.exp(np.cumsum(rng.normal(0, .04 if system.months else .02, (len(item), periods)), axis=1))
         self.wanted = wanted = rng.poisson(usual[:, None] * drift * season[:, :periods]).astype(float)
+        self.changes, other = changes, np.random.default_rng([seed, 1])                              # the same customers, whatever is changed
+        for week, what, who, value in changes:
+            if what == "sales":
+                on = (item == who if isinstance(who, int) else self.family[item] == list(FAMILIES).index(who))[:, None] & (np.arange(periods) >= past + week)
+                rate = usual[:, None] * drift * season[:, :periods]
+                wanted[on] = (wanted + other.poisson(np.maximum(value - 1, 0) * rate) if value > 1 else other.binomial(wanted.astype(int), value))[on]
 
         # How the system is set, and where it is wrong
         self.high, self.low, *_ = rng.permutation(4)
@@ -156,12 +166,19 @@ class Company:
         self.late = self.late * ("late" not in without)
         shelf, depot = np.round(usual * (np.maximum(self.shops["keep"], 2) + lead[store])), np.round(np.bincount(item, usual) * (2.5 if system.months else 7))
         out, booked, real = (np.zeros((len(item), periods + 60)) for _ in range(3))                  # what leaves, when it is due, and when it really arrives
-        making, overdue = np.zeros((items, periods + 60)), np.zeros(len(item))
+        making, overdue, usually_late = np.zeros((items, periods + 60)), np.zeros(len(item)), self.late.copy()
         self.past, self.trips, self.plan = [], [], None
         seen = np.concatenate([usual[:, None] * season[:, -8:] * 0 + usual[:, None], wanted / season[:, :periods]], axis=1)
         for t in range(periods):
             # The plan
             level = (seen[:, t + 8:t + 14] if "error" in without else seen[:, t:t + 8]).mean(axis=1) * wrong[self.family[item]]
+            self.late = usually_late.copy()
+            for _, what, who, value in (c for c in changes if t - past >= c[0]):
+                if what == "late":
+                    self.late[who] = value
+                elif what == "forecast":
+                    family, region = who if isinstance(who, tuple) else (who, None)
+                    level = level * np.where((FAMILIES[self.family[item]] == family) & (region is None or REGIONS[self.region[store]] == region), value, 1)
             forecast = np.round(level[:, None] * season[:, t:t + looks], 1)
             orders = np.round(forecast * np.clip(rng.normal(1.1 - .2 * np.arange(looks), .25, forecast.shape), 0, None)) * system.orders
             due = booked[:, t:t + looks].copy()
@@ -175,7 +192,7 @@ class Company:
             supply = making[:, t:t + looks].copy()
             hub_arrive, hub_left = run(self.hub_system, self.hub, need, depot, supply, t)
             hub_ship = leaves(hub_arrive, self.hub["lead"])
-            if t == past:
+            if t == past + now:
                 self.now = t
                 self.plan = dict(stores=dict(forecast=forecast, orders=orders, due=due, arrive=arrive, left=left, ship=ship, stock=shelf.copy()),
                                  hub=dict(forecast=need, orders=0 * need, due=supply, arrive=hub_arrive, left=hub_left, ship=hub_ship, stock=depot.copy()))
@@ -200,15 +217,15 @@ class Company:
             sold = np.minimum(shelf, wanted[:, t])
             shelf = shelf - sold
             self.past.append(dict(sold=sold, stock=shelf.copy(), arrived=real[:, t].copy(), forecast=forecast[:, 0], sent=sent, depot=depot.copy(), short=np.less(share, 1)))
-        self.lead, self.late = true_lead, true_late
+        self.lead, self.late, self.moved = true_lead, true_late, now
         self.past, self.wanted = self.past[past - kept:], wanted[:, past - kept:]
         self.trips = [x for x in self.trips if x[3] >= -kept]
 
     def files(self, hide=True):
-        """What the company hands over, on the first day of the plan. Unless told not to, every name is hidden."""
-        s, (past, shown, _), rng = self.system, self.system.times, self.rng
+        """What the company hands over, on the first day of the plan. Unless told not to, every name is hidden. A shipment has the same dates in every week that it is in the files."""
+        s, (past, shown, _), rng, now = self.system, self.system.times, self.rng, self.moved
         items, stores = [f"{1000 + 7 * i}" for i in range(len(self.case))], [f"S{k + 1:02d}" for k in range(len(self.region))]
-        ahead, back = dates(s, shown), dates(s, past, -past)
+        ahead, back = dates(s, shown, now), dates(s, past + now, -past)
         names = ["forecast", *["orders"] * s.orders, "due", *["arrive"] * s.arrivals, "left", "ship"]
         parts = []
         for who, places in (("stores", [stores[k] for k in self.store]), ("hub", ["DC"] * len(items))):
@@ -219,20 +236,20 @@ class Company:
         if s.across:
             plan = plan.melt(["item", "place", "from"], names, "row", "number").pivot(index=["item", "place", "row"], columns="from", values="number")
             plan = plan.set_axis([f"{d:%Y-%m-%d}" for d in plan.columns], axis=1).reset_index()
-        record = {k: np.array([week[k] for week in self.past[:past]]) for k in ("sold", "stock", "forecast", "depot")}
-        history = pd.DataFrame({"from": np.repeat(back, len(self.item)), "item": np.tile(np.array(items)[self.item], past), "place": np.tile(np.array(stores)[self.store], past),
+        record = {k: np.array([week[k] for week in self.past[:past + now]]) for k in ("sold", "stock", "forecast", "depot")}
+        history = pd.DataFrame({"from": np.repeat(back, len(self.item)), "item": np.tile(np.array(items)[self.item], past + now), "place": np.tile(np.array(stores)[self.store], past + now),
                                 **{k: record[k].ravel() for k in ("sold", "stock", "forecast")}})
-        depot = pd.DataFrame({"from": np.repeat(back, len(items)), "item": np.tile(items, past), "stock": record["depot"].ravel()})
+        depot = pd.DataFrame({"from": np.repeat(back, len(items)), "item": np.tile(items, past + now), "stock": record["depot"].ravel()})
         trips = pd.DataFrame([x for x in self.trips if x[2] < 0], columns=["item", "place", "out", "in", "asked", "sent"])
         starts = pd.Series(dates(s, past + 90, -past - 30), range(-past - 30, 60))
         left = trips["out"].map(starts) + pd.to_timedelta(rng.integers(0, 3, len(trips)), unit="D")
         arrived = trips["in"].map(starts) + pd.to_timedelta(rng.integers(0, 4, len(trips)), unit="D")
         shipments = pd.DataFrame({"number": np.arange(len(trips)) + 50001, "item": np.array(items)[trips["item"]], "place": np.array(stores)[trips["place"]],
-                                  "left": left, "arrived": arrived.where(trips["in"] < 0), "asked": trips["asked"], "sent": trips["sent"]})
+                                  "left": left, "arrived": arrived.where(trips["in"] < now), "asked": trips["asked"], "sent": trips["sent"]})[trips["out"] < now]
         about = pd.DataFrame({"item": items, "family": FAMILIES[self.family], "class": np.array(["A", "B", "C"])[self.abc]})
         if "case" in s.says:
             about["case"] = self.case
-        where = pd.DataFrame({"place": stores, "region": np.array(["North", "Middle", "South"])[self.region]})
+        where = pd.DataFrame({"place": stores, "region": REGIONS[self.region]})
         if "lead" in s.says:
             where["days"] = 7 * self.lead
         files = {"plan": plan, "past": history, "warehouse": depot, "shipments": shipments, "items": about, "places": where}

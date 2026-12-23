@@ -2,8 +2,9 @@
 
     python show_drp.py cover --seed 8
 
-Makes one of the five companies of systems.py, gives its files to the brains, and writes out/<system>/page.html. The page opens
-in any browser and needs no internet. The company is made up, so the last line can say what was really true.
+Makes one of the five companies of systems.py, and lets the brains look at its files as they were a month ago, a week ago and
+today. Writes out/<system>/page.html, which opens in any browser and needs no internet, and keeps what they thought each time in
+out/<system>/runs. The company is made up, so the last line can say what was really true.
 """
 import argparse
 import json
@@ -17,156 +18,19 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "any-data"))
-from comparing import BOTH, marks                                                       # noqa: E402
-from connecting import Data, connect                                                    # noqa: E402
+from comparing import BOTH                                                              # noqa: E402
 from describing import describe, listed                                                 # noqa: E402
-from expecting import forecasts, will_happen                                            # noqa: E402
-from explaining import CAUSES, came_in, labels_of, measures, nothing_came, reasons, remembers, who_and_when, why_empty      # noqa: E402
-from planning import facts_about, learn, place_of                                       # noqa: E402
-from reading import read                                                                # noqa: E402
-from replaying import WAYS, best_safety, lines_for, past_of, really, replay             # noqa: E402
-from sensitivity import one_at_a_time                                                   # noqa: E402
-from systems import FAMILIES, SYSTEMS, Company                                                    # noqa: E402
+from explaining import CAUSES, came_in, nothing_came                                    # noqa: E402
+from findings import Findings, nice                                                     # noqa: E402
+from graphs import STYLE as GRAPHS                                                      # noqa: E402
+from graphs import look, script                                                         # noqa: E402
+from page import STYLE, table                                                           # noqa: E402
+from replaying import WAYS, really, replay                                              # noqa: E402
+from systems import FAMILIES, SYSTEMS, Company                                          # noqa: E402
+from tracking import ahead_since, earlier, findings_since, lists_since                  # noqa: E402
 
-GOAL = .98                                              # the share of what customers want that they should get
-INPUTS = {"safety": ("The safety stock", .75, 1.25, "25%"), "forecast": ("The forecast", .9, 1.1, "10%"), "error": ("How far off the forecast is", .75, 1.25, "25%"), "late": ("How late trucks are", 0, 2, "never, or twice as late"),
-          "short": ("Shortages at the warehouse", 0, 1, "none, or as now"), "truck": ("How long a trip takes", -1, 1, "one week"), "size": ("The size of a case", .5, 2, "half, or double"), "often": ("The time between trucks", 1, 2, "as now, or double")}
-
-
-class Findings:
-    """Everything that goes on the page, worked out once."""
-
-    def __init__(self, files):
-        self.tables, today = read(files)
-        self.data, self.learned = Data(self.tables, today), learn(self.tables)
-        self.found = connect(self.data)
-        self.past = past = past_of(self.data, self.found, self.learned)
-        self.rows, self.rule, _ = self.learned.rules["sells"]
-        self.item, self.place = past.things.iloc[:, 1 - place_of(self.learned.sheet.rows)].to_numpy(), past.things.iloc[:, place_of(self.learned.sheet.rows)].to_numpy()
-        self.size, self.count = past.wanted.mean(axis=1), len(past.dates)
-        self.labels, self.numbers = labels_of(self.data, self.learned), measures(self.learned, past)
-        self.different = {k: who_and_when(k, *self.numbers[k], self.labels, self.item) for k in ("forecast", "sent", "late")}
-        self.lean = np.ones(len(self.item))
-        for d in self.different["forecast"]:
-            self.lean[d.rows] *= d.value / d.rest
-        self.causes, _ = why_empty(self.learned, past, 1 / self.lean)
-        self.now = replay(self.learned, past)
-        self.guesses, self.best, tried, *_ = forecasts(self.data, self.found, self.learned, past)
-        self.off = marks(tried).set_index("forecast")["off"] if tried else None
-        self.after = will_happen(self.learned, past, self.guesses[self.best])
-        numbers, _ = facts_about(self.learned.sheet, self.tables, self.rows)
-        facts = self.labels | {k: a.sum(axis=1) / np.maximum(b.sum(axis=1), 1e-9) for k, (a, b) in self.numbers.items() if k in ("forecast", "late", "sent")} | numbers | {f"{k} in weeks of sales": v / self.size for k, v in numbers.items()}
-        self.why = reasons(past.stock.mean(axis=1) / self.size, facts, self.item)
-        self.week = "month" if self.learned.step > 20 else "week"
-
-    # What each chart shows
-
-    def plan_chart(self):
-        """One item in one store: the plan, and the same worked out by the brains."""
-        s, n = self.learned.sheet, int(self.learned.until()[self.rows].min())
-        mine = self.learned.plan()
-        trucks = (s.x[self.learned.arrive][self.rows][:, :n] > 0).sum(axis=1)
-        k = int(np.argmin(np.abs(trucks - n / 3) + np.abs(np.log(self.size / 12)) * 2))
-        row, level = self.rows[k], np.max([x.level(self.learned.demand()[self.rows]) for x in self.rule.line], axis=0)[k]
-        return dict(kind="plan", dates=days(s.dates[:n]), left=nice(s.x[self.learned.balance.left][row][:n]), mine=nice(mine["left"][row][:n]), arrives=nice(self.learned.arrivals()[row][:n]), line=nice(level[:n]),
-                    title=f"Item {self.item[k]} in store {self.place[k]}")
-
-    def chain_chart(self, d):
-        """One shortage, step by step, from the weeks before to the weeks after."""
-        weeks = range(max(d.first - 8, 0), min(d.last + 8, self.count))
-        who, came, left = came_in(self.data, self.past)
-        mine, of = np.isin(who, self.item[d.rows]), lambda x: x[:, list(weeks)]
-        sent, asked = self.numbers["sent"]
-        steps = {"Reached the warehouse": (came[mine].sum(axis=0) / left[mine].sum(axis=0).mean()), "Sent, of what stores asked": sent[d.rows].sum(axis=0) / np.maximum(asked[d.rows].sum(axis=0), 1e-9),
-                 "Shelves with stock": 1 - ((self.past.stock <= 0) & (self.past.wanted > 0))[d.rows].mean(axis=0)}
-        return dict(kind="chain", dates=days(self.past.dates[list(weeks)]), steps=[dict(name=k, values=nice(np.clip(of(v[None])[0], 0, 1), 3)) for k, v in steps.items()], title=f"{d.who}: from the warehouse to the shelf")
-
-    def scatter_chart(self):
-        """How much stock there is against how far the forecast is off, for each item and store."""
-        group = next((r for r in self.why if r.groups and len(r.groups) <= 3), None)
-        names = self.labels[group.name] if group else np.full(len(self.item), "all")
-        x, y = (a.sum(axis=1) / b.sum(axis=1) for a, b in (self.numbers["forecast"], (self.past.stock, self.past.wanted)))
-        lines = []
-        for g in np.unique(names):
-            a, b, at = x[names == g], y[names == g], np.linspace(x[names == g].min(), x[names == g].max(), 12)
-            straight, bent = np.polyfit(a, b, 1), np.polyfit(np.log(a), np.log(b), 1)
-            shapes = [lambda v: np.polyval(straight, v), lambda v: np.exp(np.polyval(bent, np.log(v)))]
-            lines.append([nice(at, 3), nice(min(shapes, key=lambda line: ((line(a) - b) ** 2).sum())(at), 3)])
-        return dict(kind="scatter", names=[str(g) for g in np.unique(names)], label=group.name.split(".")[-1].replace("each ", "") if group else "", points=[[round(float(a), 3), round(float(b), 2), int(np.flatnonzero(np.unique(names) == g)[0]), f"{i} in {p}"] for a, b, g, i, p in zip(x, y, names, self.item, self.place)], lines=lines)
-
-    def surprise_chart(self):
-        """What is left in the stock of a piece too many, week after week, where trucks are late and where they are not. Both places have the same plan, if there are two."""
-        found = {m.place: m for m in remembers(self.learned, self.past)}
-        plan = {p: (int(self.learned.weeks[self.rows][self.place == p][0]), int(self.rule.every[self.place == p][0])) for p in found}
-        late = [p for d in self.different["late"] for p in np.unique(self.place[d.rows])]
-        pairs = [(a, b) for b in late for a in found if a not in late and plan[a] == plan[b] and found[a].weeks < found[b].weeks]
-        a, b = pairs[0] if pairs else (min(found, key=lambda p: found[p].weeks), max(found, key=lambda p: found[p].weeks))
-        return dict(kind="surprise", week=self.week, lines=[dict(name=p, weeks=found[p].weeks, left=nice(found[p].left[:found[b].weeks + 5], 2)) for p in (a, b)]), plan[a][0] if pairs else None
-
-    def tornado_chart(self):
-        low = {"truck": -1 if self.learned.weeks[self.rows].min() > 1 else 0}
-        inputs = {k: (low.get(k, a), 1 if k != "truck" else 0, b) for k, (_, a, b, _) in INPUTS.items() if not (k == "size" and not self.rule.size.any()) and not (k == "late" and not any(x.any() for x in self.past.longer))}
-        table, now = one_at_a_time(lambda **k: replay(self.learned, self.past, **k).summary()["empty"], inputs)
-        table = table[table.moves > .0005]
-        return dict(kind="tornado", now=round(100 * now, 2), rows=[dict(name=INPUTS[r.input][0], by=INPUTS[r.input][3] if self.week == "week" else INPUTS[r.input][3].replace("week", self.week), low=round(100 * r.at_low, 2), high=round(100 * r.at_high, 2)) for r in table.itertuples()])
-
-    def safety_chart(self):
-        """Stock against service, for three ways to set the safety stock, over the last part of the past."""
-        table = best_safety(self.learned, self.past, GOAL).set_index("way")
-        start = max(int(self.learned.weeks.max()) + 1, self.count // 3)
-        middle, out = (start + self.count) // 2, []
-        play = lambda short=0, **k: replay(self.learned, self.past, start=middle - int(self.learned.weeks.max()) - 2, short=short, **k).summary()
-        for way, line in lines_for(self.learned, self.past, slice(0, middle)).items():
-            points = [play(**line(d)) for d in table.loc[way, "dial"] * np.linspace(.3, 2.2, 11)]
-            points = sorted((p["stock"], p["served"]) for p in points)
-            out.append(dict(name=way, points=[[round(a, 2), round(100 * b, 2)] for a, b in points], best=[round(table.loc[way, "stock"], 2), round(100 * table.loc[way, "served"], 2)]))
-        now = play()
-        return dict(kind="safety", goal=100 * GOAL, names=["The safety stocks of now, turned down", f"The same {self.week}s for all", "As far as the forecast is usually wrong"], now=[round(now["stock"], 2), round(100 * now["served"], 2)], lines=out), table, play(short=1)["served"]
-
-    def ahead_chart(self, rows):
-        s, n = self.learned.sheet, self.after.stock.shape[1]
-        plan = np.maximum(s.x[self.learned.balance.left][self.rows][:, :n], 0)
-        back = range(self.count - n, self.count)
-        return dict(kind="ahead", before=days(self.past.dates[list(back)]), dates=days(s.dates[:n]), real=nice(self.past.stock[rows][:, list(back)].sum(axis=0)), plan=nice(plan[rows].sum(axis=0)), brains=nice(self.after.stock[rows].sum(axis=0)))
-
-
-def days(dates):
-    return [f"{d:%Y-%m-%d}" for d in dates]
-
-
-def nice(x, digits=1):
-    return [round(float(v), digits) for v in x]
-
-
-def percent(v, digits=0):
-    return f"{100 * v:.{digits}f}%"
-
-
-def count(v):
-    return f"{v:,.0f}" if v >= 100 else f"{v:.2g}"
-
-
-def lean_words(v):
-    return f"{percent(abs(v - 1))} too {'high' if v > 1 else 'low'}"
-
-
-SCRIPT = """
-const data=JSON.parse(document.getElementById('data').textContent),NS='http://www.w3.org/2000/svg';
-const add=(p,tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const k in a)if(a[k]!=null)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;p.appendChild(e);return e};
-const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),num=v=>v>=1e4?(+(v/1e3).toPrecision(3)).toLocaleString('en')+'K':(+v.toPrecision(3)).toLocaleString('en');
-const ticks=(low,high,most=4)=>{const ten=10**Math.floor(Math.log10(high-low)),step=[.1,.2,.5,1,2,5].map(k=>k*ten).find(k=>(high-low)/k<=most+.2)||ten,out=[];for(let v=Math.ceil(low/step-1e-9)*step;v<=high+1e-9;v+=step)out.push(+v.toFixed(6));return out};
-function frame(box,d,H,m={}){const W=box.clientWidth,L=m.L??46,R=m.R??12,T=m.T??12,B=m.B??26;box.textContent='';const s=add(box,'svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':d.title||''});return{W,H,L,R,T,B,s}}
-function months(f,dates,x){let last=-99;dates.forEach((t,i)=>{const q=new Date(t);if(q.getUTCDate()<=7&&x(i)-last>58&&x(i)<f.W-44){last=x(i);add(f.s,'text',{x:x(i),y:f.H-7},q.toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}))}})}
-function level(f,y,low,high,unit=''){ticks(low,high).forEach(v=>{add(f.s,'line',{x1:f.L,x2:f.W-f.R,y1:y(v),y2:y(v),stroke:'var(--line)'});add(f.s,'text',{x:f.L-6,y:y(v)+4,'text-anchor':'end'},num(v)+unit)})}
-const path=ps=>ps.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
-const line=(f,ps,c,w=2,dash)=>add(f.s,'path',{d:path(ps),fill:'none',stroke:c,'stroke-width':w,'stroke-linejoin':'round','stroke-dasharray':dash});
-function label(f,x,y,text,c='var(--ink)',anchor='start'){const e=add(f.s,'text',{x,y,'text-anchor':anchor,style:`fill:${c};font-weight:600`},text);const b=e.getBBox();if(b.x+b.width>f.W-2)e.setAttribute('x',x-(b.x+b.width-f.W+2));if(b.x<2)e.setAttribute('x',x+2-b.x);return e}
-function key(box,items){const k=document.createElement('p');k.className='key';for(const [mark,text] of items){const i=document.createElement('i');i.className=mark;k.append(i,text+' ')}box.prepend(k)}
-function hover(box,f,points,wide){const tip=document.createElement('div');tip.className='tip';tip.hidden=true;box.appendChild(tip);const ring=add(f.s,'circle',{r:5,fill:'none',stroke:'var(--ink)','stroke-width':2,visibility:'hidden'});
-  f.s.onpointermove=f.s.onpointerdown=e=>{const r=f.s.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;let b=points[0],m=1e9;for(const p of points){const q=wide?Math.abs(p.x-X)+Math.abs(p.y-Y)*.05:Math.hypot(p.x-X,p.y-Y);if(q<m){m=q;b=p}}
-    ring.setAttribute('cx',b.x);ring.setAttribute('cy',b.y);if(!b.quiet)ring.removeAttribute('visibility');else ring.setAttribute('visibility','hidden');tip.textContent='';const t=document.createElement('b');t.textContent=b.main;tip.append(t,b.more||'');tip.hidden=false;tip.style.top=Math.max(b.y+f.s.offsetTop0-54,0)+'px';tip.style.left=Math.min(Math.max(b.x-tip.offsetWidth/2,0),f.W-tip.offsetWidth-2)+'px'};
-  f.s.offsetTop0=f.s.getBoundingClientRect().top-box.getBoundingClientRect().top;f.s.onpointerleave=()=>{tip.hidden=true;ring.setAttribute('visibility','hidden')}}
-const charts={
+CHARTS = """
+Object.assign(charts,{
   plan(box,d){const f=frame(box,d,230),n=d.left.length,x=i=>f.L+8+i/(n-1)*(f.W-f.L-f.R-16),top=Math.max(...d.left)*1.08,y=v=>f.H-f.B-v/top*(f.H-f.T-f.B);level(f,y,0,top);
     const w=Math.max((f.W-f.L-f.R)/n*.5,3);d.arrives.forEach((v,i)=>{if(v)add(f.s,'rect',{x:x(i)-w/2,y:y(v),width:w,height:y(0)-y(v),rx:2,fill:'var(--wash2)'})});
     line(f,d.line.map((v,i)=>[x(i),y(v)]),'var(--quiet)',1.5,'4 4');line(f,d.left.map((v,i)=>[x(i),y(v)]),'var(--grey)',2);d.mine.forEach((v,i)=>add(f.s,'circle',{cx:x(i),cy:y(v),r:3.5,fill:'var(--blue)',stroke:'var(--card)','stroke-width':1.5}));months(f,d.dates,x);
@@ -191,27 +55,182 @@ const charts={
   ahead(box,d){const f=frame(box,d,230,{R:16}),b=d.real.length,n=b+d.plan.length,x=i=>f.L+i/(n-1)*(f.W-f.L-f.R),top=Math.max(...d.real,...d.plan,...d.brains,...(d.later||[]))*1.12,y=v=>f.H-f.B-v/top*(f.H-f.T-f.B),from=[[x(b-1),y(d.real[b-1])]],after=v=>from.concat(v.map((q,i)=>[x(b+i),y(q)])),dates=[...d.before,...d.dates],pts=[];level(f,y,0,top);
     add(f.s,'line',{x1:x(b-1),x2:x(b-1),y1:f.T,y2:f.H-f.B,stroke:'var(--quiet)','stroke-dasharray':'3 4'});line(f,d.real.map((v,i)=>[x(i),y(v)]),'var(--ink)',2);line(f,after(d.plan),'var(--grey)',2.5);line(f,after(d.brains),'var(--blue)',2.5);if(d.later)d.later.forEach((v,i)=>add(f.s,'circle',{cx:x(b+i),cy:y(v),r:3,fill:'var(--ink)'}));months(f,dates,x);
     d.real.forEach((v,i)=>pts.push({x:x(i),y:y(v),main:num(v)+' in stock',more:day(dates[i])}));d.brains.forEach((v,i)=>{pts.push({x:x(b+i),y:y(v),main:num(v)+', say the brains',more:day(dates[b+i])});pts.push({x:x(b+i),y:y(d.plan[i]),main:num(d.plan[i])+', says the plan',more:day(dates[b+i])});if(d.later)pts.push({x:x(b+i),y:y(d.later[i]),main:num(d.later[i])+', what happened',more:day(dates[b+i])})});hover(box,f,pts);
-    key(box,[['l ink','Stock so far'],['l grey','The plan'],['l','The brains'],...(d.later?[['o ink','What happened later']]:[])])}};
-const draw=b=>{if(b.clientWidth)charts[data[b.dataset.chart].kind](b,data[b.dataset.chart])},drawAll=()=>document.querySelectorAll('.chart').forEach(b=>{if(b.closest('details').open)draw(b)});
-document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>d.querySelectorAll('.chart').forEach(draw)));addEventListener('resize',drawAll);drawAll();
+    key(box,[['l ink','Stock so far'],['l grey','The plan'],['l','The brains'],...(d.later?[['o ink','What happened later']]:[])])}});
 """
-MORE_STYLE = """
-:root{--grey:light-dark(#b3b3ae,#6a6a66);--grey2:light-dark(#85857f,#95958f);--wash2:light-dark(#257de03d,#338ced55)}
-h3{font-size:15px;margin:18px 0 4px}ul{margin:4px 0;padding-left:20px}li{margin:3px 0}.key{font-size:13px;color:var(--quiet);margin:0 0 6px;line-height:1.9}.key i{display:inline-block;vertical-align:middle;margin:0 6px 2px 0;font-style:normal}.key i:not(:first-child){margin-left:14px}
-.key .l{width:18px;border-top:3px solid var(--blue)}.key .l.grey{border-color:var(--grey)}.key .l.grey2{border-color:var(--grey2)}.key .l.ink{border-color:var(--ink)}.key .l.dash{border-top:2px dashed var(--quiet)}.key .o{width:8px;height:8px;border-radius:50%;background:var(--blue)}.key .o.ink{background:var(--ink)}
-.key .b{width:9px;height:13px;border-radius:2px;background:var(--wash2)}.key .b2{width:13px;height:10px;border-radius:2px;background:var(--blue)}.key .b2.grey{background:var(--grey)}code{font-size:14px;background:var(--wash);border-radius:5px;padding:2px 6px}
+MORE_STYLE = GRAPHS + """
+h3{font-size:15px;margin:18px 0 4px}ul{margin:4px 0;padding-left:20px}li{margin:3px 0}code{font-size:14px;background:var(--wash);border-radius:5px;padding:2px 6px}
+.tag{font-size:12px;color:var(--quiet);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-left:8px;white-space:nowrap}.yes::before,.no::before{display:inline-block;width:18px;font-weight:600}.yes::before{content:"✓";color:var(--blue)}.no::before{content:"✗"}.tried{list-style:none;padding:0}
 """
+
+
+MOST = 4                                                # changes at the top of the page. Smaller ones are together in one line
+
+
+def percent(v, digits=0):
+    return f"{100 * v:.{digits}f}%"
+
+
+def count(v):
+    return f"{v:,.0f}" if v >= 100 else f"{v:.2g}"
+
+
+def lean_words(v):
+    return f"{percent(abs(v - 1))} too {'high' if v > 1 else 'low'}"
+
+
+def date(d):
+    return f"{d.day} {d:%B}"
+
+
+def lower(name):
+    """A family in the middle of a sentence. A code stays as it is."""
+    return str(name) if any(c.isdigit() for c in str(name)) else str(name).lower()
 
 
 class Page:
     """Turns the findings into lines. Each one opens to show its charts."""
 
-    def __init__(self, f, later=None):                      # `later` is what really happened after today, if it is known
-        self.f, self.later, self.charts = f, later, []
+    def __init__(self, f, runs=(), later=None):             # `runs` are earlier runs. `later` is what really happened after today, if it is known
+        self.f, self.runs, self.later, self.charts = f, list(runs), later, []
+        self.week_ago, self.month_ago = (earlier(self.runs, f.date, d) for d in ((30, 91) if f.week == "month" else (7, 28)))
 
     def chart(self, d, note=""):
         self.charts.append(dict(week=self.f.week) | d)
         return f"<div class=chart data-chart={len(self.charts) - 1}></div>" + (f"<p class=quiet>{escape(note)}</p>" if note else "")
+
+    def itself(self, label, who):
+        """A button to look at one group in the part of the page where everything can be filtered."""
+        return look(f"Look at {lower(who)} yourself", **{label.split(".")[-1].replace("each ", "").capitalize(): str(who)})
+
+    # What changed
+
+    def changes(self):
+        f, out, told = self.f, [], set()
+        when = f.past.dates
+        now = f.run()
+        for tag, before in ((f"new this {f.week}", self.week_ago), ("new this month" if f.week == "week" else "new this quarter", self.month_ago)):
+            if before is None:
+                continue
+            for r in findings_since(now, before):
+                key = r["what"], r["who"]
+                if key in told or r["state"] in ("same", "weaker", "stronger") or (r["what"], r["state"]) == ("forecast", "over"):
+                    continue                                                            # what became of advice is told somewhere else
+                told.add(key)
+                who, since, name = r["who"], f"since {date(r['first'])}", lower(r["who"])
+                rows = np.flatnonzero(f.labels[r["label"]] == r["who"])
+                first = int(np.searchsorted(when, r["first"]))
+                band = [(first, f.count - 1, {"sold": "Sells more or less than expected", "late": "Trucks came later", "sent": "The warehouse ran short", "forecast": "The forecast is off"}[r["what"]])]
+                if r["what"] == "sold":
+                    if r["state"] == "over":
+                        continue
+                    m = next(m for m in f.moved if (m.label, str(m.who)) == (r["label"], who))
+                    x, after, n = r["value"], f.if_it_lasts(m), min(10, f.after.stock.shape[1])
+                    how = "about twice as much as" if 1.8 < x < 2.3 else "about half of what is" if .43 < x < .57 else f"{percent(abs(x - 1))} {'more' if x > 1 else 'less'} than"
+                    none = np.array([(after.stock[rows][f.place[rows] == p][:, :n].sum(axis=0) <= 0) for p in np.unique(f.place[rows])])
+                    gone = int(none.any(axis=1).sum())
+                    out.append((f"{('Item ' if 'item' in r['label'] and who[0].isdigit() else '') + who} sells {how} expected, {since}.", tag,
+                                self.chart(f.combined(rows, f"{who}: stock, sales and forecast", weeks=26, ahead=n, shade=band, after=after), "Everything here is in pieces, so it shares one scale. The dashed lines show what happens if it goes on like this, and nobody changes the plan.")
+                                + (f"<p>If it goes on like this, {gone} of {len(none)} stores will run out, the first one in the week of {date(f.learned.sheet.dates[int(np.argmax(none.any(axis=0)))])}. The brains cannot know if it will. If you know the reason, such as a promotion or one large order, you do.</p>" if gone else "<p>The plan can cope with it for now.</p>") + self.itself(r["label"], who)))
+                elif r["what"] == "late":
+                    out.append((f"Trucks to {who} {'also arrive' if any(d.first == 0 for d in f.different['late']) else 'arrive'} {'a ' + f.week if abs(r['value'] - 1) < .2 else format(r['value'], '.1f') + ' ' + f.week + 's'} later than the plan counts on, {since}." if r["state"] == "new" else f"Trucks to {who} are on time again.", tag,
+                                "<p>Ask what is behind it before you change anything. If it stays like this, the plan has to count on it.</p>" + self.chart(f.combined(rows, f"{who}: stock, sales and forecast", weeks=26, shade=band), "The shaded weeks are the ones in which the late trucks left.") + self.itself(r["label"], who)))
+                elif r["what"] == "sent":
+                    out.append((f"The warehouse sends less {name} than the stores ask for, {since}." if r["state"] == "new" else f"The warehouse has enough {name} again.", tag, self.chart(f.combined(rows, f"{who}: stock, sales and forecast", weeks=26, shade=band)) + self.itself(r["label"], who)))
+                else:
+                    out.append((f"The forecast of {name} is {lean_words(r['value'] / r['usual'])}, {since}.", tag, self.chart(f.combined(rows, f"{who}: stock, sales and forecast", weeks=26, shade=band)) + self.itself(r["label"], who)))
+        small = out[MOST:]
+        return out[:MOST] + self.new_plan() + ([(f"{len(small)} smaller changes.", "", "".join(f"<h3>{escape(text)}</h3>{inside}" for text, _, inside in small))] if small else []) + [self.the_rest()]
+
+    def new_plan(self):
+        """What is expected, and what the plan sends, compared with a month ago and for the same weeks."""
+        f, before = self.f, self.month_ago
+        if before is None:
+            return []
+        from slicing import tells_most
+        out, now = [], f.run()
+        index = pd.MultiIndex.from_frame(f.past.things)
+        for about, words in (("sent", "The plan now sends {} than it did a month ago"), ("sold", "The brains expect {} than a month ago")):
+            both, weeks = ahead_since(now, before, about)
+            both = both.reindex(index).fillna(0)
+            s = tells_most(both["then"], both["now"], f.labels, f.item)
+            if abs(s.change) < .05 or abs(s.after - s.before) < .02 * both["then"].sum():
+                continue
+            more = f"{percent(abs(s.change))} {'more' if s.change > 0 else 'less'}{'' if s.who == 'everything' else ' ' + ('of item ' if 'item' in s.label and str(s.who)[0].isdigit() else '') + lower(s.who)}"
+            label = next(n for n in f.labels if len(np.unique(f.labels[n])) <= 5) if s.label == "everything" else s.label
+            rows = [[g, count(both["then"][f.labels[label] == g].sum()), count(both["now"][f.labels[label] == g].sum()), f"{100 * (both['now'][f.labels[label] == g].sum() / max(both['then'][f.labels[label] == g].sum(), 1e-9) - 1):+.0f}%".replace("-", "−")] for g in np.unique(f.labels[label])]
+            rows = sorted(rows, key=lambda r: -abs(float(r[3].replace("−", "-")[:-1])))[:6]
+            out.append((words.format(more) + f", for the same {len(weeks)} {f.week}s.", "", table(["", "A month ago", "Now", "Change"], rows + [["Everything", count(both["then"].sum()), count(both["now"].sum()), f"{100 * (both['now'].sum() / both['then'].sum() - 1):+.0f}%".replace("-", "−")]])
+                        + (f"<p class=quiet>The Slicer tried every way to cut this. Without {lower(s.who)}, the change would be {100 * s.rest:+.0f}%.</p>".replace("-", "−") if s.label != "everything" else "")))
+        return out[:2]
+
+    def the_rest(self):
+        """The usual numbers, next to those of earlier weeks, and how far each of them usually moves."""
+        from tracking import usual_move
+        f, past, k = self.f, self.f.past, self.f.every
+        sold, stock, forecast, wanted = (x.sum(axis=0) for x in (past.sold, past.stock, past.forecast, past.wanted))
+        empty = ((past.stock <= 0) & (past.wanted > 0)).mean(axis=0)
+        year = 12 if f.week == "month" else 52
+        smooth = lambda x: pd.Series(x).rolling(4, min_periods=1).mean().to_numpy()
+        lines = {"Sold": (sold, count, 1), "In stock": (stock, count, 1), f"Stock, in {f.week}s of sales": (stock / np.maximum(smooth(wanted), 1e-9), lambda v: f"{v:.1f}", 1), "Shelves empty": (empty, lambda v: percent(v, 1), 0), "Forecast, too high (+)": (forecast / wanted - 1, lambda v: f"{100 * v:+.0f}%".replace("-", "−"), 0)}
+        rows, far = [], 0
+        for name, (x, show, share) in lines.items():
+            move = usual_move(np.log(np.maximum(x, 1e-9)) if share else x, 1)
+            now = np.log(x[-1] / x[-2]) if share else x[-1] - x[-2]
+            far += abs(now) > 3 * move
+            rows.append([name, show(x[-1]), show(x[-2]), show(x[-1 - k]), show(x[-1 - year]) if len(x) > year else "", ("±" + (percent(np.exp(move) - 1) if share else f"{100 * move:.1f} points"))])
+        return (f"{'All other numbers moved' if not far else 'Apart from that, most numbers moved'} as much as they usually do.", "", table(["", f"Last {f.week}", "Before that", f"{k} {f.week}s ago", "A year ago", "Usual move"], rows))
+
+    # What to do
+
+    def to_do(self):
+        f, out = self.f, []
+        for a in f.advice:
+            if a.verdict == "no":
+                continue
+            before, after = a.gives
+            tried = "".join(f"<li class={'yes' if fine else 'no'}>{escape(words)}</li>" for _, fine, words in a.checks)
+            who = "all stores" if a.kind == "line" else lower(a.about)
+            short = f"For {who}: " if a.kind != "line" else ""
+            inside = f"<p>{escape(a.because)} This is for {escape(a.who)}.{' It takes ' + escape(a.cost) + ', and the files do not say what that costs. So this is your choice.' if a.cost else ''}</p>"
+            if a.kind == "forecast":
+                inside += self.chart(f.combined(a.rows, f"{a.about}: stock, sales and forecast"), "The stock, what was sold and what was expected share one scale, as they are all pieces.")
+            if a.kind == "line":
+                c, best, served = f.safety_chart()
+                inside += self.chart(c, "How much of what customers want they get, against the stock that it takes. The three dots are three ways to set the safety stock, set on the first part of the past and shown on the last part. The warehouse always has enough here.") + \
+                    f"<p>With the shortage above in it, the stock of now served {percent(served)}, and {best.loc[WAYS[2], 'stock']:.1f} {f.week}s would have served {percent(best.loc[WAYS[2], 'short'])}. So this is your choice: less stock, or more to live on when the warehouse runs short.</p>"
+            else:
+                inside += table([short.strip(), "Now", "With this alone"], [["Stock, in " + f.week + "s of sales", f"{before['stock']:.1f}", f"{after['stock']:.1f}"], ["Shelves empty", percent(before["empty"], 1), percent(after["empty"], 1)]])
+            inside += f"<h3>What the Reviewer tried</h3><ul class=tried>{tried}</ul>"
+            if a.kind == "forecast":
+                inside += self.itself(next(n for n, g in f.labels.items() if a.about in g), a.about)
+            tag = "your choice" if a.verdict == "your choice" else ""
+            out.append((a.text + ".", tag, inside))
+        if ask := self.ask():
+            out.append(ask)
+        if no := [a for a in f.advice if a.verdict == "no"]:
+            out.append((f"{len(no)} other idea{'s' if len(no) > 1 else ''} did not pass the review.", "", "".join(f"<h3>{escape(a.text)}</h3><ul class=tried>{''.join(f'<li class=no>{escape(words)}</li>' for _, fine, words in a.checks if not fine)}</ul>" for a in no)))
+        return out
+
+    def ask(self):
+        """Something that no setting can take away."""
+        f = self.f
+        for d in f.different["sent"]:
+            nothing = nothing_came(d, came_in(f.data, f.past), f.past, f.learned)
+            lost = (replay(f.learned, f.past, short=0).sold.sum() - f.now.sold.sum())
+            return (f"Find out why no {lower(d.who)} reached the warehouse for {nothing[1] - nothing[0] + 1} {f.week}s.", "ask", f"<p>It began on {date(f.past.dates[nothing[0]])}. No setting of the plan would have prevented it. Without it, customers would have bought about {count(lost)} pieces more. The brains cannot see the reason in these files, but someone will know.</p>") if nothing else None
+
+    def followed(self):
+        f, out = self.f, []
+        for d, since, real, played, without, told in f.followed(self.runs):
+            weeks = f.count - since
+            worked = real["empty"] < .7 * without["empty"] or real["stock"] < .9 * without["stock"]
+            out.append((f"The forecast of {lower(d.who)} was put right on {date(f.past.dates[since])}. {'It worked.' if worked else 'It did not help much.'}", "done",
+                        self.chart(f.combined(d.rows, f"{d.who}: stock, sales and forecast", shade=[(since, f.count - 1, "The forecast is right")]), f"Before that, the forecast was {lean_words(d.value / d.rest)}. The stock follows after a few {f.week}s.") +
+                        table([str(d.who), "Shelves empty", f"Stock, in {f.week}s"], [["What really happened since", percent(real["empty"], 1), f"{real['stock']:.1f}"], ["The same, played by the brains", percent(played["empty"], 1), f"{played['stock']:.1f}"], ["If nothing had been done", percent(without["empty"], 1), f"{without['stock']:.1f}"]]) +
+                        "<p class=quiet>The last line is the same weeks with the same customers, but with the old forecast. So a good or a bad season does not count.</p>"))
+        return out
+
+    # What is going on
 
     def empty(self):
         f = self.f
@@ -222,68 +241,52 @@ class Page:
             d = short[0]
             nothing = nothing_came(d, came_in(f.data, f.past), f.past, f.learned)
             part = f.causes["short"].mean() / total
-            text += f" {'Nearly all' if part > .95 else 'About half' if .45 < part < .56 else f'About {percent(part)}'} of that goes back to one shortage: for {nothing[1] - nothing[0] + 1} {f.week}s, no {str(d.who).lower()} reached the warehouse."
-            inside += f"<p>No file says that. The brains worked it out from the stock in the warehouse and from what left it. Follow the gap down:</p>" + self.chart(f.chain_chart(d), f"{d.who}, for each {f.week}. The stronger the blue, the more.")
+            text += f" {'Nearly all' if part > .95 else 'About half' if .45 < part < .56 else f'About {percent(part)}'} of that goes back to one shortage: for {nothing[1] - nothing[0] + 1} {f.week}s, no {lower(d.who)} reached the warehouse."
+            inside += self.chart(f.combined(d.rows, f"{d.who}: stock, sales and forecast", shade=[(*nothing, f"No {lower(d.who)} reached the warehouse")]), f"{d.who} in all stores together. The stock lasted a while. Then it ran out, and sales stopped, although the forecast shows that customers still wanted it.") + \
+                f"<p>No file says that nothing came in. The brains worked it out from the stock in the warehouse and from what left it. Follow the gap down:</p>" + self.chart(f.chain_chart(d), f"{d.who}, for each {f.week}. The stronger the blue, the more.") + self.itself(d.label, d.who)
         helped = " A forecast that is too high also helped here: it left more stock than needed, and that is useful in a shortage." if f.causes["lean"].mean() < -.01 * total else ""
-        return text, inside + "<h3>Why shelves were empty</h3>" + self.chart(dict(kind="causes", rows=causes, title="Why shelves were empty"), f"Share of all empty shelves. The brains play the past again with each cause taken away, and with every combination of them, so the parts add up.{helped}")
+        return text, "", inside + "<h3>Why shelves were empty</h3>" + self.chart(dict(kind="causes", rows=causes, title="Why shelves were empty"), f"Share of all empty shelves. The brains play the past again with each cause taken away, and with every combination of them, so the parts add up.{helped}")
 
-    def forecast(self):
-        f, found = self.f, self.f.different["forecast"]
-        text = f"The forecast of {', and that of '.join(f'{str(d.who).lower()} is always about {lean_words(d.value / d.rest)}' for d in found)}. The plan does not know that."
+    def relation(self):
+        f = self.f
         why, stock = next((r for r in f.why if r.name == "forecast"), None), f.past.stock.mean(axis=1) / f.size
-        rows = [[d.who, lean_words(d.value / d.rest), f"{np.average(stock[d.rows], weights=f.size[d.rows]):.1f} {f.week}s"] for d in found]
-        rest = np.setdiff1d(np.arange(len(f.item)), np.concatenate([d.rows for d in found]))
-        inside = self.chart(f.scatter_chart(), f"Each dot is one item in one store. Upwards is more stock, in {f.week}s of sales.")
-        if why:
-            inside = f"<p>A forecast that is 10% higher goes with about {percent(why.per)} more stock.</p>" + inside
-        from page import table
-        inside += table(["", "Forecast", "Stock"], [*rows, ["All others", "about right", f"{np.average(stock[rest], weights=f.size[rest]):.1f} {f.week}s"]], [1])
+        if not why:
+            return None
+        rows = [[d.who, lean_words(d.value / d.rest), f"{np.average(stock[d.rows], weights=f.size[d.rows]):.1f} {f.week}s"] for d in f.different["forecast"] if d.open]
+        rest = np.setdiff1d(np.arange(len(f.item)), np.concatenate([d.rows for d in f.different["forecast"]] or [[]]).astype(int))
+        inside = self.chart(f.scatter_chart(), f"Each dot is one item in one store. Upwards is more stock, in {f.week}s of sales.") + table(["", "Forecast", "Stock"], [*rows, ["All others", "about right", f"{np.average(stock[rest], weights=f.size[rest]):.1f} {f.week}s"]], [1])
         if f.off is not None:
             names = {"given": "The forecast in the files", "corrected": "The same, corrected", "their own": "One the brains make themselves", BOTH: "Halfway between those two"}
-            inside += f"<p>So the brains score it first. They take out what is always too high or too low, and make a forecast of their own to compare it with. This is how far off each one was on earlier {f.week}s, with the rest hidden. The best one is used.</p>" + \
-                table(["", "Off by", ""], [[names[k], percent(v), "used" if k == f.best else ""] for k, v in f.off.items() if k in names], [2])
-        return text, inside
+            inside += f"<p>So the brains score a forecast before they use it. They take out what is always too high or too low, and make one of their own to compare it with. This is how far off each one was on earlier {f.week}s, with the rest hidden.</p>" + table(["", "Off by", ""], [[names[k], percent(v), "used" if k == f.best else ""] for k, v in f.off.items() if k in names], [2])
+        return f"Where the forecast is 10% higher, there is about {percent(why.per)} more stock.", "", inside
 
     def ahead(self):
-        from page import table
         f, parts, words, sent = self.f, [], [], []
         plan, n = f.learned.sheet.x[f.learned.ship][f.rows], f.after.stock.shape[1]
         k = min(8, n) - 1
         total = lambda x, rows: count(x[rows][:, :k + 1].sum())
-        for d in f.different["forecast"]:
+        leaning = [d for d in f.different["forecast"] if d.open]
+        if not leaning:
+            return None
+        for d in leaning:
             c = f.ahead_chart(d.rows)
             if self.later:
                 c["later"] = nice(self.later["stock"][d.rows][:, :n].sum(axis=0))
             words.append((c["brains"][k] / c["plan"][k] - 1, d.who, k + 1))
-            parts.append(f"<h3>{escape(d.who)}</h3>" + self.chart(c | dict(title=f"Stock of {d.who}")))
-        for who, rows in [(d.who, d.rows) for d in f.different["forecast"]] + [("Everything", np.arange(len(f.item)))]:
+            parts.append(f"<h3>{escape(str(d.who))}</h3>" + self.chart(c | dict(title=f"Stock of {d.who}")))
+        for who, rows in [(d.who, d.rows) for d in leaning] + [("Everything", np.arange(len(f.item)))]:
             sent.append([who, total(plan, rows), total(f.after.sent, rows), *([total(self.later["sent"], rows)] if self.later else [])])
         change, who, k = max(words, key=lambda w: abs(w[0]))
-        text = f"In {k} {f.week}s there will be about {percent(abs(change))} {'more' if change > 0 else 'less'} {str(who).lower()} in the stores than the plan says."
-        return text, "<p>The plan believes its own forecast, so it expects the stock to be back to normal soon. The brains use a better forecast for what customers will buy, and let the plan send what it would send.</p>" + "".join(parts) + f"<h3>Shipments to the stores in the next {k} {f.week}s</h3>" + \
+        text = f"In {k} {f.week}s there will be about {percent(abs(change))} {'more' if change > 0 else 'less'} {lower(who)} in the stores than the plan says."
+        return text, "", "<p>The plan believes its own forecast, so it expects the stock to be back to normal soon. The brains use a better forecast for what customers will buy, and let the plan send what it would send.</p>" + "".join(parts) + f"<h3>Shipments to the stores in the next {k} {f.week}s</h3>" + \
             table(["", "The plan", "The brains", *(["What happened"] if self.later else [])], sent) + ("<p class=quiet>What happened later is known because this company is made up. The brains did not see it.</p>" if self.later else "")
-
-    def late(self):
-        f, found = self.f, self.f.different["late"]
-        c, planned = f.surprise_chart()
-        slow = listed(sorted(d.who for d in found))
-        by = np.mean([d.value for d in found])
-        first, last = c["lines"][0], c["lines"][-1]
-        return f"Trucks to {slow} take {'a ' + f.week if abs(by - 1) < .2 else f'{by:.1f} {f.week}s'} longer than the plan counts on.", \
-            f"<p>The list of shipments says so, and the stock itself says the same. When less is sold than expected, the stock stays too high until the next plan sends less and that truck arrives. " + (f"The plan counts on {planned} {f.week}{'s' if planned > 1 else ''} for both {first['name']} and {last['name']}. " if planned else "") + \
-            f"In {first['name']} it takes {first['weeks']} {f.week}s until the surplus is gone, and in {last['name']} {last['weeks']}.</p>" + self.chart(c, "How many pieces too many are in stock, for each piece that was not sold. It grows at first, because the next trucks are already on their way.")
-
-    def safety(self):
-        c, table, served = self.f.safety_chart()
-        best, now = table.loc[WAYS[2]], c["now"]
-        return f"{best.stock:.1f} {self.f.week}s of stock in the stores could serve {percent(best.served)} of what customers want. Now there are {now[0]:.1f} {self.f.week}s, for {percent(now[1] / 100, 1).replace('100.0', '100')}.", \
-            f"<p>For that, set each safety stock by how far off the forecast of that item in that store usually is, and leave out what is always too high or too low. The three dots are three ways to set it that all aim for {percent(GOAL)}. They were set on the first part of the past, and this is how they did on the last part.</p>" + self.chart(c, "How much of what customers want they get, against the stock that it takes.") + \
-            f"<p>All of this counts on a warehouse that has enough. With the shortage above in it, the stock of now served {percent(served)}, and {best.stock:.1f} {self.f.week}s would have served {percent(best.short)}.</p>"
 
     def matters(self):
         c = self.f.tornado_chart()
         first = [r["name"][0].lower() + r["name"][1:] for r in c["rows"][:2]]
-        return f"Empty shelves depend most on {first[0]}, and then on {first[1]}.", "<p>One thing is changed at a time, and the past is played again. The longer the bar, the more it matters.</p>" + self.chart(c, f"How often shelves would have been empty. With nothing changed it comes out at {c['now']:.1f}%.")
+        return f"Empty shelves depend most on {first[0]}, and then on {first[1]}.", "", "<p>One thing is changed at a time, and the past is played again. The longer the bar, the more it matters.</p>" + self.chart(c, f"How often shelves would have been empty. With nothing changed it comes out at {c['now']:.1f}%.")
+
+    # If you want more
 
     def rules(self):
         f = self.f
@@ -291,25 +294,40 @@ class Page:
         blocks = "".join(f"<h3>{escape(k[0].upper() + k[1:])}</h3><ul>{''.join(f'<li>{escape(x)}</li>' for x in v)}</ul>" for k, v in said.items() if k != "stock")
         c = f.plan_chart()
         cells = (f.learned.until() * 3).sum()
-        return "How this DRP system works, in plain words.", f"<p>Nobody told the brains. They tried the usual building blocks until these wrote the same plan again. {'All' if min(redone.values()) > .9995 else percent(min(redone.values()), 1) + ' of the'} {count(cells)} numbers are the same.</p><p><code>{escape(said['stock'][0])}</code></p>{blocks}<h3>{escape(c['title'])}</h3>" + self.chart(c)
+        return "How this DRP system works, in plain words", "", f"<p>Nobody told the brains. They tried the usual building blocks until these wrote the same plan again. {'All' if min(redone.values()) > .9995 else percent(min(redone.values()), 1) + ' of the'} {count(cells)} numbers are the same.</p><p><code>{escape(said['stock'][0])}</code></p>{blocks}<h3>{escape(c['title'])}</h3>" + self.chart(c)
+
+    def mistakes(self):
+        d = self.f.doubts
+        if not len(d):
+            return "No mistakes were found in the lists.", "", "<p>Every list was checked against itself, against the other files and against what really happened.</p>"
+        say = lambda v: "" if v is None or v != v else f"{v:g}" if isinstance(v, float) else str(v)
+        return f"{len(d)} mistake{'s' if len(d) > 1 else ''} in the lists {'were' if len(d) > 1 else 'was'} left out before anything used {'them' if len(d) > 1 else 'it'}.", "", "<p>Your files are not changed. The brains work with a copy, and put it right in there if they are sure. Please correct the list itself.</p>" + \
+            table(["List", "About", "Column", "It says", "Should be", "Why"], [[r.file, r.about, r.column, say(r.value) or "nothing", say(r.better) or "?", r.why[0].upper() + r.why[1:] + "."] for r in d.itertuples()], [5])
 
     def trust(self, truth):
-        from page import table
         f, real = self.f, really(self.f.past, self.f.now)
         a, b = f.now.summary(), real.summary()
         rows = [["Shelves empty", percent(a["empty"], 1), percent(b["empty"], 1)], ["Customers got what they wanted", percent(a["served"], 1), percent(b["served"], 1)], [f"Stock, in {f.week}s of sales", f"{a['stock']:.2f}", f"{b['stock']:.2f}"]]
-        return "How far can you trust this page?", "<p>The brains first play the past again with nothing changed. If that does not come out as it really was, nothing else here counts.</p>" + table(["", "Played", "Really"], rows) + (f"<p>This company is made up, so the truth is known: {escape(truth)}</p>" if truth else "")
+        return "How far can you trust this page?", "", "<p>The brains first play the past again with nothing changed. If that does not come out as it really was, nothing else here counts.</p>" + table(["", "Played", "Really"], rows) + (f"<p>This company is made up, so the truth is known: {escape(truth)}</p>" if truth else "")
 
     def make(self, title, about, truth=""):
-        from page import STYLE
-        f, lines = self.f, [self.empty()]
-        lines += [self.forecast(), self.ahead()] if f.different["forecast"] else []
-        lines += [self.late()] if f.different["late"] else []
-        lines += [self.safety(), self.matters(), self.rules()]
-        fold = lambda text, inside, open_=False: f"<details{' open' if open_ else ''}><summary>{escape(text)}</summary><div class=more>{inside}</div></details>"
-        body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>{''.join(fold(*x, i == 0) for i, x in enumerate(lines))}<h2>If you want more</h2>{fold(*self.trust(truth))}"
-        inside = json.dumps(self.charts, default=float).replace("</", "<\\/")
-        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{STYLE}{MORE_STYLE}</style></head><body><main>{body}</main><script type=application/json id=data>{inside}</script><script>{SCRIPT}</script></body></html>"
+        fold = lambda text, tag, inside, open_=False: f"<details{' open' if open_ else ''}><summary>{escape(text)}{f'<span class=tag>{escape(tag)}</span>' if tag else ''}</summary><div class=more>{inside}</div></details>"
+        part = lambda name, lines: f"<h2>{escape(name)}</h2>" + "".join(fold(*x) for x in lines if x) if any(lines) else ""
+        body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>" + part("What changed", self.changes() if self.runs else []) + part("What to do", self.to_do() + self.followed()) + \
+            part("What is going on", [self.empty(), self.ahead(), self.relation(), self.matters()])
+        body += f"<h2>Look for yourself</h2><details open><summary>Filter and cut all the numbers in any way the files know</summary><div class=more>{self.chart(self.f.everything()).replace('class=chart', 'class=" chart explore"'.replace(' chart', 'chart'))}</div></details>"
+        body += part("If you want more", [self.mistakes(), self.rules(), self.trust(truth)])
+        inside = json.dumps(self.charts, default=float, separators=(",", ":")).replace("</", "<\\/")
+        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{STYLE}{MORE_STYLE}</style></head><body><main>{body}</main><script type=application/json id=data>{inside}</script><script>{script(CHARTS)}</script></body></html>"
+
+
+def text(files):
+    """As if they were read from .csv files."""
+    return {k: t.astype(str).replace({"nan": None, "NaT": None}) for k, t in files.items()}
+
+
+# What happens to the company while time moves on: somebody puts the forecast of one family right, trucks to another store become late, and one item suddenly sells twice as much
+STORY = ((-14, "forecast", "Paper", 1.24), (-5, "late", 6, 1), (-2, "sales", 30, 2.))
 
 
 def main():
@@ -317,19 +335,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("system", choices=list(SYSTEMS), nargs="?", default="cover")
     parser.add_argument("--seed", type=int, default=8, help="another number makes another company of the same kind")
+    parser.add_argument("--still", action="store_true", help="nothing changes while time moves on")
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
-    company = Company(args.system, args.seed)
-    f = Findings({k: t.astype(str).replace({"nan": None, "NaT": None}) for k, t in company.files(hide=False).items()})
+    folder, changes = args.out / args.system.replace(" ", "-"), () if args.still else STORY
+    folder.mkdir(parents=True, exist_ok=True)
+    runs = []
+    for now in (-4, -1):                                                                    # what the brains thought a month ago and a week ago
+        run = Findings(text(Company(args.system, args.seed, now=now, changes=changes).files(hide=False)), full=False, used=runs[-1].used if runs else None).run()
+        run.save(folder / "runs")
+        runs.append(run)
+    company = Company(args.system, args.seed, changes=changes)
+    files = text(company.files(hide=False))
+    if not args.still:                                                                      # somebody makes two mistakes in the list of items
+        t = files["items"]
+        line = t.index[t["item"] == "1084"][0]
+        t.loc[line, "case"] = str(int(t.loc[line, "case"]) * 10) if "case" in t else None
+        files["items"] = pd.concat([t, t[t["item"] == "1147"]], ignore_index=True)
+    f = Findings(files, used=runs[-1].used)
+    f.run().save(folder / "runs")
     kept = company.system.times[0]
     mine = np.array([(int(i) - 1000) // 7 * len(company.region) + int(p[1:]) - 1 for i, p in zip(f.item, f.place)])
     later = {k: np.array([w[k] for w in company.past[kept:]]).T[mine] for k in ("stock", "sent")}
     late = [f"S{k + 1:02d}" for k in np.flatnonzero(company.late)]
-    truth = f"the forecast of {FAMILIES[company.high].lower()} is {lean_words(company.wrong[company.high])}, that of {FAMILIES[company.low].lower()} is {lean_words(company.wrong[company.low])}, " + (f"trucks to {listed(late)} take a {f.week} longer, " if late else "") + \
-        f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s."
-    page = Page(f, later).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.past.dates[-1] + (f.learned.sheet.dates[0] - f.past.dates[-1]) - pd.Timedelta(days=1):%d %b %Y}.", truth)
-    folder = args.out / args.system.replace(" ", "-")
-    folder.mkdir(parents=True, exist_ok=True)
+    truth = f"the forecast of {FAMILIES[company.high].lower()} is {lean_words(company.wrong[company.high])}, that of {FAMILIES[company.low].lower()} {'was' if changes else 'is'} {lean_words(company.wrong[company.low])}{' until 23 February' if changes else ''}, " + (f"trucks to {listed(late)} take a {f.week} longer, " if late else "") + \
+        f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s." + (" Since 27 April, trucks to S07 are a week late too. Item 1210 sells twice as much since 18 May. And two mistakes were put in the list of items." if changes else "")
+    page = Page(f, runs, later).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
     (folder / "page.html").write_text(page)
     print(f"Open {folder / 'page.html'}")
 

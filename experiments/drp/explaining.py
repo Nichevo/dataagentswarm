@@ -40,6 +40,7 @@ class Different:
     rest: float                                         # the same number for all others
     again: float                                        # and for the half of the items that it was not found on
     rows: np.ndarray
+    open: bool = True                                   # is it still so?
 
 
 def labels_of(data, learned):
@@ -60,8 +61,8 @@ def measures(learned, past):
         return out
 
     soon = pd.DataFrame(past.wanted[:, ::-1].T).rolling(4, min_periods=1).mean().to_numpy().T[:, ::-1]                # sales of the weeks to come
-    there = trips["arrived"].notna().to_numpy()
-    longer = (trips["arrived"] - trips["left"]).to_numpy() - takes[trips["row"]]
+    longer = (trips["arrived"].fillna(shape[1]) - trips["left"]).to_numpy() - takes[trips["row"]]
+    there = trips["arrived"].notna().to_numpy() | (longer > 0)                                  # one that should have been there by now is late, even if nobody knows yet by how much
     return {"forecast": (past.forecast, past.wanted), "cover": (past.stock, soon), "sent": (by_week(trips["sent"].to_numpy(float)), by_week(trips["asked"].to_numpy(float))),
             "late": (by_week(longer, there), by_week(1., there)), "empty": (1. * ((past.stock <= 0) & (past.wanted > 0)), 1. * (past.wanted > 0))}
 
@@ -89,6 +90,12 @@ def who_and_when(name, top, bottom, labels, item, most=8, shortest=3):
         t, w = t[w > 0], w[w > 0]
         middle = np.argsort(t / w)[len(t) // 4:-(len(t) // 4)]
         return t[middle].sum() / w[middle].sum()
+
+    def over(t, w, first, end, middle):
+        """Is it no longer so, or was it not so at first? Then the weeks outside the stretch are closer to what is typical than to the weeks inside."""
+        inside = (t[end] - t[first]) / max(w[end] - w[first], 1e-9)
+        ends_ = [(t[i] - t[j]) / (w[i] - w[j]) for i, j, n in ((first, 0, first), (weeks, end, weeks - end)) if n >= shortest and w[i] > w[j]]
+        return any(abs(x - middle) < .4 * abs(inside - middle) for x in ends_)
 
     def nearest(here, others, middle):
         """How far it is from the nearest of the two. 0 if it lies between them."""
@@ -125,7 +132,8 @@ def who_and_when(name, top, bottom, labels, item, most=8, shortest=3):
                 apart = np.where(use, nearest(inside / np.maximum(under, 1e-9), (total - inside) / np.maximum(below - under, 1e-9), middle), 0)
                 gain = under * (below - under) / below * apart ** 2
                 k = int(np.argmax(gain))
-                k = always if gain[k] < 1.5 * gain[always] else k                           # always is simpler than sometimes
+                if gain[k] < 1.5 * gain[always] and not over(t, w, a[k], b[k], middle):         # always is simpler than sometimes
+                    k = always
                 if gain[k] > best[0]:
                     best = gain[k], label, g, a[k], b[k]
         if len(best) == 1:
@@ -146,7 +154,7 @@ def who_and_when(name, top, bottom, labels, item, most=8, shortest=3):
         if np.sign(again - others) != np.sign(here - rest) or abs(again - others) < max(worth, .25 * abs(here - rest)) or clear < CLEAR or apart < worth:
             no.add((label, g))
             continue
-        out.append(Different(name, label, g, int(first), int(end - 1), float(value), float(middle or usual), float(again), np.flatnonzero(mine)))
+        out.append(Different(name, label, g, int(first), int(end - 1), float(value), float(middle or usual), float(again), np.flatnonzero(mine), bool(end >= weeks - 1 or not bottom[mine][:, end:].any())))
         cells = np.ix_(mine, stretch)
         top[cells] = top[cells] * middle / value if value > 0 and end - first == weeks else middle * bottom[cells]
     return out
@@ -295,12 +303,12 @@ def why_empty(learned, past, lean):
 
     The brains play the past again with every combination of the causes taken away. What a cause adds, on average over every order in which
     they can be taken away, is its share. So the shares add up to all empty shelves. `lean` is what the forecast of each row has to be
-    multiplied by. Returns a table of rows and weeks for each cause, and the same share of empty shelves for each combination.
+    multiplied by, and it can be different for each week. Returns a table of rows and weeks for each cause, and the same share of empty shelves for each combination.
     """
     names, played = [c for c in CAUSES if c != "rest"], {}
     for many in range(len(names) + 1):
         for gone in combinations(names, many):
-            p = replay(learned, past, short=0. if "short" in gone else 1., late=0. if "late" in gone else 1., error=0. if "error" in gone else 1., forecast=lean[:, None] if "lean" in gone else 1.)
+            p = replay(learned, past, short=0. if "short" in gone else 1., late=0. if "late" in gone else 1., error=0. if "error" in gone else 1., forecast=lean if "lean" in gone else 1.)
             played[frozenset(gone)] = ((p.stock <= 0) & (p.wanted > 0)).astype(float)
     n, out = len(names), {}
     for c in names:

@@ -18,6 +18,8 @@ from connecting import Data
 from planning import earlier
 from replaying import Played
 
+CLEARLY_BETTER = .9
+
 
 def with_wanted(data, past):
     """The same files, but with what customers would have bought where the shelf was empty."""
@@ -33,11 +35,17 @@ def with_wanted(data, past):
     return out
 
 
-def forecasts(data, found, learned, past, memory=None):
-    """Every forecast of sales for the weeks of the plan, how good each one was, and which one to use. Rows are items and places."""
+def forecasts(data, found, learned, past, memory=None, used=None, over=()):
+    """Every forecast of sales for the weeks of the plan, how good each one was, and which one to use. Rows are items and places.
+
+    The one in the files has the job, and its usual lean is taken out if that helps. `used` is the one of last time. Another one only gets the
+    job if it is clearly better, or the numbers would jump up and down each week for next to nothing. `over` are leans that somebody has put
+    right since, so what was before that does not count any more.
+    """
     rows, weeks = learned.rules["sells"][0], len(learned.sheet.dates)
     n, given, full = past.names["sold"], past.names["forecast"], with_wanted(data, past)
-    line_up = lambda table: table.T.reindex(pd.MultiIndex.from_frame(past.things)).to_numpy() if past.things.shape[1] > 1 else table.T.reindex(past.things.iloc[:, 0]).to_numpy()
+    mine = pd.MultiIndex.from_frame(past.things) if past.things.shape[1] > 1 else pd.Index(past.things.iloc[:, 0])
+    line_up = lambda table: table.T.reindex(mine).to_numpy()
     step = data.tables[n.table].step
     ask = Forecaster(full, found, memory, ahead=round(min(weeks, 13 if step < 28 else 6) * step) + 3)
     own = line_up(ask.answer(full, n))
@@ -49,14 +57,19 @@ def forecasts(data, found, learned, past, memory=None):
         theirs = learned.sheet.x[learned.expected][rows]
         y, x = full.wide(n).dropna(how="all").tail(26), data.wide(given)
         there = could_go_out(data, found, n, y)
+        counts = pd.DataFrame(True, past.dates, mine)
+        for d in over:
+            counts.iloc[:d.last + 1, d.rows] = False
+        there &= counts.reindex(index=there.index, columns=there.columns, fill_value=True)
         lean = pd.Series(usual_lean(x.reindex(index=y.index, columns=y.columns).where(there).fillna(0), y.where(there).fillna(0), ask.groupings(full, n, y))[1], y.columns)
         lean = line_up(lean.to_frame().T)[:, 0]
         out = {"given": theirs, "corrected": theirs * lean[:, None], "their own": own, BOTH: (theirs * lean[:, None] + own) / 2}
         table = marks(tables).set_index("forecast")
-        best = "given"
-        for name in list(out)[1:]:
-            if table.loc[name, "off"] < .98 * table.loc[best, "off"]:
-                best = name
+        off = lambda name: table.loc[name, "off"]
+        best = used if used in out else "corrected" if off("corrected") < .98 * off("given") else "given"
+        other = min(out, key=off)
+        if off(other) < CLEARLY_BETTER * off(best):
+            best = other
         return out, best, tables, steps, lean
     return out, "their own", None, None, None
 
