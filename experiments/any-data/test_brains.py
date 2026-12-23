@@ -2,11 +2,11 @@
 
     python test_brains.py --seeds 1 2 3 4 5
 
-Five made-up businesses, each tried in four ways:
+Six made-up businesses, each tried in four ways:
 
     plain      file and column names hidden, rows and columns shuffled, dates written in different ways
     messy      also wide tables with dates or things as headings, a file split by year, total rows,
-               row numbers, notes, an empty column, and commas in large numbers
+               row numbers, notes, an empty column, commas and dollar signs in numbers, and times after dates
     short      as plain, but with only the last six months of history
     one less   each file taken away in turn
 
@@ -23,10 +23,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import AHEAD, Forecaster, how_long, late_by, stages
+from answering import AHEAD, Forecaster, how_long, late_by
 from businesses import BUSINESSES, KEPT_BACK, TODAY
 from connecting import Data, connect
-from reading import read
+from reading import read, stages
 
 warnings.filterwarnings("ignore")
 READS_AS = dict(start="when", stage="when", end="when", due="ahead", id="ignore")
@@ -67,6 +67,7 @@ def disguise(files, rng, way):
     wide_things = rng.choice([n for n in series if len(numbers(n)) == 1 and len(only(n, "thing")) == 1 and shared(n) and n != wide_dates]) if messy else None
     rest = [n for n in series if n not in (wide_dates, wide_things) and only(n, "thing")]
     split, totals = rng.choice(rest, 2, replace=False) if messy else (None, None)
+    dollars = rng.choice([n for n in series if n not in (wide_dates, wide_things)]) if messy else None
 
     for name, (rows, kinds) in files.items():
         rows = visible(rows, kinds)
@@ -82,8 +83,11 @@ def disguise(files, rng, way):
         for c in rows:
             if pd.api.types.is_datetime64_any_dtype(rows[c]):
                 text[c] = rows[c].dt.strftime(form)
+                if messy and "start" in kinds.values():
+                    clock = pd.Series([f" {h:02d}:{m:02d}" for h, m in zip(rng.integers(24, size=len(rows)), rng.integers(60, size=len(rows)))], rows.index)
+                    text[c] = text[c] + clock
             elif messy and kinds[c] in ("amount", "level", "ahead", "fixed", "moved"):
-                text[c] = rows[c].map(lambda v: "" if pd.isna(v) else f"{v:,.10g}")
+                text[c] = rows[c].map(lambda v: "" if pd.isna(v) else f"{'$' if name == dollars else ''}{v:,.10g}")
             else:
                 text[c] = rows[c].map(lambda v: "" if pd.isna(v) else f"{v:.10g}" if isinstance(v, float) else str(v))
         hidden = {c: code() for c in text}
@@ -145,16 +149,17 @@ def marked(files, truth, shown, key):
                 wrong.append(f"{name}.{c}: {got}, not {want}")
 
     here = {key[t.name][0] for t in tables}
-    base = lambda text: text.split(" by ")[0]
     claims = {("in and out", real(level), *sorted(at(n) for n, _ in flows)) for level, (flows, _) in found["balance"].items()}
     claims |= {("goes into", real(x), real(y)) for y, (x, _) in found["mix"].items()}
     claims |= {("plan for", real(p), real(y)) for y, p in found["plan"].items()}
-    drivers = {(real(d), at(y)) for y, ds in found["driver"].items() for _, _, d in ds}
-    known = [t for t in truth if all(base(x).split(".")[0] in here for x in t[1:])]
-    right = {(t[0], t[1], *sorted(map(base, t[2:]))) if t[0] == "in and out" else t for t in known if t[0] != "moves"}
-    movers = {t[1] for t in truth if t[0] == "moves"}
-    missed = sorted(right - claims) + [t for t in known if t[0] == "moves" and t[1:] not in drivers]
-    false = sorted(claims - right) + sorted({d for d, _ in drivers} - movers)
+    claims |= {("moves", real(d), at(y)) for y, ds in found["driver"].items() for _, _, d in ds}
+    linked = any(t.shape == "links" for t in tables)
+    known = [t for t in truth if t[0] != "also" and all(x.split(".")[0] in here for x in t[1:]) and (linked or t[0] != "goes into")]
+    right = {(t[0], t[1], *sorted(t[2:])) for t in known}
+    also = {(t[1], t[2], x) for t in truth if t[0] == "also" for x in t[3:]}
+    missed = sorted(right - claims)
+    unclear = [t for t in missed if t[0] == "goes into"][:len(found["ask"])]
+    false = sorted(t for t in claims - right if (*t[:2], t[2].split(".")[0]) not in also)
 
     full, ask, nexts, waits = after_today(files, key, data), Forecaster(data, found), {}, {}
     for n in data.numbers("amount", "level"):
@@ -166,8 +171,10 @@ def marked(files, truth, shown, key):
             tool, tools, now = how_long(data, t.name)
             off = {k: late_by(full.tables[t.name], now, today, v(now, today)).mean() for k, v in tools.items()}
             waits[key[t.name][0]] = dict(tool=plain(tool), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
-    return dict(columns=columns, wrong=wrong, asked=asked, connections=len(known), missed=[" ".join(m) for m in missed],
-                false=[f if isinstance(f, str) else " ".join(f) for f in false], next=nexts, wait=waits)
+    words = lambda some: [" ".join(x) for x in some]
+    return dict(columns=dict(total=columns, asked=asked, wrong=wrong),
+                connections=dict(total=len(known), asked=words(unclear), missed=words(t for t in missed if t not in unclear), false=words(false)),
+                next=nexts, wait=waits)
 
 
 def one(job):
@@ -200,20 +207,37 @@ def main():
 
 def summarise(results):
     mean = lambda x: float(np.mean(list(x)))
+
+    def right(runs, what):
+        """Such as "160 of 165, 2 asked"."""
+        total, bad = sum(r[what]["total"] for r in runs), {k: sum(len(r[what].get(k, [])) for r in runs) for k in ("asked", "wrong", "missed")}
+        return f"{total - sum(bad.values())} of {total}" + (f", {bad['asked']} asked" if bad["asked"] else "")
+
+    def table(head, rows):
+        width = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
+        print("\n".join("  ".join(x.ljust(w) if i == 0 else x.rjust(w) for i, (x, w) in enumerate(zip(r, width))) for r in [head, *rows]))
+
     for way in [w for w in results if w != "one less"]:
-        print(f"\n{way}\n{'':11s}{'columns right':>15s}{'asked':>7s}{'connections':>13s}{'false':>7s}{'miss, simple':>14s}{'brains':>8s}{'days off, promise':>19s}{'usual':>7s}{'brains':>8s}")
+        rows = []
         for name, runs in results[way].items():
             r = list(runs.values())
-            n = sum(x["columns"] for x in r)
-            waits = [w for x in r for w in x["wait"].values()]
+            nexts, waits = [v for x in r for v in x["next"].values()], [w for x in r for w in x["wait"].values()]
             promised = [w["promised"] for w in waits if w["promised"] is not None]
-            print(f"{name:11s}{n - sum(len(x['wrong']) + len(x['asked']) for x in r):>8d} of {n:<4d}{sum(len(x['asked']) for x in r):>6d}"
-                  f"{sum(x['connections'] - len(x['missed']) for x in r):>8d} of {sum(x['connections'] for x in r):<3d}{sum(len(x['false']) for x in r):>5d}"
-                  f"{100 * mean(v['simple'] for x in r for v in x['next'].values()):>13.1f}%{100 * mean(v['miss'] for x in r for v in x['next'].values()):>7.1f}%"
-                  f"{mean(promised) if promised else np.nan:>18.1f}{mean(w['usual'] for w in waits):>8.1f}{mean(w['days_off'] for w in waits):>8.1f}" + ("   (kept back)" if name in KEPT_BACK else ""))
-    if "one less" in results:
-        runs = [(name, gone, x, results["plain"][name][seed]) for name, seeds in results["one less"].items() for seed, r in seeds.items() for gone, x in r.items()] if "plain" in results else []
-        print(f"\none less: {len(runs)} runs finished")
+            rows.append([name, right(r, "columns"), right(r, "connections"), str(sum(len(x["connections"]["false"]) for x in r)),
+                         f"{100 * mean(v['simple'] for v in nexts):.1f}%", f"{100 * mean(v['miss'] for v in nexts):.1f}%",
+                         f"{mean(promised):.1f}" if promised else "", f"{mean(w['usual'] for w in waits):.1f}", f"{mean(w['days_off'] for w in waits):.1f}"])
+        print(f"\n{way}")
+        table(["", "columns right", "connections found", "false", "miss: simple", "brains", "days off: promise", "usual", "brains"], rows)
+
+    if "one less" in results and "plain" in results:
+        rows = []
+        for name, seeds in results["one less"].items():
+            runs = [(x, results["plain"][name][seed]) for seed, gone in seeds.items() for x in gone.values()]
+            pairs = [(x["next"][k]["miss"], full["next"][k]["miss"]) for x, full in runs for k in x["next"] if k in full["next"]]
+            rows.append([name, str(len(runs)), right([x for x, _ in runs], "connections"), str(sum(len(x["connections"]["false"]) for x, _ in runs)),
+                         f"{100 * mean(b for _, b in pairs):.1f}%", f"{100 * mean(a for a, _ in pairs):.1f}%", f"{sum(abs(a - b) < 1e-9 for a, b in pairs)} of {len(pairs)}"])
+        print("\none less")
+        table(["", "runs", "connections found", "false", "miss: all files", "one less", "answers unchanged"], rows)
 
 
 if __name__ == "__main__":

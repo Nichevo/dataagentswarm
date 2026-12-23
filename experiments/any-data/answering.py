@@ -9,7 +9,8 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from connecting import Data, learn_mix, unusual
+from connecting import Data, learn_mix
+from reading import stages
 
 AHEAD, MONTH = 84, 28                           # days
 CLEARLY = .98                                   # a new tool must cut the miss by at least 2%
@@ -36,8 +37,7 @@ def as_at(data, day):
             real = t.columns("amount", "level")
             rows = rows[done] if not t.columns("ahead") else rows.assign(**{c: rows[c].where(done) for c in real})
         elif t.shape == "events":
-            start = min(when, key=lambda c: rows[c].median())
-            rows = rows[rows[start] <= day]
+            rows = rows[rows[stages(t)[0]] <= day]
             rows = rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when})
         tables.append(replace(t, rows=rows))
     past = object.__new__(Data)
@@ -46,11 +46,6 @@ def as_at(data, day):
 
 
 # How long will it take?
-
-def stages(t):
-    """The real dates of an event table, from first to last."""
-    return sorted(t.columns("when"), key=lambda c: (t.rows[c] - t.rows[t.columns("when")[0]]).median())
-
 
 def left_to_run(past, so_far):
     """The middle past duration, among those that lasted longer than this one already has."""
@@ -140,7 +135,7 @@ def pattern(y, dates):
     step = (y.index[-1] - y.index[0]).days / max(len(y) - 1, 1)
     week = lambda d: np.ones((len(d), y.shape[1]))
     if step < 2:
-        days = (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).fillna(1).to_numpy()
+        days = (y.groupby(y.index.dayofweek).mean() / y.mean().replace(0, np.nan)).reindex(range(7)).fillna(1).to_numpy()
         week = lambda d: days[d.dayofweek]
     year = round(364 / step)
     if len(y) < 1.5 * year:
@@ -201,12 +196,13 @@ class Forecaster:
         return tools
 
     def dates(self, data, n, days=AHEAD):
-        step, day = data.tables[n.table].step, self.history(data, n).index[-1]
-        out = []
+        step, past = data.tables[n.table].step, self.history(data, n).index
+        day, out = past[-1], []
         while next_date(next_date(day, step), step) - pd.Timedelta(days=1) <= data.today + pd.Timedelta(days=days):
             day = next_date(day, step)
             out.append(day)
-        return pd.DatetimeIndex(out)
+        out = pd.DatetimeIndex(out)
+        return out[out.dayofweek.isin(past.dayofweek)] if step < 2 else out         # leave out the days it is always closed
 
     def from_plan(self, data, n, y, dates):
         """The plan, times the usual ratio of real to planned. A monthly plan is shared out over the days or weeks in it."""
@@ -327,4 +323,4 @@ class Forecaster:
         elif step < MONTH:
             blocks = np.arange(len(forecast)) // round(MONTH / step)
             forecast, real = forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
-        return np.abs(forecast - real).to_numpy().sum() / max(np.abs(real).to_numpy().sum(), 1e-9)
+        return np.nansum(np.abs(forecast - real)) / max(np.nansum(np.abs(real)), 1e-9)

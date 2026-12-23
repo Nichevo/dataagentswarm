@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import nnls
 
-from reading import same_things
+from reading import same_things, yearly
 
 
 @dataclass(frozen=True)
@@ -117,7 +117,7 @@ def in_and_out(data, level):
                 break
             keep.pop(int(np.argmax(trials)))
             score = max(trials)
-        if score > best[0] + 1e-6:
+        if score > best[0] + 1e-6 and len(y) >= 10 * len(keep):       # with little to go on, enough numbers can explain anything
             sizes = np.linalg.lstsq(x[:, keep], y, rcond=None)[0]
             best = score, [(others[i], float(s)) for i, s in zip(keep, sizes)], (late, ahead)
     return best
@@ -184,9 +184,10 @@ def plan_for(data, plan):
 
 
 def unusual(x, step):
-    """How far each value is from its own surroundings, after taking out the days of the week."""
+    """How far each value is from its own surroundings, once the shape of the week and the year is taken out."""
     if step < 2:
         x = x / x.groupby(x.index.dayofweek).transform("mean").replace(0, np.nan) * x.mean()
+    x = x - yearly(x.index, x)
     return x - x.rolling(9, center=True, min_periods=5).mean()
 
 
@@ -213,8 +214,11 @@ def moves(data, driver, number):
 
 
 def connect(data):
-    """Everything that can be found, in the order that makes the next step easier."""
-    found = dict(balance={}, mix={}, plan={}, driver={})
+    """Everything that can be found, in the order that makes the next step easier.
+
+    `ask` holds the files of links that the numbers do not explain, so that a person can say what they are for.
+    """
+    found = dict(balance={}, mix={}, plan={}, driver={}, ask=[])
     for level in data.numbers("amount", "level"):
         share, flows, how = in_and_out(data, level)
         if share > .9:
@@ -228,6 +232,8 @@ def connect(data):
     for link in [t.name for t in data.tables.values() if t.shape == "links"]:
         if best := goes_into(data, link):
             found["mix"][best[2]] = best[1], best[3]
+        else:
+            found["ask"].append(link)
     for plan in data.numbers("ahead"):
         if best := plan_for(data, plan):
             found["plan"][best[1]] = plan

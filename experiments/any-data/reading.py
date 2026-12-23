@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 
 FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d %b %Y", "%b %Y", "%Y-%m")
+CLOCK = r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$"      # the time of day, after a date
+SIGNS = r"[,%$€£¥]"                             # found in and around numbers
 MOST = .98                                      # share of a column that must fit before it is believed
 
 
@@ -34,6 +36,12 @@ class Table:
 
     def columns(self, *kinds):
         return [c for c in self.rows if self.kind[c] in kinds]
+
+
+def stages(t):
+    """The real dates of an event table, from first to last."""
+    when = t.columns("when")
+    return sorted(when, key=lambda c: (t.rows[c] - t.rows[when[0]]).mean())
 
 
 def read_dates(text, share=MOST):
@@ -57,10 +65,10 @@ def read_column(raw):
     text = text[text != ""]
     if text.nunique() < 2:
         return "ignore", raw
-    dates = read_dates(text)
+    dates = read_dates(text.str.replace(CLOCK, "", regex=True))
     if dates is not None:
         return "when", dates.reindex(raw.index)
-    numbers = pd.to_numeric(text.str.replace(",", ""), errors="coerce")
+    numbers = pd.to_numeric(text.str.replace(SIGNS, "", regex=True), errors="coerce")
     if numbers.notna().mean() >= MOST:
         return "number", numbers.reindex(raw.index)
     mostly_new = text.nunique() > len(text) / 2             # order numbers, or notes
@@ -106,6 +114,9 @@ def find_codes(table, known):
         if len(values) >= 5 and any(len(values & things) >= .8 * len(values) for things in known):
             kind[c] = "thing"
     when = table.columns("when")
+    for c in table.columns("thing") if when else []:
+        if rows[c].is_unique:
+            kind[c] = "ignore"                  # next to a date, a label that never comes back is a reference
     if len(when) == 1:
         for c in numbers:
             key = when + table.columns("thing")
@@ -128,12 +139,28 @@ def drop_totals(table):
         table.rows = table.rows[~table.rows[c].isin(total)]
 
 
+def yearly(dates, values):
+    """The shape of the year in each column: one smooth wave. Flat if there is less than a year and a half to see it in."""
+    if (dates[-1] - dates[0]).days < 540:
+        return np.zeros(values.shape)
+    angle = 2 * np.pi * dates.dayofyear.to_numpy() / 365.25
+    wave = np.stack([np.ones(len(dates)), np.sin(angle), np.cos(angle)], axis=1)
+    fit = np.linalg.lstsq(wave, values.fillna(values.mean()).fillna(0).to_numpy(), rcond=None)[0]
+    return wave[:, 1:] @ fit[1:]
+
+
 def remembers(table, column):
-    """How much a number remembers, from 0 to 1. Around a smooth path, steps up and down cancel out. In a level they do not."""
-    wide = table.rows.pivot_table(column, table.columns("when"), table.columns("thing") or (lambda _: 0), "sum").sort_index()
-    if table.step < 2:                          # days: take out the days of the week first
+    """How much a number remembers, from 0 to 1, once the shape of the week and the year is taken out.
+
+    In an amount, steps up and down cancel out. In a level they do not.
+    """
+    rows = table.rows.dropna(subset=column)     # a plan in the same file may go on after today
+    wide = rows.pivot_table(column, table.columns("when"), table.columns("thing") or (lambda _: 0), "sum").sort_index()
+    if wide.isna().mean().mean() > .5:
+        return 0.                               # rows that only appear when something happens are amounts
+    if table.step < 2:
         wide = wide - wide.groupby(wide.index.dayofweek).transform("mean")
-    steps = wide.diff().iloc[1:]
+    steps = (wide - yearly(wide.index, wide)).diff().iloc[1:]
     twin = (steps * steps.shift()).sum().sum() / max((steps ** 2).sum().sum(), 1e-9)
     return float(np.clip(1 + 2 * twin, 0, 1))
 
@@ -189,9 +216,12 @@ def read(files):
     today = pd.Series(last).mode().min()
     for t in tables:
         if t.shape == "events":
+            first, *_ = stages(t)
             for c in t.columns("when"):
                 if last[t.name, c] > today:
                     t.kind[c] = "ahead"
+                elif c != first and t.rows[c].notna().all():
+                    t.unsure.add(c)             # nothing still to come, and nothing after today: did it happen, or is it a promise?
         elif t.shape == "series":
             for c in t.columns("number"):
                 if last[t.name, c] > today + pd.Timedelta(days=round(t.step) - 1):

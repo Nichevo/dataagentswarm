@@ -15,6 +15,9 @@ Each file comes with the truth about its columns, so the brains can be marked af
     ahead                       a plan, or anything else known in advance
     fixed, moved                belongs to one row, and adds up over rows
 
+and about its connections, which the brains should find. Those marked "also" are true in a roundabout
+way, such as promotions that move stock because they move sales. They are fine to find and fine to miss.
+
 The brains were written against the first three. The help desk and the bike hire were kept
 back until they were finished, and the farm was made after that.
 """
@@ -144,7 +147,8 @@ def shops(rng):
         "materials": (table(WEEK, dict(material=materials), kilos=used.round(1)), dict(when="when", material="thing", kilos="amount")),
         "exchange rate": (pd.DataFrame(dict(when=WEEK, euro=euro.round(4))), dict(when="when", euro="level")),
     }, [("in and out", "stock.on_hand", "sales.units", "deliveries.units at arrived"), ("goes into", "production.made", "materials.kilos"),
-        ("plan for", "production.planned", "production.made"), ("moves", "promotions.discount", "sales.units")]
+        ("plan for", "production.planned", "production.made"), ("moves", "promotions.discount", "sales.units"),
+        ("also", "moves", "promotions.discount", "stock", "deliveries", "production", "materials"), ("also", "goes into", "sales.units", "materials")]
 
 
 def clinic(rng):
@@ -182,7 +186,7 @@ def clinic(rng):
         "car park": (pd.DataFrame(dict(when=DAY, cars=parking)), dict(when="when", cars="amount")),
     }, [("in and out", "beds.occupied", "admissions.admitted", "admissions.discharged"), ("goes into", "operations.done", "supplies.used"),
         ("plan for", "operations.booked", "operations.done"), ("plan for", "yearly plan.expected", "admissions.admitted"),
-        ("moves", "flu.cases", "admissions.admitted")]
+        ("moves", "flu.cases", "admissions.admitted"), ("also", "moves", "flu.cases", "admissions", "beds"), ("also", "moves", "yearly plan.expected", "beds", "admissions")]
 
 
 def water(rng):
@@ -221,7 +225,7 @@ def water(rng):
         "chemicals": (table(WEEK, dict(chemical=chemicals), kilos=used.round(1)), dict(when="when", chemical="thing", kilos="amount")),
         "share price": (pd.DataFrame(dict(when=DAY, price=price.round(2))), dict(when="when", price="level")),
     }, [("in and out", "tanks.level", "zones.pumped", "zones.used"), ("goes into", "treated.volume", "chemicals.kilos"),
-        ("plan for", "upkeep.planned", "upkeep.real"), ("moves", "weather.warm", "zones.used")]
+        ("plan for", "upkeep.planned", "upkeep.real"), ("moves", "weather.warm", "zones.used"), ("also", "moves", "weather.warm", "zones", "tanks")]
 
 
 def help_desk(rng):
@@ -249,7 +253,8 @@ def help_desk(rng):
         "releases": (pd.DataFrame(dict(when=WEEK, releases=releases)), dict(when="when", releases="ahead")),
         "power price": (pd.DataFrame(dict(when=WEEK, price=price.round(4))), dict(when="when", price="level")),
     }, [("in and out", "open tickets.still_open", "tickets.count at opened", "tickets.count at closed"), ("goes into", "logins.logins", "requests.requests"),
-        ("plan for", "rota.rostered", "rota.worked"), ("moves", "releases.releases", "tickets.count at opened")]
+        ("plan for", "rota.rostered", "rota.worked"), ("moves", "releases.releases", "tickets.count at opened"),
+        ("also", "moves", "releases.releases", "tickets", "open tickets")]
 
 
 def bike_hire(rng):
@@ -286,7 +291,8 @@ def bike_hire(rng):
         "parts": (table(WEEK, dict(part=parts), used=used.round(1)), dict(when="when", part="thing", used="amount")),
         "weather": (pd.DataFrame(dict(when=DAY, rain=rain.round(1), petrol=petrol.round(3))), dict(when="when", rain="amount", petrol="level")),
     }, [("in and out", "bikes.at_close", "hires.taken", "hires.returned", "van moves.bikes", "van moves.bikes"),
-        ("goes into", "services.serviced", "parts.used"), ("plan for", "budget.hires", "hires.taken"), ("moves", "weather.rain", "hires.taken")]
+        ("goes into", "services.serviced", "parts.used"), ("plan for", "budget.hires", "hires.taken"), ("moves", "weather.rain", "hires.taken"),
+        ("also", "moves", "weather.rain", "hires", "bikes", "van moves"), ("also", "moves", "budget.hires", "hires", "bikes", "van moves")]
 
 
 def farm(rng):
