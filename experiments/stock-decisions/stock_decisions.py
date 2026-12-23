@@ -21,13 +21,12 @@ import numpy as np
 
 ITEMS, QUOTED, REVIEW = 200, 14, 7
 PAST, WARMUP, AHEAD = 730, 120, 730     # days
-SERVICE = .98                           # share of demand, in money, met from stock
+SERVICE = .98                           # share of units met from stock
 
 
 def make_items(rng):
     late = np.arange(ITEMS) % 2 == 1                      # every second item comes from the unreliable supplier
-    return dict(late=late, mean=np.exp(rng.normal(3, 1, ITEMS)), swing=rng.uniform(.4, 1.6, ITEMS),
-                cost=np.exp(rng.normal(1.5, .7, ITEMS)))
+    return dict(late=late, mean=np.exp(rng.normal(3, 1, ITEMS)), swing=rng.uniform(.4, 1.6, ITEMS))
 
 
 def lead_times(rng, late, orders, mean=19, spread=6.5):
@@ -65,25 +64,25 @@ def run(target, demand, lead, count_transit=True):
     return met, wanted, held / (days - WARMUP), on_the_way / (days - WARMUP)
 
 
-def service_and_stock(items, result):
+def service_and_stock(result):
     met, wanted, held, _ = result
-    return (met * items["cost"]).sum() / (wanted * items["cost"]).sum(), (held * items["cost"]).sum()
+    return met.sum() / wanted.sum(), held.sum()
 
 
-def tune(rule, items, world):
+def tune(rule, world):
     """The smallest setting of a rule's one dial that reaches the service level in this world."""
     low, high = 0., 12.
     for _ in range(16):
         middle = (low + high) / 2
-        service, _ = service_and_stock(items, run(rule(middle), *world))
+        service, _ = service_and_stock(run(rule(middle), *world))
         low, high = (low, middle) if service >= SERVICE else (middle, high)
     return high
 
 
-def optimiser(items, past, base, noise):
+def optimiser(past, base, noise):
     """Learn from the past what each extra bit of safety stock buys, item by item.
 
-    The dial is how much service a dollar of stock must bring in to be worth holding.
+    The dial is how much service each unit of stock must bring in to be worth holding.
     """
     grid = np.linspace(-.5, 6, 40)
     runs = [run(np.maximum(base + g * noise, 0), *past) for g in grid]
@@ -108,16 +107,16 @@ def one_dataset(seed):
         "quoted lead time, same weeks of cover for all": cover(QUOTED),
         "padded lead time, same weeks of cover for all": cover(slow),
         "typical lead time, safety stock from each item's own risk": lambda z: base + z * noise,
-        "typical lead time, safety stock optimised across items": optimiser(items, past, base, noise),
+        "typical lead time, safety stock optimised across items": optimiser(past, base, noise),
     }
     result = {}
     for name, rule in rules.items():
-        delivered, _ = service_and_stock(items, run(rule(tune(rule, items, past)), *unseen))
-        target = rule(tune(rule, items, unseen))
-        service, stock = service_and_stock(items, run(target, *unseen))
+        delivered, _ = service_and_stock(run(rule(tune(rule, past)), *unseen))
+        target = rule(tune(rule, unseen))
+        service, stock = service_and_stock(run(target, *unseen))
         result[name] = dict(service=100 * service, stock=stock, service_if_dial_set_on_past=100 * delivered)
         if "own risk" in name:                     # same targets, but forgetting what is already on its way
-            service, stock = service_and_stock(items, run(target, *unseen, count_transit=False))
+            service, stock = service_and_stock(run(target, *unseen, count_transit=False))
             result["same, but ignoring stock in transit"] = dict(service=100 * service, stock=stock)
 
     # What would a better deal with the late supplier be worth? Only that supplier's items change.
@@ -131,10 +130,8 @@ def one_dataset(seed):
         dev = np.where(late, before[1][late].std(), before[1][~late].std())
         n = np.sqrt((mean + REVIEW) * sd ** 2 + (a * dev) ** 2)
         rule = lambda z: a * (mean + REVIEW) + z * n
-        met, wanted, held, moving = run(rule(tune(rule, items, after)), *after)
-        cost = items["cost"] * late
-        worth[name] = dict(service=100 * (met * items["cost"]).sum() / (wanted * items["cost"]).sum(),
-                           on_shelf=(held * cost).sum(), in_transit=(moving * cost).sum())
+        met, wanted, held, moving = run(rule(tune(rule, after)), *after)
+        worth[name] = dict(service=100 * met.sum() / wanted.sum(), on_shelf=held[late].sum(), in_transit=moving[late].sum())
     return dict(planning_rules=result, late_supplier_deals=worth,
                 actual_lead_times=dict(steady_mean=past[1][~late].mean(), steady_9_in_10=np.quantile(past[1][~late], .9),
                                        late_mean=past[1][late].mean(), late_9_in_10=np.quantile(past[1][late], .9)))

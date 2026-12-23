@@ -99,6 +99,20 @@
     }
    ]
   },
+  "share_scarce_stock": {
+   "everyone_gets_70_percent": {
+    "units_sold": 52251.3,
+    "stores_and_items_with_no_stock": 0
+   },
+   "optimised_for_units_sold": {
+    "units_sold": 52097.7,
+    "stores_and_items_with_no_stock": 0
+   },
+   "biggest_stores_first": {
+    "units_sold": 49191.2,
+    "stores_and_items_with_no_stock": 531
+   }
+  },
   "explain_a_drop": {
    "stores_that_really_fell": [
     6,
@@ -219,6 +233,20 @@
      "extra_profit_percent": 0.0
     }
    ]
+  },
+  "share_scarce_stock": {
+   "everyone_gets_70_percent": {
+    "units_sold": 68568.8,
+    "stores_and_items_with_no_stock": 0
+   },
+   "optimised_for_units_sold": {
+    "units_sold": 68374.7,
+    "stores_and_items_with_no_stock": 0
+   },
+   "biggest_stores_first": {
+    "units_sold": 64628.0,
+    "stores_and_items_with_no_stock": 630
+   }
   },
   "explain_a_drop": {
    "stores_that_really_fell": [
@@ -341,6 +369,20 @@
     }
    ]
   },
+  "share_scarce_stock": {
+   "everyone_gets_70_percent": {
+    "units_sold": 76509.5,
+    "stores_and_items_with_no_stock": 0
+   },
+   "optimised_for_units_sold": {
+    "units_sold": 76286.6,
+    "stores_and_items_with_no_stock": 0
+   },
+   "biggest_stores_first": {
+    "units_sold": 71090.7,
+    "stores_and_items_with_no_stock": 551
+   }
+  },
   "explain_a_drop": {
    "stores_that_really_fell": [
     3,
@@ -462,6 +504,20 @@
     }
    ]
   },
+  "share_scarce_stock": {
+   "everyone_gets_70_percent": {
+    "units_sold": 122138.2,
+    "stores_and_items_with_no_stock": 0
+   },
+   "optimised_for_units_sold": {
+    "units_sold": 121947.2,
+    "stores_and_items_with_no_stock": 2
+   },
+   "biggest_stores_first": {
+    "units_sold": 112398.7,
+    "stores_and_items_with_no_stock": 579
+   }
+  },
   "explain_a_drop": {
    "stores_that_really_fell": [
     15,
@@ -582,6 +638,20 @@
      "extra_profit_percent": 0.0
     }
    ]
+  },
+  "share_scarce_stock": {
+   "everyone_gets_70_percent": {
+    "units_sold": 50998.3,
+    "stores_and_items_with_no_stock": 0
+   },
+   "optimised_for_units_sold": {
+    "units_sold": 50872.5,
+    "stores_and_items_with_no_stock": 0
+   },
+   "biggest_stores_first": {
+    "units_sold": 46670.3,
+    "stores_and_items_with_no_stock": 567
+   }
   },
   "explain_a_drop": {
    "stores_that_really_fell": [

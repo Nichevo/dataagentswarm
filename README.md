@@ -22,7 +22,9 @@ Read the full [design](docs/design.md).
 4. How much safety stock to hold
 5. What lead time to plan with
 
-It reads sales, stock on hand at each place, stock in transit, lead times, production plans and actuals, and raw materials, in weeks or months.
+It reads sales, stock on hand at each place, stock in transit, lead time targets with real shipping and arrival dates, production plans and actuals, and raw materials, in weeks or months. It also helps choose which items to make to stock and which to make to order.
+
+Costs and margins are optional. Everything works in units, weeks of stock and service without them.
 
 ## What the first tests showed
 
@@ -36,17 +38,19 @@ Each test used five made-up datasets.
 | Can it find bad data? | It found 802 of 808 hidden stockouts and the store with the unit mix-up every time |
 | Can it forecast? | 33.7% error after cleaning, against 49.9% for "same week last year". The best possible was 32.1% |
 | Can it explain? | It found all 10 stores with a lasting drop and sized it at 34% to 36%. The truth was 35% |
-| Can it optimise? | 13% more profit from the same buying budget, though 190 of 1,200 item and store pairs were left with no stock. Giving everyone a minimum fixed that for about 2% less profit |
 | Do objections help? | The reviewer sorted good objections from bad ones, but the overall error did not improve in this first test |
 
-**Making the five decisions** ([supply-chain](experiments/supply-chain) and [stock-decisions](experiments/stock-decisions))
+**Making the five decisions**, all in units
 
-| Decision | Result at about 98% of demand met from stock |
-| --- | --- |
-| Make and buy | One joined-up plan needed 9% less stock than each site planning alone, with 40% smaller swings in raw material orders |
-| Ship | Forgetting stock in transit more than doubled the stock |
-| Lead time | Planning with a quoted 14 days that was really 19, and the same weeks of cover for every item, needed 22% more stock |
-| Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser |
+| Decision | Result | Test |
+| --- | --- | --- |
+| Raw materials | Forecasting them from finished goods cut the error from 10.6% to 7.3%. It needed a list of which items use what, and quantities for new items only | [raw-materials](experiments/raw-materials) |
+| Make and buy | One joined-up plan needed 9% less stock than each site planning alone, with 40% smaller swings in raw material orders | [supply-chain](experiments/supply-chain) |
+| Make to order | Making the lumpiest fifth of units to order cut finished stock by 37% | [make-to-order](experiments/make-to-order) |
+| Ship | Forgetting stock in transit more than doubled the stock. When stock was short, equal shares sold as much as an optimiser did | [stock-decisions](experiments/stock-decisions), [first-test](experiments/first-test) |
+| Lead time | Planning with a 14-day target that was really 19 days, and the same weeks of cover for every item, needed 21% more stock | [stock-decisions](experiments/stock-decisions) |
+| Late orders | Using the shipping date spotted 80% of late orders a week or two before they were due | [lead-times](experiments/lead-times) |
+| Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser | [stock-decisions](experiments/stock-decisions) |
 
 Made-up data is tidier than real data, so treat these as a check that the idea works, not as a promise.
 

@@ -2,7 +2,8 @@
 
     python score.py --seed 1
 
-Every error is the total miss as a share of total sales, weighted by price.
+Every error is the total miss as a share of total sales, weighted by price. The last part
+of the output repeats the forecast errors in plain units.
 """
 import argparse
 import json
@@ -110,7 +111,8 @@ def main():
     folder = args.runs / f"seed-{args.seed}"
     d, jobs, wide = load(folder)
     scores = {**score_accuracy(d, wide), **score_repairs(d, wide, pd.read_pickle(folder / "truth.pkl")),
-              "cpu_seconds": jobs.groupby("method").cpu.sum().round(1).to_dict()}
+              "cpu_seconds": jobs.groupby("method").cpu.sum().round(1).to_dict(),
+              "in_units": score_accuracy(d.assign(price=1.), wide.assign(price=1.))}
     text = json.dumps(scores, indent=1, default=lambda v: v.item())
     text = json.dumps(json.loads(text, parse_float=lambda v: round(float(v), 1)), indent=1)
     print(text)

@@ -1,0 +1,602 @@
+{
+ "seed-1": {
+  "lumpiest_first": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.7,
+    "batches_a_week": 461.02
+   },
+   {
+    "percent_of_units_to_order": 1.99,
+    "items_to_order": 248,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.4,
+    "batches_a_week": 441.72
+   },
+   {
+    "percent_of_units_to_order": 4.98,
+    "items_to_order": 395,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.13,
+    "batches_a_week": 433.15
+   },
+   {
+    "percent_of_units_to_order": 9.98,
+    "items_to_order": 540,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.8,
+    "batches_a_week": 425.68
+   },
+   {
+    "percent_of_units_to_order": 19.96,
+    "items_to_order": 712,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.33,
+    "batches_a_week": 418.06
+   },
+   {
+    "percent_of_units_to_order": 29.94,
+    "items_to_order": 808,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.99,
+    "batches_a_week": 415.78
+   },
+   {
+    "percent_of_units_to_order": 49.7,
+    "items_to_order": 927,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.55,
+    "batches_a_week": 417.56
+   },
+   {
+    "percent_of_units_to_order": 74.69,
+    "items_to_order": 984,
+    "filled_at_once_percent": 98.12,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.46,
+    "batches_a_week": 422.79
+   },
+   {
+    "percent_of_units_to_order": 100.0,
+    "items_to_order": 1000,
+    "filled_at_once_percent": null,
+    "orders_on_time_percent": 72.14,
+    "weeks_of_stock": 0.0,
+    "batches_a_week": 544.26
+   }
+  ],
+  "biggest_first": [
+   {
+    "percent_of_units_to_order": 7.66,
+    "items_to_order": 1,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.64,
+    "batches_a_week": 481.21
+   },
+   {
+    "percent_of_units_to_order": 19.43,
+    "items_to_order": 8,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.51,
+    "batches_a_week": 502.42
+   }
+  ],
+  "lumpiest_first_with_big_batches": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.88,
+    "batches_a_week": 244.94
+   },
+   {
+    "percent_of_units_to_order": 9.98,
+    "items_to_order": 540,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.57,
+    "batches_a_week": 243.85
+   },
+   {
+    "percent_of_units_to_order": 19.96,
+    "items_to_order": 712,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.26,
+    "batches_a_week": 241.43
+   }
+  ]
+ },
+ "seed-2": {
+  "lumpiest_first": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.53,
+    "batches_a_week": 473.17
+   },
+   {
+    "percent_of_units_to_order": 1.99,
+    "items_to_order": 261,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.25,
+    "batches_a_week": 450.74
+   },
+   {
+    "percent_of_units_to_order": 4.99,
+    "items_to_order": 418,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.98,
+    "batches_a_week": 439.19
+   },
+   {
+    "percent_of_units_to_order": 10.0,
+    "items_to_order": 564,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.63,
+    "batches_a_week": 432.02
+   },
+   {
+    "percent_of_units_to_order": 19.93,
+    "items_to_order": 729,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.19,
+    "batches_a_week": 426.21
+   },
+   {
+    "percent_of_units_to_order": 29.91,
+    "items_to_order": 826,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.87,
+    "batches_a_week": 424.69
+   },
+   {
+    "percent_of_units_to_order": 49.74,
+    "items_to_order": 929,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.45,
+    "batches_a_week": 426.33
+   },
+   {
+    "percent_of_units_to_order": 74.25,
+    "items_to_order": 985,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.29,
+    "batches_a_week": 431.3
+   },
+   {
+    "percent_of_units_to_order": 100.0,
+    "items_to_order": 1000,
+    "filled_at_once_percent": null,
+    "orders_on_time_percent": 71.46,
+    "weeks_of_stock": 0.0,
+    "batches_a_week": 550.19
+   }
+  ],
+  "biggest_first": [
+   {
+    "percent_of_units_to_order": 8.01,
+    "items_to_order": 3,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.45,
+    "batches_a_week": 496.26
+   },
+   {
+    "percent_of_units_to_order": 18.92,
+    "items_to_order": 9,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.34,
+    "batches_a_week": 521.38
+   }
+  ],
+  "lumpiest_first_with_big_batches": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.66,
+    "batches_a_week": 258.92
+   },
+   {
+    "percent_of_units_to_order": 10.0,
+    "items_to_order": 564,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.3,
+    "batches_a_week": 257.01
+   },
+   {
+    "percent_of_units_to_order": 19.93,
+    "items_to_order": 729,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.0,
+    "batches_a_week": 254.98
+   }
+  ]
+ },
+ "seed-3": {
+  "lumpiest_first": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.68,
+    "batches_a_week": 467.21
+   },
+   {
+    "percent_of_units_to_order": 1.99,
+    "items_to_order": 248,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.39,
+    "batches_a_week": 445.92
+   },
+   {
+    "percent_of_units_to_order": 4.99,
+    "items_to_order": 393,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.12,
+    "batches_a_week": 437.79
+   },
+   {
+    "percent_of_units_to_order": 9.98,
+    "items_to_order": 540,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.77,
+    "batches_a_week": 432.75
+   },
+   {
+    "percent_of_units_to_order": 20.0,
+    "items_to_order": 704,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.3,
+    "batches_a_week": 427.48
+   },
+   {
+    "percent_of_units_to_order": 30.0,
+    "items_to_order": 803,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.96,
+    "batches_a_week": 424.81
+   },
+   {
+    "percent_of_units_to_order": 49.97,
+    "items_to_order": 913,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.52,
+    "batches_a_week": 425.65
+   },
+   {
+    "percent_of_units_to_order": 74.6,
+    "items_to_order": 980,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.34,
+    "batches_a_week": 430.51
+   },
+   {
+    "percent_of_units_to_order": 100.0,
+    "items_to_order": 1000,
+    "filled_at_once_percent": null,
+    "orders_on_time_percent": 69.37,
+    "weeks_of_stock": 0.0,
+    "batches_a_week": 553.44
+   }
+  ],
+  "biggest_first": [
+   {
+    "percent_of_units_to_order": 8.73,
+    "items_to_order": 3,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.59,
+    "batches_a_week": 498.93
+   },
+   {
+    "percent_of_units_to_order": 19.65,
+    "items_to_order": 12,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.45,
+    "batches_a_week": 529.47
+   }
+  ],
+  "lumpiest_first_with_big_batches": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.86,
+    "batches_a_week": 252.62
+   },
+   {
+    "percent_of_units_to_order": 9.98,
+    "items_to_order": 540,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.53,
+    "batches_a_week": 250.9
+   },
+   {
+    "percent_of_units_to_order": 20.0,
+    "items_to_order": 704,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.22,
+    "batches_a_week": 249.12
+   }
+  ]
+ },
+ "seed-4": {
+  "lumpiest_first": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.81,
+    "batches_a_week": 409.36
+   },
+   {
+    "percent_of_units_to_order": 1.99,
+    "items_to_order": 251,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.49,
+    "batches_a_week": 401.05
+   },
+   {
+    "percent_of_units_to_order": 4.99,
+    "items_to_order": 389,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.21,
+    "batches_a_week": 401.82
+   },
+   {
+    "percent_of_units_to_order": 9.96,
+    "items_to_order": 533,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.87,
+    "batches_a_week": 405.94
+   },
+   {
+    "percent_of_units_to_order": 19.95,
+    "items_to_order": 699,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.4,
+    "batches_a_week": 413.69
+   },
+   {
+    "percent_of_units_to_order": 29.83,
+    "items_to_order": 793,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.07,
+    "batches_a_week": 419.74
+   },
+   {
+    "percent_of_units_to_order": 49.92,
+    "items_to_order": 904,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.65,
+    "batches_a_week": 426.49
+   },
+   {
+    "percent_of_units_to_order": 74.47,
+    "items_to_order": 972,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.52,
+    "batches_a_week": 433.72
+   },
+   {
+    "percent_of_units_to_order": 100.0,
+    "items_to_order": 1000,
+    "filled_at_once_percent": null,
+    "orders_on_time_percent": 68.24,
+    "weeks_of_stock": 0.0,
+    "batches_a_week": 562.81
+   }
+  ],
+  "biggest_first": [
+   {
+    "percent_of_units_to_order": 8.91,
+    "items_to_order": 6,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.68,
+    "batches_a_week": 437.39
+   },
+   {
+    "percent_of_units_to_order": 19.67,
+    "items_to_order": 18,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.53,
+    "batches_a_week": 462.85
+   }
+  ],
+  "lumpiest_first_with_big_batches": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 4.0,
+    "batches_a_week": 256.72
+   },
+   {
+    "percent_of_units_to_order": 9.96,
+    "items_to_order": 533,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.65,
+    "batches_a_week": 254.94
+   },
+   {
+    "percent_of_units_to_order": 19.95,
+    "items_to_order": 699,
+    "filled_at_once_percent": 98.02,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.34,
+    "batches_a_week": 253.53
+   }
+  ]
+ },
+ "seed-5": {
+  "lumpiest_first": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 3.85,
+    "batches_a_week": 460.12
+   },
+   {
+    "percent_of_units_to_order": 1.99,
+    "items_to_order": 247,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.54,
+    "batches_a_week": 437.37
+   },
+   {
+    "percent_of_units_to_order": 4.98,
+    "items_to_order": 396,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.25,
+    "batches_a_week": 425.99
+   },
+   {
+    "percent_of_units_to_order": 9.97,
+    "items_to_order": 535,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.93,
+    "batches_a_week": 419.54
+   },
+   {
+    "percent_of_units_to_order": 19.98,
+    "items_to_order": 700,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.43,
+    "batches_a_week": 413.37
+   },
+   {
+    "percent_of_units_to_order": 29.94,
+    "items_to_order": 796,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 2.11,
+    "batches_a_week": 413.77
+   },
+   {
+    "percent_of_units_to_order": 49.97,
+    "items_to_order": 912,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.68,
+    "batches_a_week": 418.65
+   },
+   {
+    "percent_of_units_to_order": 74.79,
+    "items_to_order": 977,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 1.57,
+    "batches_a_week": 426.12
+   },
+   {
+    "percent_of_units_to_order": 100.0,
+    "items_to_order": 1000,
+    "filled_at_once_percent": null,
+    "orders_on_time_percent": 70.06,
+    "weeks_of_stock": 0.0,
+    "batches_a_week": 548.19
+   }
+  ],
+  "biggest_first": [
+   {
+    "percent_of_units_to_order": 8.41,
+    "items_to_order": 3,
+    "filled_at_once_percent": 98.01,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.76,
+    "batches_a_week": 476.68
+   },
+   {
+    "percent_of_units_to_order": 19.86,
+    "items_to_order": 13,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.62,
+    "batches_a_week": 491.11
+   }
+  ],
+  "lumpiest_first_with_big_batches": [
+   {
+    "percent_of_units_to_order": 0.0,
+    "items_to_order": 0,
+    "filled_at_once_percent": 98.03,
+    "orders_on_time_percent": null,
+    "weeks_of_stock": 4.04,
+    "batches_a_week": 246.65
+   },
+   {
+    "percent_of_units_to_order": 9.97,
+    "items_to_order": 535,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.72,
+    "batches_a_week": 244.65
+   },
+   {
+    "percent_of_units_to_order": 19.98,
+    "items_to_order": 700,
+    "filled_at_once_percent": 98.0,
+    "orders_on_time_percent": 100.0,
+    "weeks_of_stock": 3.39,
+    "batches_a_week": 241.89
+   }
+  ]
+ }
+}
