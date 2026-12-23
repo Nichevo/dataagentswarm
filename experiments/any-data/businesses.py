@@ -12,6 +12,7 @@ Each file comes with the truth about its columns, so the brains can be marked af
     thing                       who, what or where  id      a different value on every row
     amount                      adds up over time   level   a reading at one moment
     ahead                       a plan, or anything else known in advance
+    fixed, moved                belongs to one row, and adds up over rows
 
 The last two businesses were kept back until the brains were finished.
 """
@@ -103,7 +104,8 @@ def shops(rng):
     level = np.exp(rng.normal(3, .7, 25)) * rng.uniform(.5, 1.5, (4, 1))
     drift = np.exp(np.cumsum(rng.normal(0, .02, (W, 4, 25)), axis=0))
     demand = rng.poisson(level * season.T[:, None] * (1 + .04 * discount[:, None]) * drift)
-    to_ship, trip = rng.uniform(4, 20, 25), rng.uniform(4, 20, 25)
+    supplier = rng.permutation(np.arange(25) % 5)
+    to_ship, trip = rng.uniform(4, 20, 5)[supplier], rng.uniform(4, 20, 5)[supplier]
     promised = np.round((to_ship + trip) * rng.uniform(.6, 1.05, 25))
     stock, coming, sold, held, orders = level * 7, np.zeros((W + 40, 4, 25)), [], [], []
     for w in range(W):
@@ -135,6 +137,8 @@ def shops(rng):
         "promotions": (table(WEEK, dict(item=items), discount=discount), dict(when="when", item="thing", discount="ahead")),
         "production": (table(WEEK, dict(item=items), planned=plan, made=made), dict(when="when", item="thing", planned="ahead", made="amount")),
         "recipes": (links(recipe, items, materials, ("item", "material")), dict(item="thing", material="thing")),
+        "items": (pd.DataFrame(dict(item=items, family=[f"family {k}" for k in np.arange(25) % 3], supplier=[f"supplier {k}" for k in supplier])),
+                  dict(item="thing", family="thing", supplier="thing")),
         "materials": (table(WEEK, dict(material=materials), kilos=used.round(1)), dict(when="when", material="thing", kilos="amount")),
         "exchange rate": (pd.DataFrame(dict(when=WEEK, euro=euro.round(4))), dict(when="when", euro="level")),
     }, [("in and out", "stock.on_hand", "sales.units", "deliveries.units at arrived"), ("goes into", "production.made", "materials.kilos"),
@@ -191,10 +195,10 @@ def water(rng):
     size, tank = use.mean(0) * 3, use.mean(0) * 2
     pumped, levels = [], []
     for d in range(D):
+        levels.append(tank)                                     # read in the morning
         into = np.clip(use.mean(0) + .4 * (size * .7 - tank) + rng.normal(0, .08, 5) * use.mean(0), 0, None)
         tank = tank + into - use[d]
         pumped.append(into)
-        levels.append(tank)
     hard = dict(zip(["leak", "burst", "meter"], [1, .4, 2]))
     repairs = jobs(rng, 4, [lambda r: (9 * r.fault.map(hard), .7), lambda r: (4 * r.fault.map(hard), .6)],
                    lambda r: r.fault.map(dict(leak=10, burst=5, meter=21)), zone=zones, fault=list(hard))
@@ -271,7 +275,7 @@ def bike_hire(rng):
     return {
         "hires": (table(DAY, dict(station=stations), taken=taken, returned=back), dict(when="when", station="thing", taken="amount", returned="amount")),
         "bikes": (table(DAY, dict(station=stations), at_close=np.array(held)), dict(when="when", station="thing", at_close="level")),
-        "van moves": (vans, dict(ref="id", day="start", origin="thing", goes_to="thing", bikes="fixed")),
+        "van moves": (vans, dict(ref="id", day="start", origin="thing", goes_to="thing", bikes="moved")),
         "workshop": (workshop.rename(columns=dict(started="reported", stage1="parts_in", stage2="back_in_use")),
                      dict(ref="id", kind="thing", reported="start", parts_in="stage", back_in_use="end")),
         "budget": (table(MONTH, dict(station=stations), hires=by_month(taken, rng, .06)), dict(when="when", station="thing", hires="ahead")),
@@ -279,7 +283,7 @@ def bike_hire(rng):
         "services": (table(WEEK, dict(kind=kinds), serviced=serviced), dict(when="when", kind="thing", serviced="amount")),
         "parts": (table(WEEK, dict(part=parts), used=used.round(1)), dict(when="when", part="thing", used="amount")),
         "weather": (pd.DataFrame(dict(when=DAY, rain=rain.round(1), petrol=petrol.round(3))), dict(when="when", rain="amount", petrol="level")),
-    }, [("in and out", "bikes.at_close", "hires.taken", "hires.returned", "van moves.bikes at day by goes_to", "van moves.bikes at day by origin"),
+    }, [("in and out", "bikes.at_close", "hires.taken", "hires.returned", "van moves.bikes", "van moves.bikes"),
         ("goes into", "services.serviced", "parts.used"), ("plan for", "budget.hires", "hires.taken"), ("moves", "weather.rain", "hires.taken")]
 
 

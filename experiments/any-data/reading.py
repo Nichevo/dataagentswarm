@@ -11,7 +11,7 @@ and a table is one of
     series    numbers for each date, and for each thing if there are any
     events    rows with a start date, and often later dates
     links     which things go with which
-    facts     one row per thing
+    facts     one row per thing, such as the family it belongs to
 """
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -171,7 +171,7 @@ def read(files):
         drop_totals(t)
         when, things = t.columns("when"), t.columns("thing")
         if not when:
-            t.shape = "links" if len(things) > 1 else "facts"
+            t.shape = "facts" if any(t.rows[c].is_unique for c in things) else "links"
         elif len(when) == 1 and t.columns("number") and not t.rows.duplicated(when + things).any():
             t.shape = "series"
             days = np.sort(t.rows[when[0]].unique())
@@ -179,15 +179,14 @@ def read(files):
         else:
             t.shape = "events"
 
-    # Today is the last day most columns reach. Whatever goes further is a plan or a promise.
+    # Today is the day most columns stop. Whatever goes further is a plan or a promise.
     last = {}
     for t in tables:
         for c in t.columns("when") if t.shape == "events" else []:
             last[t.name, c] = t.rows[c].max()
         for c in t.columns("number") if t.shape == "series" else []:
-            last[t.name, c] = t.rows.loc[t.rows[c].notna(), t.columns("when")[0]].max()
-    middle = pd.Series(last).sort_values().iloc[len(last) // 2]
-    today = max(day for day in last.values() if day <= middle + pd.Timedelta(days=8))
+            last[t.name, c] = t.rows.loc[t.rows[c].notna(), t.columns("when")[0]].max() + pd.Timedelta(days=round(t.step) - 1)
+    today = pd.Series(last).mode().min()
     for t in tables:
         if t.shape == "events":
             for c in t.columns("when"):
@@ -195,7 +194,7 @@ def read(files):
                     t.kind[c] = "ahead"
         elif t.shape == "series":
             for c in t.columns("number"):
-                if last[t.name, c] > today:
+                if last[t.name, c] > today + pd.Timedelta(days=round(t.step) - 1):
                     t.kind[c] = "ahead"
                 else:
                     memory = remembers(t, c)

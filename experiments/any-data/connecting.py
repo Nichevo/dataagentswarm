@@ -37,6 +37,17 @@ class Data:
                 match = next((f for f, known in self.family.values() if same_things(values, known)), len(self.family))
                 self.family[t.name, c] = match, values
 
+    def context(self, table):
+        """What other files say about the things in this one, as {(thing, fact): {thing's name: fact}}."""
+        out = {}
+        for t in self.tables.values():
+            for name in [c for c in t.columns("thing") if t.shape == "facts" and t.rows[c].is_unique]:
+                for c in self.tables[table].columns("thing"):
+                    if t.name != table and self.family[table, c][0] == self.family[t.name, name][0]:
+                        for fact in [f for f in t.columns("thing") if f != name and 1 < t.rows[f].nunique() < len(t.rows)]:
+                            out[c, fact] = dict(zip(t.rows[name], t.rows[fact]))
+        return out
+
     def families(self, table, things):
         return tuple(self.family[table, c][0] for c in things)
 
@@ -97,7 +108,8 @@ def in_and_out(data, level):
             continue
         y, x = change.to_numpy()[use], np.stack([f[use] for f in flows], axis=1) if flows else np.zeros((use.sum(), 0))
         keep = [i for i in range(len(others)) if x[:, i].any()]
-        fit = lambda k: explained(x[:, k] @ np.linalg.lstsq(x[:, k], y, rcond=None)[0], y) if k else 0
+        cut = int(.7 * len(y))                                      # learn from the earlier part, and check on the rest
+        fit = lambda k: explained(x[cut:, k] @ np.linalg.lstsq(x[:cut, k], y[:cut], rcond=None)[0], y[cut:]) if k else 0
         score = fit(keep)
         while len(keep) > 1:                                        # drop whatever is not needed
             trials = [fit([i for i in keep if i != j]) for j in keep]

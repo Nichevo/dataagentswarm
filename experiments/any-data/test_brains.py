@@ -82,7 +82,7 @@ def disguise(files, rng, way):
         for c in rows:
             if pd.api.types.is_datetime64_any_dtype(rows[c]):
                 text[c] = rows[c].dt.strftime(form)
-            elif messy and kinds[c] in ("amount", "level", "ahead", "fixed"):
+            elif messy and kinds[c] in ("amount", "level", "ahead", "fixed", "moved"):
                 text[c] = rows[c].map(lambda v: "" if pd.isna(v) else f"{v:,.10g}")
             else:
                 text[c] = rows[c].map(lambda v: "" if pd.isna(v) else f"{v:.10g}" if isinstance(v, float) else str(v))
@@ -128,7 +128,9 @@ def marked(files, truth, shown, key):
     data = Data(tables, today)
     found = connect(data)
     real = lambda n: f"{key[n.table][0]}.{key[n.table][1].get(n.column, 'count')}"
-    at = lambda n: real(n) + (f" at {key[n.table][1][n.when]}" if data.tables[n.table].shape == "events" else "")
+    named = {hidden: c for _, names, _ in key.values() for hidden, c in names.items()} | {hidden: name for hidden, (name, *_) in key.items()}
+    plain = lambda tool: re.sub(r"\w+", lambda w: named.get(w[0], w[0]), tool)
+    at = lambda n: real(n) + (f" at {key[n.table][1][n.when]}" if len(stages(data.tables[n.table])) > 1 else "")
 
     wrong, asked, columns = [], [], 0
     for t in tables:
@@ -139,7 +141,7 @@ def marked(files, truth, shown, key):
             columns += 1
             if hidden in t.unsure:
                 asked.append(f"{name}.{c}")
-            elif got != want:
+            elif got != want and not (want == "moved" and got in ("amount", "fixed")):
                 wrong.append(f"{name}.{c}: {got}, not {want}")
 
     here = {key[t.name][0] for t in tables}
@@ -158,13 +160,12 @@ def marked(files, truth, shown, key):
     for n in data.numbers("amount", "level"):
         tools = ask.tools(data, n, ask.dates(data, n))
         simple = next(iter(tools))
-        nexts[real(n)] = dict(tool=ask.pick(n).split(",")[0].split(" by ")[0], miss=ask.miss(full, n, tools[ask.pick(n)]()), simple=ask.miss(full, n, tools[simple]()))
+        nexts[real(n)] = dict(tool=plain(ask.pick(n)), miss=ask.miss(full, n, tools[ask.pick(n)]()), simple=ask.miss(full, n, tools[simple]()))
     for t in tables:
         if t.shape == "events" and len(stages(t)) > 1:
-            tool, tools = how_long(data, t.name)
-            off = {k: late_by(full.tables[t.name], t, today, v(t, today)).mean() for k, v in tools.items()}
-            by = [key[t.name][1].get(w, w) for w in re.split(r"[ ,]+", tool)]
-            waits[key[t.name][0]] = dict(tool=" ".join(by), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
+            tool, tools, now = how_long(data, t.name)
+            off = {k: late_by(full.tables[t.name], now, today, v(now, today)).mean() for k, v in tools.items()}
+            waits[key[t.name][0]] = dict(tool=plain(tool), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
     return dict(columns=columns, wrong=wrong, asked=asked, connections=len(known), missed=[" ".join(m) for m in missed],
                 false=[f if isinstance(f, str) else " ".join(f) for f in false], next=nexts, wait=waits)
 
