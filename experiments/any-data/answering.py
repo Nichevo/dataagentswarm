@@ -109,10 +109,15 @@ def late_by(t, past, day, answer):
     return off[~np.isnan(off)]
 
 
-def how_long(data, name, locked=None):
-    """Try every tool on ten earlier days, and keep the simplest good one, or the one that already had the job."""
+def how_long(data, name, locked=None, look=True):
+    """Try every tool on ten earlier days, and keep the simplest good one, or the one that already had the job.
+
+    Returns its name, all the tools, the table they work on, and how many days off it expects to be.
+    """
     now, groupings = with_context(data, name)
     tools, marks = how_long_tools(now, groupings), {}
+    if locked in tools and not look:
+        return locked, tools, now, np.nan
     for back in range(1, 11):
         day = data.today - pd.Timedelta(days=MONTH * back)
         t = with_context(as_at(data, day), name)[0]
@@ -121,7 +126,7 @@ def how_long(data, name, locked=None):
         for tool, ask in tools.items():
             if len(off := late_by(now, t, day, ask(t, day))):
                 marks.setdefault(tool, []).append((np.abs(off).mean(), off.mean()))
-    return pick(marks, locked) or locked or next(iter(tools)), tools, now
+    return pick(marks, locked) or locked or next(iter(tools)), tools, now, promise(marks) if marks else 0.
 
 
 def score(marks):
@@ -148,6 +153,7 @@ def pick(marks, locked=None):
 
 def promise(marks):
     """How far off the chosen tool will be. Each earlier day in turn is kept apart: choose on the other days, and mark on that one."""
+    marks = {tool: m for tool, m in marks.items() if len(m) == max(map(len, marks.values()))}
     days = range(len(next(iter(marks.values()))))
     chosen = [pick({tool: m[:d] + m[d + 1:] for tool, m in marks.items()}) if len(days) > 1 else next(iter(marks)) for d in days]
     return np.mean([marks[tool][d][0] for d, tool in zip(days, chosen)])
@@ -228,6 +234,10 @@ def moved_by(data, n, driver, slope, y):
     return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
 
 
+def label(known):
+    return known if known == EVERY_YEAR else str(known[0])
+
+
 def recent(y, step):
     return y.tail(max(round(56 / step), 3)).mean()
 
@@ -235,8 +245,9 @@ def recent(y, step):
 class Forecaster:
     """Answers "what comes next?" for any number, using its own past, anything it is connected to, and what is remembered about it."""
 
-    def __init__(self, data, found, memory=None):
-        self.data, self.found, self.memory = data, found, memory or {}
+    def __init__(self, data, found, memory=None, look=True):
+        """`memory` holds what is remembered about each number. Unless told to `look`, a tool that already has the job is not reviewed again."""
+        self.data, self.found, self.memory, self.look = data, found, memory or {}, look
         self.picks, self.known, self.past, self.promised = {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
@@ -265,7 +276,7 @@ class Forecaster:
             shared |= {f"each {c}": pd.factorize(y.columns.get_level_values(i))[0] for i, c in enumerate(n.things)}
         shared["each one"] = np.arange(y.shape[1])
         for name, group in shared.items():
-            tools[", with ".join([f"pattern of {name}", *(str(k[0] if k != EVERY_YEAR else k) for k in known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
+            tools[", with ".join([f"pattern of {name}", *map(label, known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
         if n in self.found["plan"]:
             tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
         if n in self.found["mix"]:
@@ -357,7 +368,7 @@ class Forecaster:
     def on_the_way(self, data, flow, y, dates):
         """What has started and is expected to end in each step, plus the usual amount from what has not started yet."""
         t = data.tables[flow.table]
-        tool, tools, _ = self.wait(flow.table)
+        tool, tools, *_ = self.wait(flow.table)
         days = np.maximum(tools[tool](with_context(data, flow.table)[0], data.today), 1)
         open_ = ~np.isnan(days) & t.rows[stages(t)[-1]].isna().to_numpy()
         rows = t.rows[open_].assign(**{flow.when: data.today + pd.to_timedelta(np.round(days[open_]), unit="D")})
@@ -371,7 +382,7 @@ class Forecaster:
 
     def wait(self, name):
         if name not in self.picks:
-            self.picks[name] = how_long(self.data, name)
+            self.picks[name] = how_long(self.data, name, self.memory.get(name, {}).get("method"), self.look)
         return self.picks[name]
 
     def answer(self, data, n):
@@ -382,9 +393,16 @@ class Forecaster:
         """Start with the simple tools. Then take one more thing into account at a time, for as long as that clearly helps."""
         if n not in self.picks:
             self.picks[n] = "recent average"                    # until the review is done, so that two numbers never wait for each other
+            locked, could = self.memory.get(n, {}).get("method"), self.could_matter(n)
+            needs = tuple(k for k in could if label(k) in (locked or "").split(", with ")[1:])
+            if locked not in self.tools(self.data, n, self.dates(self.data, n), needs):
+                locked = None                                   # something it was based on is gone
+            elif not self.look:
+                self.picks[n], self.known[n] = locked, needs
+                return locked
             marks, known, better = self.review(n), (), True
             best = pick({tool: m[-3:] for tool, m in marks.items()}) or next(iter(self.tools(self.data, n, self.dates(self.data, n))))
-            could = self.could_matter(n) if marks else []
+            could = could if marks else []
             while better:
                 better = False
                 for one_more in [k for k in could if k not in known]:
@@ -393,6 +411,10 @@ class Forecaster:
                     if pick({best: marks[best], (tool := pick(trial)): trial[tool]}) != best:
                         better, best, now = True, tool, (*known, one_more)
                 known = now if better else known
+            if locked and locked != best and marks:
+                marks |= self.review(n, needs)
+                if pick({best: marks[best], locked: marks[locked]}, locked) == locked:
+                    best, known = locked, needs
             self.picks[n], self.known[n], self.promised[n] = best, known, promise(marks) if marks else np.nan
         return self.picks[n]
 

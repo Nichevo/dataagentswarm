@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import AHEAD, Forecaster, how_long, late_by
+from answering import AHEAD, Forecaster, ends, how_long, late_by
 from businesses import BUSINESSES, TODAY
 from connecting import Data, connect
 from noticing import worth_asking
@@ -35,28 +35,26 @@ READS_AS = dict(start="when", stage="when", end="when", due="ahead", id="ignore"
 WRITTEN = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d %b %Y")
 
 
-def visible(rows, kinds):
+def visible(rows, kinds, today=TODAY):
     """What would be in the file today."""
     rows, of = rows.copy(), lambda *k: [c for c, kind in kinds.items() if kind in k]
     if when := of("when"):
         dates = pd.DatetimeIndex(np.sort(rows[when[0]].unique()))
-        done = rows[when[0]] <= dates[dates <= TODAY + pd.Timedelta(days=1)][-2 if dates[dates <= TODAY + pd.Timedelta(days=1)][-1] > TODAY else -1]
-        if len(dates) < 60:                                     # months: the current one is not finished
-            done = rows[when[0]] < TODAY.replace(day=1)
+        done = rows[when[0]] <= max(d for d, end in ends(pd.Series(dates), np.median(np.diff(dates)) / np.timedelta64(1, "D")).items() if end <= today)
         rows[of("amount", "level")] = rows[of("amount", "level")].astype(float).where(done)
-        return rows if of("ahead") else rows[done]
+        return rows[rows[when[0]] <= today + pd.Timedelta(days=AHEAD)] if of("ahead") else rows[done]
     if real := of("start", "stage", "end"):
-        rows = rows[rows[real[0]] <= TODAY]
-        rows[real] = rows[real].where(rows[real] <= TODAY)
+        rows = rows[rows[real[0]] <= today]
+        rows[real] = rows[real].where(rows[real] <= today)
     return rows
 
 
-def last_months(rows, kinds, days):
+def last_months(rows, kinds, days, today=TODAY):
     first = next((c for c, k in kinds.items() if k in ("when", "start")), None)
-    return rows if first is None else rows[rows[first] > TODAY - pd.Timedelta(days=days)]
+    return rows if first is None else rows[rows[first] > today - pd.Timedelta(days=days)]
 
 
-def disguise(files, rng, way):
+def disguise(files, rng, way, today=TODAY):
     """Text files with nothing but values to go by. Also returns what each hidden name stands for."""
     messy = way == "messy"
     code = lambda: "".join(rng.choice(list("abcdefghjkmnpqrstuvwxyz"), 6))
@@ -72,9 +70,9 @@ def disguise(files, rng, way):
     dollars = rng.choice([n for n in series if n not in (wide_dates, wide_things)]) if messy else None
 
     for name, (rows, kinds) in files.items():
-        rows = visible(rows, kinds)
+        rows = visible(rows, kinds, today)
         if way.endswith(" months"):
-            rows = last_months(rows, kinds, round(364 / 12 * int(way.split()[0])))
+            rows = last_months(rows, kinds, round(364 / 12 * int(way.split()[0])), today)
         rows = rows.sample(frac=1, random_state=int(rng.integers(10 ** 6)))[list(rng.permutation(rows.columns))]
         if name == totals:
             thing = rng.choice(only(name, "thing"))
@@ -173,7 +171,7 @@ def marked(files, truth, shown, key, clock=None):
         nexts[real(n)] = dict(tool=plain(ask.pick(n)), miss=miss, lean=lean, promised=ask.promised[n], simple=simple_miss, simple_lean=simple_lean)
     for t in tables:
         if t.shape == "events" and len(stages(t)) > 1:
-            tool, tools, now = how_long(data, t.name)
+            tool, tools, now, _ = how_long(data, t.name)
             off = {k: np.abs(late_by(full.tables[t.name], now, today, v(now, today))).mean() for k, v in tools.items()}
             waits[key[t.name][0]] = dict(tool=plain(tool), days_off=off[tool], promised=off.get("the promised date"), usual=off["usual time"])
     words = lambda some: [" ".join(x) for x in some]
