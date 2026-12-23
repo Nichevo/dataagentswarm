@@ -103,8 +103,26 @@ def labels(column):
 
 
 def parts_of_one(a, b):
-    """Two files with the same headings are parts of one table, unless they are about different things, such as a list of items and a list of stores."""
-    named = [c for c in a if read_column(a[c])[0] in ("thing", "name") and read_column(b[c])[0] in ("thing", "name")]
+    """Are two files with the same headings parts of one table, such as one file for each year?
+
+    Not if both say something about the same thing on the same day, such as what was ordered and what was sold.
+    Nor if they are about different things, such as a list of items and a list of stores.
+    """
+    first, second = ({c: read_column(x[c]) for c in a} for x in (a, b))
+    both = lambda *kinds: [c for c in a if first[c][0] in kinds and second[c][0] in kinds]
+    when, named = both("when"), both("thing", "name")
+    if any(first[c][1].max() < second[c][1].min() or second[c][1].max() < first[c][1].min() for c in when):
+        return True
+    if when:
+        x, y = (pd.DataFrame({c: v for c, (_, v) in columns.items()}) for columns in (first, second))
+        key, codes = when + both("thing"), sorted((c for c in both("number") if whole(x[c])), key=lambda c: x[c].nunique())
+        while x.duplicated(key).any() and codes:                # codes that are numbers are not known as such yet
+            key.append(codes.pop(0))
+        named = both("thing")                                   # next to a date, a label that never comes back is a note
+        if not x.duplicated(key).any() and not y.duplicated(key).any():
+            named = key[len(when):]
+            if pd.concat([x[key], y[key]]).duplicated().any():
+                return False
     return not named or any(names_in(a[c]) & names_in(b[c]) for c in named)
 
 
@@ -149,11 +167,14 @@ def unfold(raw, known):
 
 
 def names_of_dates(t):
-    """Columns with codes that stand for dates, as {column: {code: first day}}. A file with one row for each day may give each day, week or period a code."""
+    """Columns with codes that stand for dates, as {column: {code: first day}}. A file with one row for each day may give each day, week or period a code.
+
+    A number that counts from 0 or 1 is only a row number.
+    """
     out, when = {}, t.columns("when")
     if len(when) == 1 and len(t.rows) >= 30 and t.rows[when[0]].is_unique:
         rows = t.rows.sort_values(when[0])
-        for c in [c for c in rows if c != when[0] and (t.kind[c] in ("thing", "name") or whole(rows[c])) and rows[c].notna().all()]:
+        for c in [c for c in rows if c != when[0] and (t.kind[c] in ("thing", "name") or whole(rows[c]) and rows[c].min() > 1) and rows[c].notna().all()]:
             code = pd.Series(labels(rows[c]).to_numpy())
             starts = code != code.shift()
             if starts.sum() == code.nunique() >= 10:                    # each code covers one unbroken run of days
@@ -162,16 +183,19 @@ def names_of_dates(t):
 
 
 def with_dates(raw, codes):
-    """The same table, with real dates where it only has codes for them, as headings or in a column. Also returns which codes those were."""
-    heads = [str(c) for c in raw]
+    """The same table, with real dates where it only has codes for them, as headings or in a column. Also returns which codes those were.
+
+    Numbers could just as well be codes for something else, such as items, so they must cover at least half of the dates.
+    """
+    heads, enough = [str(c) for c in raw], lambda days: len(days) / 2 if next(iter(days)).isdigit() else 4
     for days in codes:
-        if sum(h in days for h in heads) >= 4:
+        if sum(h in days for h in heads) >= enough(days):
             return raw.set_axis([f"{pd.Timestamp(days[h]):{FORMATS[0]}}" if h in days else c for h, c in zip(heads, raw)], axis=1), days
     text = [c for c in raw if raw[c].dtype == object] if raw.shape[1] < 100 else []
     for c in [c for c in raw if c in text or whole(raw[c])] if raw.shape[1] < 100 else []:
-        code, some = labels(raw[c]), set(raw[c].dropna().unique()[:50])
+        code = labels(raw[c])
         for days in codes:
-            if len(some) >= 5 and np.mean([x in days for x in code.unique()]) >= MOST and not raw.duplicated([c] + [o for o in text if o != c]).any():
+            if code.nunique() > enough(days) and np.mean([x in days for x in code.unique()]) >= MOST and not raw.duplicated([c] + [o for o in text if o != c]).any():
                 return raw.assign(**{c: code.map(days).dt.strftime(FORMATS[0])}), days
     return raw, None
 

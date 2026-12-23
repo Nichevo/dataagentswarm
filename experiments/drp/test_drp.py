@@ -30,7 +30,6 @@ warnings.filterwarnings("ignore")
 GOAL = .98                                              # the share of what customers want that they should get
 CHANGES = {"half the safety stock": dict(safety=.5), "half as much again": dict(safety=1.5), "trucks a week longer": dict(truck=1), "cases twice as large": dict(size=2),
            "trucks half as often": dict(often=2), "forecast 10% lower": dict(forecast=.9), "forecast 10% higher": dict(forecast=1.1)}
-FAMILIES = np.array(["Red", "Green", "Blue", "White"])
 
 
 def one(job):
@@ -93,7 +92,9 @@ def one(job):
                     "shipments": [off(x.sum(1), later["sent"].sum(1)) for x in (plan["sent"], after.sent)]}
 
     # What is really happening
+    more = out["changed"]["forecast 10% higher"]["stock"][1] / out["as it was"]["stock"][1] - 1
     out["happening"], factor = happening(company, data, learned, past, item, place, family, kept)
+    out["10% more forecast"] = [next((r[2] for r in out["happening"]["stock is explained by"] if r[0] == "forecast"), None), more]
     causes, without = why_empty(learned, past, factor)
     out["why empty"] = {k: float(v.mean()) for k, v in causes.items()}
     out["without"] = {"+".join(k) or "nothing": [without[k], true(weeks, **(dict(without=k) if k else {})).summary()["empty"]] for k in [(), ("short",), ("late",), ("lean",), ("error",), ("short", "late", "lean", "error")]}
@@ -158,7 +159,7 @@ def happening(company, data, learned, past, item, place, family, kept):
     facts = {k: v for k, v in labels.items()} | {k: a.sum(axis=1) / np.maximum(b.sum(axis=1), 1e-9) for k, (a, b) in numbers.items() if k in ("forecast", "late", "sent")}
     facts |= {k + suffix: x / by for k, x in _numbers(data, learned).items() for suffix, by in (("", 1), (" in weeks of sales", size))} | {"size": size}
     why = reasons(past.stock.mean(axis=1) / size, facts, item)
-    out["stock is explained by"] = [[r.name, r.share] for r in why]
+    out["stock is explained by"] = [[r.name, r.share, r.per] for r in why]
     factor = np.ones(len(item))
     for d in say["forecast"]:
         factor[d.rows] *= d.rest / d.value
@@ -219,6 +220,9 @@ def summarise(results):
     table("What is really happening: found", ["", "forecast too high or low", "late trucks", "shortage", "its weeks", "when nothing came in", "other", "weeks a surprise stays"],
           [[name, found(rs, "leans"), found(rs, "lates"), f"{sum(bool(r['happening']['shortage']) for r in rs)} of {len(rs)}", f"{sum(bool(same(r['happening']['shortage'])) for r in rs)} of {len(rs)}", f"{sum(bool(same(r['happening']['nothing came in'])) for r in rs)} of {len(rs)}",
             sum(len(r["happening"]["other"]) for r in rs), f"{sum(a == b for r in rs for a, b in r['happening']['remembers'])} of {sum(len(r['happening']['remembers']) for r in rs)}"] for name, rs in runs.items()])
+    learned = {name: [r["10% more forecast"] for r in rs if r["10% more forecast"][0] is not None] for name, rs in runs.items()}
+    table("What 10% more forecast does to the stock: seen in the files / really", ["", "found", "more stock"],
+          [[name, f"{len(x)} of {len(runs[name])}", "{:+.0f}% / {:+.0f}%".format(*(100 * np.mean(x, axis=0))) if x else ""] for name, x in learned.items()])
     table("Empty shelves without one of the causes: brains / really", ["", *everyone[0]["without"]], [[name, *("{:.1f}% / {:.1f}%".format(*(100 * np.mean([r["without"][k] for r in rs], axis=0))) for k in rs[0]["without"])] for name, rs in runs.items()])
     table("So why were they empty?", ["", *everyone[0]["why empty"]], [[name, *(share(mean(r["why empty"][k] for r in rs)) for k in rs[0]["why empty"])] for name, rs in runs.items()])
 

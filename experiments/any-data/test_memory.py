@@ -131,7 +131,7 @@ def one(job):
         first_right = first_right or right
         out.append(dict(day=str(day.date()), seconds=took, lines=len(memory.beliefs), right=len(right), wrong=sum(true(b, files, truth) is False for b in memory.beliefs if b.used),
                         lost=[" ".join(r) for r in first_right if r not in right], methods={say(data, n): ask.picks[n] for n in data.numbers("amount", "level")},
-                        miss={k: m for k, (m, _) in marks.items()}, lean={k: l for k, (_, l) in marks.items()}, promised={b.about: memory.how_good(b)[0] for b in memory.beliefs if b.belief == METHOD and b.about in marks},
+                        miss={k: m[0] for k, m in marks.items()}, lean={k: m[1] for k, m in marks.items()}, promised={b.about: memory.how_good(b)[0] for b in memory.beliefs if b.belief == METHOD and b.about in marks},
                         believed=[" ".join((b.about, b.belief, b.details)) for b, details in planted if any(b is x for x in memory.beliefs) and b.used and b.details == details],
                         used=[" ".join((b.about, b.belief, b.details)) for b in memory.beliefs if b.used and b.belief in (PLAN, MOVED)]))
         if run == 0 and way == "wrong":

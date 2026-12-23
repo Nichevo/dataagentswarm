@@ -24,8 +24,8 @@ WHY = {"because": "There was probably more to go out than there was. Do not read
        "nothing in the files": "If you know why, and it comes back every year, write it in the memory. The brains will then count on it."}
 
 STYLE = """
-:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--quiet:#5f5f5f;--line:#e4e4e0;--blue:#257de0;--wash:#257de01a;--mark:#f2a60033}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--card:#191919;--ink:#efefef;--quiet:#a5a5a5;--line:#333;--blue:#338ced;--wash:#338ced26;--mark:#d28e0544}}
+:root{color-scheme:light dark;--page:light-dark(#f6f6f4,#111);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--quiet:light-dark(#5f5f5f,#a5a5a5);--line:light-dark(#e4e4e0,#333);--blue:light-dark(#257de0,#338ced);--wash:light-dark(#257de01a,#338ced26);--mark:light-dark(#f2a60033,#d28e0544)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;line-height:1.25;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}
 p{margin:8px 0}.quiet{color:var(--quiet);font-size:14px}details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}

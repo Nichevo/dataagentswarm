@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 TODAY = pd.Timestamp("2026-06-01")                      # a Monday, and the first of the month. The plan starts here
+FAMILIES = np.array(["Drinks", "Snacks", "Soap", "Paper"])
 
 
 @dataclass
@@ -228,7 +229,7 @@ class Company:
         arrived = trips["in"].map(starts) + pd.to_timedelta(rng.integers(0, 4, len(trips)), unit="D")
         shipments = pd.DataFrame({"number": np.arange(len(trips)) + 50001, "item": np.array(items)[trips["item"]], "place": np.array(stores)[trips["place"]],
                                   "left": left, "arrived": arrived.where(trips["in"] < 0), "asked": trips["asked"], "sent": trips["sent"]})
-        about = pd.DataFrame({"item": items, "family": np.array(["Red", "Green", "Blue", "White"])[self.family], "class": np.array(["A", "B", "C"])[self.abc]})
+        about = pd.DataFrame({"item": items, "family": FAMILIES[self.family], "class": np.array(["A", "B", "C"])[self.abc]})
         if "case" in s.says:
             about["case"] = self.case
         where = pd.DataFrame({"place": stores, "region": np.array(["North", "Middle", "South"])[self.region]})
