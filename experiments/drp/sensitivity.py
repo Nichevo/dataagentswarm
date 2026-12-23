@@ -33,7 +33,7 @@ def how_far(calculate, name, low, high, goal, usual, steps=12):
     return (low + high) / 2
 
 
-def all_at_once(calculate, inputs, runs=80, seed=0):
+def all_at_once(calculate, inputs, runs=160, seed=0):
     """The share of the spread that each input causes alone, and with everything it works together with.
 
     The calculation runs `runs` times, with values spread evenly over all the ranges. A smooth surface through the answers stands in for it after that.

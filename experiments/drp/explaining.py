@@ -142,7 +142,8 @@ def who_and_when(name, top, bottom, labels, item, most=8, shortest=3):
         (here, rest, _), (again, others, clear), (value, usual, _) = (compare(on, mine, stretch) for on in (find, ~find, everyone))
         middle = typical(everyone)
         apart = float(nearest(value, usual, middle))
-        if np.sign(again - others) != np.sign(here - rest) or abs(again - others) < .5 * abs(here - rest) or clear < CLEAR or apart < WORTH * (1 if name == "late" else max(usual, overall)):
+        worth = WORTH * (1 if name == "late" else max(usual, overall))
+        if np.sign(again - others) != np.sign(here - rest) or abs(again - others) < max(worth, .25 * abs(here - rest)) or clear < CLEAR or apart < worth:
             no.add((label, g))
             continue
         out.append(Different(name, label, g, int(first), int(end - 1), float(value), float(middle or usual), float(again), np.flatnonzero(mine)))
@@ -199,7 +200,8 @@ class Reason:
 def reasons(y, facts, item, most=5, worth=.03):
     """What explains why a number is higher for one row than for another? One reason at a time, always the one that helps most.
 
-    `facts` has a value or a name for each row. How much a reason helps is measured on items that it was not learned from.
+    `facts` has a value or a name for each row. How much a reason helps is measured on items that it was not learned from. A number is a
+    simpler reason than a name with many groups, so that comes first if it does about as well.
     """
     y = np.log(np.maximum(y, 1e-3))
     fold = pd.factorize(item)[0] % 4
@@ -227,9 +229,10 @@ def reasons(y, facts, item, most=5, worth=.03):
         trials = {n: fit([*chosen, n]) for n in columns if n not in chosen}
         if not trials:
             break
-        name = max(trials, key=lambda n: trials[n][0])
-        if trials[name][0] < share + worth:
+        top = max(t[0] for t in trials.values())
+        if top < share + worth:
             break
+        name = min((n for n in trials if trials[n][0] > max(top - worth, share + worth / 2)), key=lambda n: (columns[n].shape[1], -trials[n][0]))
         share, beta = trials[name]
         chosen.append(name)
         out.append(share)

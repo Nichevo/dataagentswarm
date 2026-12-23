@@ -221,7 +221,7 @@ def plan_for(data, plan):
 
 
 def given_forecast(data, real):
-    """Is there already a forecast of this number, in the same file? It has about the same size, is much smoother, and does about as well as a recent average."""
+    """Is there already a forecast of this number, in the same file? It has about the same size, is smoother, and does about as well as a recent average."""
     y = data.wide(real).dropna(how="all")
     y = y[y.index <= data.today]
     if len(y) < 12:
@@ -233,7 +233,7 @@ def given_forecast(data, real):
             continue
         x = data.wide(n).reindex(y.index)
         ratio = y.sum() / x.sum().replace(0, np.nan)
-        if .4 < ratio.median() < 2.5 and rough(x) < .5 * rough(y):
+        if .4 < ratio.median() < 2.5 and rough(x) < .8 * rough(y):
             wrong = miss(x * ratio, y)
             if wrong < 1.1 * miss(usual(y), y):
                 found.append((wrong, n))

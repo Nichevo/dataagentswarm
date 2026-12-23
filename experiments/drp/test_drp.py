@@ -134,7 +134,8 @@ def happening(company, data, learned, past, item, place, family, kept):
     out["lean apart"] = float(np.mean(size)) if size else None
 
     stopped = rows(family == company.stop[0])
-    short = np.array([w["short"] for w in company.past[:kept]])[:, np.flatnonzero(company.family[company.item] == company.stop[0])].mean(axis=1) > .5
+    trips = pd.DataFrame([x for x in company.trips if company.family[x[0]] == company.stop[0]], columns=["item", "place", "out", "in", "asked", "sent"]).groupby("out")[["asked", "sent"]].sum()
+    short = (trips["sent"] < .9 * trips["asked"]).reindex(range(-kept, 0), fill_value=False).to_numpy()                    # really: less than 90% was sent
     truth, best = np.flatnonzero(short & (np.arange(kept) - kept > company.stop[1])), None
     for d in say["sent"]:
         if set(d.rows) == stopped and d.first <= truth.max() and d.last >= truth.min():
@@ -206,7 +207,7 @@ def summarise(results):
     moved = lambda r, k, what: [r["changed"][k][what][j] - r["as it was"][what][j] for j in (0, 1)]
     table("And with one thing changed: what it does to the share served, and to the stock. Brains / really, all companies", ["", "served", "stock in weeks", "same direction"],
           [[k, "{:+.1f} / {:+.1f} points".format(*(100 * np.mean([moved(r, k, "served") for r in rs], axis=0))), "{:+.2f} / {:+.2f}".format(*np.mean([moved(r, k, "stock") for r in rs], axis=0)),
-            f"{sum(a * b > 0 or max(abs(a), abs(b)) < .05 for a, b in (moved(r, k, 'stock') for r in rs))} of {len(rs)}"] for k in CHANGES for rs in [[r for r in everyone if k in r["changed"]]]])
+            f"{sum(a * b > 0 or max(abs(a), abs(b)) < .05 for a, b in (moved(r, k, 'stock') for r in rs))} of {len(rs)}"] for k in CHANGES for rs in [[r for r in everyone if k in r["changed"]]] if rs])
     table(f"Safety stock to serve {share(GOAL, 0)}, on weeks that it was not set on: really served, stock in weeks of sales", ["", *(k for k in next(iter(everyone))["safety stock"])],
           [[name, *(f"{100 * a['served'][1]:.1f}%, {a['stock'][1]:.2f}" for k in rs[0]["safety stock"] for a in [average([r["safety stock"][k] for r in rs])])] for name, rs in runs.items()])
     table("The forecast in the files: how far off", ["", *(k for k in everyone[0]["forecast"]["off"]), "weeks ahead found", "usual lean off by"],
