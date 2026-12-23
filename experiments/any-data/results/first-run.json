@@ -614,8 +614,8 @@
      },
      "harvest.cut": {
       "tool": "the plan, corrected",
-      "miss": 0.0884,
-      "simple": 0.1668
+      "miss": 0.0728,
+      "simple": 0.1751
      },
      "weather.hot": {
       "tool": "recent average x pattern of everything",
@@ -691,8 +691,8 @@
      },
      "harvest.cut": {
       "tool": "the plan, corrected",
-      "miss": 0.0681,
-      "simple": 0.2417
+      "miss": 0.0505,
+      "simple": 0.2332
      },
      "weather.rain": {
       "tool": "recent average",
@@ -766,8 +766,8 @@
      },
      "harvest.cut": {
       "tool": "the plan, corrected",
-      "miss": 0.0714,
-      "simple": 0.2182
+      "miss": 0.0678,
+      "simple": 0.2462
      },
      "weather.hot": {
       "tool": "recent average x pattern of everything",
@@ -842,8 +842,8 @@
      },
      "harvest.cut": {
       "tool": "the plan, corrected",
-      "miss": 0.0928,
-      "simple": 0.1677
+      "miss": 0.0835,
+      "simple": 0.1992
      },
      "weather.hot": {
       "tool": "recent average x pattern of everything",
@@ -917,8 +917,8 @@
      },
      "harvest.cut": {
       "tool": "the plan, corrected",
-      "miss": 0.0719,
-      "simple": 0.2147
+      "miss": 0.0573,
+      "simple": 0.1968
      },
      "weather.rain": {
       "tool": "recent average",
@@ -1275,6 +1275,333 @@
       "days_off": 6.8125,
       "promised": 15.375,
       "usual": 9.6875
+     }
+    }
+   }
+  },
+  "gym": {
+   "seed-1": {
+    "columns": {
+     "total": 39,
+     "asked": [],
+     "open": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.visits": {
+      "tool": "pattern of everything, moved by offers.half_price",
+      "miss": 0.0881,
+      "simple": 0.1145
+     },
+     "members.members": {
+      "tool": "stays as it is",
+      "miss": 0.0072,
+      "simple": 0.0072
+     },
+     "classes.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0259,
+      "simple": 0.1199
+     },
+     "kit used.used": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0319,
+      "simple": 0.1163
+     },
+     "rota.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.032,
+      "simple": 0.0987
+     },
+     "pool.warmth": {
+      "tool": "recent average",
+      "miss": 0.0151,
+      "simple": 0.0254
+     },
+     "parking.fee": {
+      "tool": "stays as it is",
+      "miss": 0.0046,
+      "simple": 0.0046
+     }
+    },
+    "wait": {
+     "memberships": {
+      "tool": "usual time",
+      "days_off": 207.6721,
+      "promised": null,
+      "usual": 207.6721
+     },
+     "repairs": {
+      "tool": "stage by stage",
+      "days_off": 7.4286,
+      "promised": 10.5,
+      "usual": 7.7857
+     }
+    }
+   },
+   "seed-2": {
+    "columns": {
+     "total": 39,
+     "asked": [],
+     "open": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.visits": {
+      "tool": "pattern of everything, moved by offers.half_price",
+      "miss": 0.093,
+      "simple": 0.1381
+     },
+     "members.members": {
+      "tool": "stays as it is",
+      "miss": 0.0111,
+      "simple": 0.0111
+     },
+     "classes.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0243,
+      "simple": 0.1093
+     },
+     "kit used.used": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0161,
+      "simple": 0.1039
+     },
+     "rota.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0286,
+      "simple": 0.0706
+     },
+     "pool.warmth": {
+      "tool": "recent average",
+      "miss": 0.0211,
+      "simple": 0.0473
+     },
+     "parking.fee": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0218,
+      "simple": 0.0082
+     }
+    },
+    "wait": {
+     "memberships": {
+      "tool": "usual time",
+      "days_off": 197.3642,
+      "promised": null,
+      "usual": 197.3642
+     },
+     "repairs": {
+      "tool": "stage by stage, for each machine",
+      "days_off": 5.9524,
+      "promised": 10.1905,
+      "usual": 7.2381
+     }
+    }
+   },
+   "seed-3": {
+    "columns": {
+     "total": 39,
+     "asked": [],
+     "open": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.visits": {
+      "tool": "pattern of everything, moved by offers.half_price",
+      "miss": 0.1008,
+      "simple": 0.0891
+     },
+     "members.members": {
+      "tool": "stays as it is",
+      "miss": 0.0138,
+      "simple": 0.0138
+     },
+     "classes.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0385,
+      "simple": 0.0665
+     },
+     "kit used.used": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0233,
+      "simple": 0.0634
+     },
+     "rota.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0309,
+      "simple": 0.1036
+     },
+     "pool.warmth": {
+      "tool": "recent average",
+      "miss": 0.0123,
+      "simple": 0.0126
+     },
+     "parking.fee": {
+      "tool": "stays as it is",
+      "miss": 0.0018,
+      "simple": 0.0018
+     }
+    },
+    "wait": {
+     "memberships": {
+      "tool": "usual time",
+      "days_off": 205.6266,
+      "promised": null,
+      "usual": 205.6266
+     },
+     "repairs": {
+      "tool": "stage by stage",
+      "days_off": 2.6,
+      "promised": 3.4,
+      "usual": 3.0
+     }
+    }
+   },
+   "seed-4": {
+    "columns": {
+     "total": 39,
+     "asked": [],
+     "open": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.visits": {
+      "tool": "pattern of everything, moved by offers.half_price",
+      "miss": 0.0936,
+      "simple": 0.1899
+     },
+     "members.members": {
+      "tool": "stays as it is",
+      "miss": 0.0036,
+      "simple": 0.0036
+     },
+     "classes.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0288,
+      "simple": 0.0928
+     },
+     "kit used.used": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0181,
+      "simple": 0.0916
+     },
+     "rota.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0479,
+      "simple": 0.0705
+     },
+     "pool.warmth": {
+      "tool": "recent average",
+      "miss": 0.0216,
+      "simple": 0.0292
+     },
+     "parking.fee": {
+      "tool": "stays as it is",
+      "miss": 0.0034,
+      "simple": 0.0034
+     }
+    },
+    "wait": {
+     "memberships": {
+      "tool": "usual time",
+      "days_off": 202.0025,
+      "promised": null,
+      "usual": 202.0025
+     },
+     "repairs": {
+      "tool": "stage by stage, for each machine",
+      "days_off": 6.6875,
+      "promised": 6.0625,
+      "usual": 9.5625
+     }
+    }
+   },
+   "seed-5": {
+    "columns": {
+     "total": 39,
+     "asked": [],
+     "open": [],
+     "wrong": []
+    },
+    "connections": {
+     "total": 5,
+     "asked": [],
+     "missed": [],
+     "false": []
+    },
+    "next": {
+     "visits.visits": {
+      "tool": "pattern of everything, moved by offers.half_price",
+      "miss": 0.0837,
+      "simple": 0.0835
+     },
+     "members.members": {
+      "tool": "recent average x pattern of each area",
+      "miss": 0.01,
+      "simple": 0.0063
+     },
+     "classes.came": {
+      "tool": "the plan, corrected",
+      "miss": 0.0242,
+      "simple": 0.2554
+     },
+     "kit used.used": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0249,
+      "simple": 0.2544
+     },
+     "rota.worked": {
+      "tool": "the plan, corrected",
+      "miss": 0.0255,
+      "simple": 0.0527
+     },
+     "pool.warmth": {
+      "tool": "recent average x pattern of everything",
+      "miss": 0.0192,
+      "simple": 0.0233
+     },
+     "parking.fee": {
+      "tool": "stays as it is",
+      "miss": 0.0152,
+      "simple": 0.0152
+     }
+    },
+    "wait": {
+     "memberships": {
+      "tool": "usual time",
+      "days_off": 211.8121,
+      "promised": null,
+      "usual": 211.8121
+     },
+     "repairs": {
+      "tool": "stage by stage, for each machine",
+      "days_off": 7.9333,
+      "promised": 10.1333,
+      "usual": 9.2
      }
     }
    }

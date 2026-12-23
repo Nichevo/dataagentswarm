@@ -30,7 +30,7 @@ TODAY = pd.Timestamp("2026-06-28")                      # a Sunday
 BACK, AHEAD = 1092, 84                                  # days
 DAY = pd.date_range(TODAY - pd.Timedelta(days=BACK - 1), TODAY + pd.Timedelta(days=AHEAD))
 WEEK, D = DAY[::7], len(DAY)
-W = len(WEEK)
+W, TODAY_AT = len(WEEK), BACK - 1
 MONTH = pd.date_range(DAY[0], DAY[-1], freq="MS")[:-1]  # full months only
 YEAR = 2 * np.pi * np.arange(D) / 365.25
 
@@ -387,4 +387,50 @@ def library(rng):
         ("also", "moves", "holidays.school_out", "visits", "loans", "on loan")]
 
 
-BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire, "farm": farm, "library": library}
+def gym(rng):
+    sites, area = ["Beach", "Bridge", "Mill", "Tower"], ["east", "west", "west", "east"]
+    classes, kit = ["boxing", "cycling", "dance", "pilates", "rowing", "yoga"], ["gloves", "mats", "spray", "tape", "towels"]
+    shut = np.isin(np.arange(D), rng.choice(D - 2 * AHEAD, 26, replace=False))              # closed now and then, with no row in the file
+    half_price = np.zeros(D)
+    for start in np.cumsum(rng.integers(45, 110, 25)):                          # a week at half price, whenever it suits
+        half_price[start:start + 7] = 1
+    camp = (DAY.month == 8) & (DAY.day <= 15)                                   # every August, and in no file
+    member = jobs(rng, 7 * yearly(rng, .3), [lambda r: (330 + 0 * r.index, .9)], None, site=sites, paid_by=["card", "bank", "cash"])
+    out = lambda c: np.stack([np.bincount((member[c] - DAY[0]).dt.days[member.site == b].clip(upper=D), minlength=D + 1)[:D] for b in sites], axis=1)
+    members = 300 + np.cumsum(out("started") - out("stage1"), axis=0)
+    visits = members * rng.uniform(.25, .4, 4) * (weekday(rng, .15) * yearly(rng, .1) * (1 + .4 * half_price) * (1 + .5 * camp))[:, None]
+    visits = rng.poisson(visits * np.exp(rng.normal(0, .06, (D, 4))))
+    want = np.exp(rng.normal(3.3, .4, 6)) * yearly(rng, .2)[:, None] * np.stack([weekday(rng, .2) for _ in classes], axis=1)
+    booked = np.maximum(np.round(want * np.exp(rng.normal(0, .1, want.shape))), 1)
+    came = np.round(booked * rng.uniform(.65, .95, 6) * np.exp(rng.normal(0, .08, want.shape)))
+    booked[TODAY_AT + 22:] = np.nan                                             # booking opens three weeks ahead
+    recipe, used = used_up(rng, came.reshape(-1, 7, 6).sum(1), kit, 1, 3)
+    broken = dict(zip(["bike", "treadmill", "rower"], rng.uniform(5, 25, 3)))
+    repair = jobs(rng, .7, [lambda r: (r.machine.map(broken), .5), lambda r: (4 + 0 * r.machine.map(broken), .7)],
+                  lambda r: np.round(r.machine.map(broken) * .7 + 2).to_numpy(), site=sites, machine=list(broken))
+    hours = rng.uniform(90, 200, 4) * np.exp(rng.normal(0, .06, (W, 4)))
+    rota, worked = follow_plan(rng, hours, rng.uniform(.85, 1.1, 4))
+    pool, fee = np.zeros(D), 3 * wander(rng, .008, W)
+    for d in range(1, D):
+        pool[d] = .85 * pool[d - 1] + rng.normal(0, .3)
+    open_ = np.flatnonzero(~shut)
+    return {
+        "visits": (table(DAY[open_], dict(site=sites), visits=visits[open_]), dict(when="when", site="thing", visits="amount")),
+        "offers": (pd.DataFrame(dict(when=DAY, half_price=half_price.astype(int))), dict(when="when", half_price="ahead")),
+        "memberships": (member.rename(columns=dict(started="joined", stage1="left")), dict(ref="id", site="thing", paid_by="thing", joined="start", left="end")),
+        "members": (table(WEEK, dict(site=sites), members=members[6::7]), dict(when="when", site="thing", members="level")),
+        "sites": (pd.DataFrame(dict(site=sites, area=area)), dict(site="thing", area="thing")),
+        "classes": (table(DAY, {"class": classes}, booked=booked, came=came), {"when": "when", "class": "thing", "booked": "ahead", "came": "amount"}),
+        "class kit": (links(recipe, classes, kit, ("class", "kit")), {"class": "thing", "kit": "thing"}),
+        "kit used": (table(WEEK, dict(kit=kit), used=used.round(1)), dict(when="when", kit="thing", used="amount")),
+        "repairs": (repair.rename(columns=dict(started="reported", stage1="part_in", stage2="fixed")),
+                    dict(ref="id", site="thing", machine="thing", reported="start", due="due", part_in="stage", fixed="end")),
+        "rota": (table(WEEK, dict(site=sites), planned=rota, worked=worked), dict(when="when", site="thing", planned="ahead", worked="amount")),
+        "pool": (pd.DataFrame(dict(when=DAY, warmth=(28 + pool).round(1))), dict(when="when", warmth="level")),
+        "parking": (pd.DataFrame(dict(when=WEEK, fee=fee.round(2))), dict(when="when", fee="level")),
+    }, [("in and out", "members.members", "memberships.count at joined", "memberships.count at left"), ("goes into", "classes.came", "kit used.used"),
+        ("plan for", "classes.booked", "classes.came"), ("plan for", "rota.planned", "rota.worked"), ("moves", "offers.half_price", "visits.visits"),
+        ("also", "moves", "offers.half_price", "visits")]
+
+
+BUSINESSES = {"shops": shops, "clinic": clinic, "water": water, "help desk": help_desk, "bike hire": bike_hire, "farm": farm, "library": library, "gym": gym}
