@@ -37,13 +37,14 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 | Question | Result |
 | --- | --- |
-| Can they read files they know nothing about? | 1,315 of 1,325 columns were right. Of the other 10, they were not sure about 9 |
+| Can they read files they know nothing about? | 1,313 of 1,325 columns were right. Of the other 12, they were not sure about 11 |
 | Do they see how the files fit together? | They found 168 of 175 connections and asked about 6. One was false |
 | Can they forecast? | They missed by 9.9% on average, a simple average by 17.7% |
 | Do they know how good they are? | They expected to miss by 10.9% |
 | Can they find groups by themselves? | In four of ten tries exactly, in three nearly, and in three they put two groups together that really were alike |
+| Can they break a target for a region or a year down to each item in each store? | Ten of ten kinds of target files were understood, and it always adds up. If the total is right, each item in each store is 10% to 11% off per four weeks, and 62% to 68% if it is shared out evenly |
 | Does the memory help? | A number changes method 0.5 times a year instead of 5, and a run takes 2 seconds instead of 8. That cost 0.2 points of accuracy |
-| Is the story true? | The checker caught 1,988 of 2,012 mistakes that were put in on purpose |
+| Is the story true? | The checker caught 1,958 of 1,985 mistakes that were put in on purpose |
 
 **Real data** ([competitions](experiments/competitions)): files on which many teams have tried their best. Lower is better
 
@@ -57,6 +58,10 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 For VN1, VN2 and M5 a separate program does a part of the work. The page also says what went wrong in VN1.
 
+A number from above is harder to share out there than in made-up data. If the total of a region is right, each item in each shop is 8% to 39% off in six real files, and 32% to 134% if it is shared out evenly.
+
+They can also learn over time which methods work ([evolving](experiments/evolving)). In six real sales files a simple method got 10% better by starting with what worked on other files, and by swapping its worst versions for small changes of its best ones. This is not a part of the brains yet.
+
 Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses.
 
 **A planning system** ([drp](experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
@@ -65,6 +70,8 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | --- | --- |
 | Do they understand how the company plans? | Their rules give the same shipments in 98% to 100% of all cases, on weeks that they had not learned from |
 | Can they say what another setting would bring? | Yes. With half the safety stock, 1.9 points more shelves would be empty, and it was really 1.9 |
+| What if the forecast, the lead times or the safety stocks were different? | In 15 companies that really made the change, the stock went the way they had said in 378 of 379 cases |
+| How much safety stock is needed? | With the best one for each item and store, half the stock serves customers as well as before, as long as the warehouse has enough |
 | Do they see what is really happening? | 112 of 112 troubles were found, such as a forecast that is always too high, or trucks that are late. Nothing was found that was not there |
 | Is their advice any good? | The stock went the promised way 80 out of 80 times. Bad advice that was mixed in was turned down 116 of 116 times |
 | Do they catch mistakes in lists and files? | 310 of 320 mistakes in lists, and 575 of 580 damaged files |
@@ -98,6 +105,7 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Lead time | Planning with a 14-day target that was really 19 days, and the same weeks of cover for every item, needed 21% more stock | [stock-decisions](experiments/stock-decisions) |
 | Late orders | Using the shipping date spotted 80% of late orders a week or two before they were due | [lead-times](experiments/lead-times) |
 | Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser | [stock-decisions](experiments/stock-decisions) |
+| Shelf life | Counted from the day something was made, 9.5% was thrown away instead of 18.6%. Counted from the day it arrived, nothing got better. The brains worked out the age and the shelf life without batch numbers | [shelf-life](experiments/shelf-life) |
 
 ## Data and privacy
 

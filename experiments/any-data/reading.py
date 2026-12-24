@@ -14,6 +14,7 @@ and a table is one of
     links     which things go with which
     facts     one row per thing, such as the family it belongs to
 """
+import re
 from dataclasses import dataclass, field
 from itertools import combinations
 
@@ -30,6 +31,7 @@ CLOSED = 3                                      # days in a row that a business 
 AHEAD = 84                                      # days to look ahead
 ENOUGH = 1_000_000                              # rows. Of a longer table, some checks only look at a part
 RARE = 12                                       # different labels for special days, at most
+YEAR = r"(?:19|20)\d\d"                         # how a year is written
 TASTE = 500                                     # values that are tried first, to see if a column could hold dates
 
 
@@ -516,6 +518,36 @@ def named_days(t, known, today):
     return Grid(t.name, rows.astype(object).reindex(days).reset_index(), {when[0]: "when"} | dict.fromkeys(says, "named"), "series", 1.)
 
 
+def with_years(t, known):
+    """The same table, with a date for each year, if it holds numbers for whole years: in a column such as 2027, or under a heading such as "2027" or "Plan 2027".
+
+    That is how a target often comes. The year that a store opened is something else: there each store has only one, and not all the same.
+    """
+    things, numbers = t.columns("thing"), t.columns("number")
+    if t.columns("when") or any(not t.rows.duplicated([o for o in things if o != c]).any() for c in things if len(things) > 1):
+        return t                                                # with more than one thing on a line, all of them are needed to tell the lines apart. Otherwise it is a list
+    is_year = lambda values: len(values) > 0 and all(re.fullmatch(YEAR, str(v)) for v in values) and np.ptp([int(v) for v in values]) < 15
+    for c in [c for c in t.rows if t.kind[c] in ("number", "ignore")]:
+        values, others = pd.to_numeric(t.rows[c], errors="coerce"), [o for o in t.rows if o != c and o not in things and pd.api.types.is_numeric_dtype(numbers_or_none(t.rows[o]))]
+        if not whole(values) or values.isna().any() or not others or not is_year(names := different(values)[1]) or any(same_things(set(names), other) for other in known):
+            continue
+        groups = max(len(t.rows[things].drop_duplicates()), 1) if things else 1
+        if not t.rows.duplicated(things + [c]).any() and len(t.rows) >= .8 * groups * len(names):
+            rows = t.rows.assign(**{c: pd.to_datetime(values.astype(int).astype(str) + "-01-01")} | {o: numbers_or_none(t.rows[o]) for o in others})
+            return Table(t.name, rows, t.kind | {c: "when"} | {o: "number" for o in others}, step=365.)
+    headed = {c: found[0] for c in t.rows if c not in things and len(found := re.findall(rf"(?<!\d){YEAR}(?!\d)", str(c))) == 1 and pd.api.types.is_numeric_dtype(numbers_or_none(t.rows[c]))}
+    if headed and len(set(headed.values())) == len(headed) and is_year(headed.values()) and not (t.rows.duplicated(things).any() if things else len(t.rows) > 1):
+        rows = pd.concat([t.rows[things].assign(**{"(heading)": pd.Timestamp(int(year), 1, 1), "(value)": numbers_or_none(t.rows[c])}) for c, year in headed.items()], ignore_index=True)
+        return Table(t.name, rows, {c: "thing" for c in things} | {"(heading)": "when", "(value)": "number"}, step=365.)
+    return t
+
+
+def numbers_or_none(column):
+    """The numbers in a column, or the column itself if it holds something else."""
+    found = numbers_in(column) if len(column) else None
+    return column if found is None or np.isnan(found).all() else pd.Series(found, column.index)
+
+
 def last_day(t, column):
     """The last day a column covers."""
     if t.shape == "events":
@@ -601,6 +633,11 @@ def read(files, clock=None, looks=None):
         everything = known(tables)
         for t in tables:
             find_codes(t, everything)
+    for i, t in enumerate(tables):
+        t = tables[i] = with_years(t, known([o for o in tables if o is not t]))
+        for c in [c for c in t.rows if t.kind[c] == "ignore"] if len(t.columns("when")) == 1 and not t.columns("number", "thing") and t.rows[t.columns("when")[0]].is_unique and len(t.rows) > 1 else []:
+            if pd.api.types.is_numeric_dtype(found := numbers_or_none(t.rows[c])) and not (found.is_unique and np.ptp(found) < 2 * len(t.rows)):
+                t.rows, t.kind = t.rows.assign(**{c: found}), t.kind | {c: "number"}        # one total for each date, which may well be the same every month. It is not a row number
     for t in tables:                            # in a file with one row for each date, a label can only be about the date
         if len(when := t.columns("when")) == 1 and t.rows[when[0]].is_unique and len(t.rows) >= 30:
             for c in t.columns("thing", "number"):
@@ -621,7 +658,7 @@ def read(files, clock=None, looks=None):
         elif len(when) == 1 and t.columns("number") and not part(t).duplicated(when + things).any():
             t.shape = "series"
             days = np.sort(t.rows[when[0]].unique())
-            t.step = float(np.median(np.diff(days)) / np.timedelta64(1, "D"))
+            t.step = t.step or float(np.median(np.diff(days)) / np.timedelta64(1, "D"))
             tables[i] = Grid(t.name, t.rows, t.kind, t.shape, t.step, t.unsure, t.spelled)
             continue
         else:

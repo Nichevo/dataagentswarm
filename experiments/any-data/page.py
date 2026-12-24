@@ -14,6 +14,7 @@ from telling import date, days, in_words, named
 TO_DO = dict(
     out="Look at these first, while there is still time to do something about it.",
     late="When you plan, count on the usual delay and not on the promised date.",
+    target="Compare it with what the brains expect if nothing changes. Where the two are far apart, one of them is wrong, or something has to be done to get there.",
     change="Check that whatever it needs, and whatever depends on it, is ready for this.",
     group="Decide on the total where you can. For each single one, keep more in hand.",
     news="There is nothing to do. If you know better, correct the line in the memory.")
@@ -154,6 +155,15 @@ class Page:
             n = teller.numbers[teller.numbers.about == d["about"]].iloc[0]
             also = [in_words(b) for b in teller.beliefs if b.used and b.belief in ("in and out", "follows", "planned by", "moved by") and (b.about == d["about"] or d["about"] in b.says)]
             out.append(f"<p class=quiet>Method: {escape(method(n.method))}." + (f" Connected: {escape('; '.join(also))}." if also else "") + "</p>")
+        elif line.kind == "target":
+            rows = teller.shared[teller.shared.source == d["source"]]
+            each = rows.groupby("group", sort=False).agg(given=("given", "sum"), came=("came", "sum"), expected=("expected", "sum"), way=("way", "first")).sort_values("given", ascending=False)
+            came, first, last = each.came.sum() > 0, rows["first"].min(), rows["last"].max()
+            out.append(table(["", "Asked for", *(["Came already"] if came else []), "The brains expect", "Difference", "Shared out by"],
+                             [[r.Index, number(r.given), *([number(r.came)] if came else []), number(r.expected), percent(r.given / r.expected - 1 if r.expected else np.nan, True), r.way] for r in each.head(12).itertuples()], [5 if came else 4]))
+            r = rows.iloc[0]
+            off = f" Tried on earlier periods, one share was off by about {percent(r.off)} in a month. Shared evenly it would have been {percent(r.evenly)}." if r.off == r.off else " There is too little history to try it on."
+            out.append(f"<p class=quiet>{escape(f'{date(first)} to {date(last)}.{off} All shares are in the folder shared.')}</p>")
         elif line.kind == "odd":
             level = next((c for c in str(teller.numbers[teller.numbers.about == d["about"]].things.iloc[0]).split(", ") if d["thing"] in set(teller.totals[(teller.totals.about == d["about"]) & (teller.totals.level == c)].group)), None)
             every = dict(day=7, week=7, month=31)[teller.numbers[teller.numbers.about == d["about"]].every.iloc[0]]

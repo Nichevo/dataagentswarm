@@ -30,6 +30,7 @@ from guarding import Gate, Log, limits_in, may                                  
 from keeping import EARLY, groups_of, keep, look_back                                   # noqa: E402
 from page import STYLE, table                                                           # noqa: E402
 from replaying import WAYS, really, replay                                              # noqa: E402
+from scenarios import ENOUGH, GIVEN, NOW, SHORT, TIMES, Scenarios                         # noqa: E402
 from systems import FAMILIES, SYSTEMS, Company                                          # noqa: E402
 from tracking import ahead_since, earlier, findings_since, lists_since                  # noqa: E402
 from versions import Versions, in_words                                                 # noqa: E402
@@ -60,11 +61,25 @@ Object.assign(charts,{
   ahead(box,d){const f=frame(box,d,230,{R:16}),b=d.real.length,n=b+d.plan.length,x=i=>f.L+i/(n-1)*(f.W-f.L-f.R),top=Math.max(...d.real,...d.plan,...d.brains,...(d.later||[]))*1.12,y=v=>f.H-f.B-v/top*(f.H-f.T-f.B),from=[[x(b-1),y(d.real[b-1])]],after=v=>from.concat(v.map((q,i)=>[x(b+i),y(q)])),dates=[...d.before,...d.dates],pts=[];level(f,y,0,top);
     add(f.s,'line',{x1:x(b-1),x2:x(b-1),y1:f.T,y2:f.H-f.B,stroke:'var(--quiet)','stroke-dasharray':'3 4'});line(f,d.real.map((v,i)=>[x(i),y(v)]),'var(--ink)',2);line(f,after(d.plan),'var(--grey)',2.5);line(f,after(d.brains),'var(--blue)',2.5);if(d.later)d.later.forEach((v,i)=>add(f.s,'circle',{cx:x(b+i),cy:y(v),r:3,fill:'var(--ink)'}));months(f,dates,x);
     d.real.forEach((v,i)=>pts.push({x:x(i),y:y(v),main:num(v)+' in stock',more:day(dates[i])}));d.brains.forEach((v,i)=>{pts.push({x:x(b+i),y:y(v),main:num(v)+', say the brains',more:day(dates[b+i])});pts.push({x:x(b+i),y:y(d.plan[i]),main:num(d.plan[i])+', says the plan',more:day(dates[b+i])});if(d.later)pts.push({x:x(b+i),y:y(d.later[i]),main:num(d.later[i])+', what happened',more:day(dates[b+i])})});hover(box,f,pts);
-    key(box,[['l ink','Stock so far'],['l grey','The plan'],['l','The brains'],...(d.later?[['o ink','What happened later']]:[])])}});
+    key(box,[['l ink','Stock so far'],['l grey','The plan'],['l','The brains'],...(d.later?[['o ink','What happened later']]:[])])},
+  whatif(box,d){const st=box.state??={pick:[0,0,Math.max(d.names[2].findIndex(n=>n.includes('as much as now')),0),0],show:0},[a,b,c,e]=st.pick,past=d.past[a][b][c][e],soon=d.soon[a][b][c],now=d.past[0][0][0][e],later=d.soon[0][0][0],n=past.w[0].length,m=soon.w[0].length,same=!st.pick.slice(0,3).some(v=>v),again=()=>{const at=document.activeElement?.dataset?.at;charts.whatif(box,d);if(at)box.querySelector(`[data-at="${at}"]`).focus()};
+    box.textContent='';const bar=make(box,'div',{className:'pick long'}),pick=(name,options,value,put,at)=>{const s=make(make(bar,'label',{},name),'select');s.dataset.at=at;options.forEach((o,i)=>make(s,'option',{value:i},o));s.value=value;s.onchange=()=>{put(+s.value);again()}};
+    ['Forecast','Trucks','Safety stock','Warehouse, until now'].forEach((name,k)=>{if(d.names[k].length>1)pick(name,d.names[k],st.pick[k],v=>st.pick[k]=v,'p'+k)});pick('Show',['Stock in the stores','Sent to the stores','Shelves empty, in %','Sold'],st.show,v=>st.show=v,'show');
+    const k=st.show,by=k==2?10:1,on=x=>x[k].map(v=>v/by),none=q=>Array(q).fill(null),real=on(d.real.w),mine=on(past.w),ahead=on(soon.w),was=on(later.w),g=make(box,'div',{className:'chart in'});
+    charts.together(g,{dates:d.dates,week:d.week,height:230,title:'What would happen',split:n,shade:[],series:[{name:'What really happened',as:'ink',values:[...real,...none(m)]},...(same?[]:[{name:'As it is now, in the weeks to come',short:'As it is now',as:'grey',dash:1,values:[...none(n-1),real[n-1],...was]}]),{name:same?'The same, played by the brains':'Your choice',as:'blue',values:[...mine,...none(m)]},{name:'',short:same?'Played by the brains':'Your choice',as:'blue',dash:1,values:[...none(n-1),real[n-1],...ahead]}]});
+    const pc=v=>(v/10).toFixed(1)+'%',row=(name,f,i)=>[name,i==9?num(d.real.w[1].reduce((p,q)=>p+q)/n):f(d.real.s[i]),i==9?num(now.w[1].reduce((p,q)=>p+q)/n):f(now.s[i]),i==9?num(past.w[1].reduce((p,q)=>p+q)/n):f(past.s[i])],coming=(name,f,i)=>[name,'',f(later.s[i]),f(soon.s[i])],
+      table=(head,rows)=>{const t=make(make(box,'div',{className:'wide'}),'table'),h=make(make(t,'thead'),'tr'),bd=make(t,'tbody');head.forEach(x=>make(h,'th',{},x));rows.forEach(q=>{const l=make(bd,'tr');q.forEach((x,i)=>make(l,i||q.length>1?'td':'th',q.length>1?{}:{colSpan:head.length},x))})},w=v=>(v/100).toFixed(1);
+    table(['','Really','Played, as it is now','Your choice'],[[`The last ${n} ${d.week}s`],row('Customers got what they wanted',pc,0),row('Shelves empty',pc,1),row(`Stock, in ${d.week}s of sales`,w,2),row(`Sent, each ${d.week}`,num,9),[`The next ${m} ${d.week}s`],coming('Customers get what they want',pc,0),coming('Shelves empty',pc,1),coming(`Stock, in ${d.week}s of sales`,w,2)]);
+    if(!same){make(box,'h3',{},`Who gains and who loses, in the last ${n} ${d.week}s`);table(['','Shelves empty, now','Your choice','Stock now',`Your choice`],d.groups.map((q,i)=>[q,pc(now.g[i][1]),pc(past.g[i][1]),w(now.g[i][2]),w(past.g[i][2])]))}
+    if(st.pick.some((v,i)=>v)){const z=make(bar,'button',{className:'go'},'As it is now');z.onclick=()=>{st.pick=[0,0,0,0];again()}}},
+  against(box,d){const f=frame(box,d,300,{B:40}),top=d.top,x=v=>f.L+Math.min(v,top)/top*(f.W-f.L-f.R),y=v=>f.H-f.B-Math.min(v,top)/top*(f.H-f.T-f.B);level(f,y,0,top);
+    ticks(0,top,6).forEach(v=>add(f.s,'text',{x:x(v),y:f.H-22,'text-anchor':'middle'},v));add(f.s,'text',{x:(f.L+f.W-f.R)/2,y:f.H-5,'text-anchor':'middle'},`The best safety stock, in ${d.week}s of sales`);line(f,[[x(0),y(0)],[x(top),y(top)]],'var(--quiet)',1.5,'4 4');
+    d.points.forEach(p=>add(f.s,'circle',{cx:x(p[0]),cy:y(p[1]),r:3,fill:p[1]>p[0]?'var(--blue)':'var(--ink)','fill-opacity':.45}));
+    hover(box,f,d.points.map(p=>({x:x(p[0]),y:y(p[1]),main:`${num(p[1])} ${d.week}s now, best is ${num(p[0])}`,more:p[2]})));key(box,[['o','More than needed'],['o ink','Too little']])}});
 """
 MORE_STYLE = GRAPHS + """
 h3{font-size:15px;margin:18px 0 4px}ul{margin:4px 0;padding-left:20px}li{margin:3px 0}code{font-size:14px;background:var(--wash);border-radius:5px;padding:2px 6px}
-.tree{margin:12px 0}.ver{border:0;border-radius:0;background:none;margin:0;position:relative}.ver summary{padding:9px 4px 9px 44px;min-height:44px}.ver summary::before{display:none}.ver .more{padding:0 4px 12px 44px}
+.pick.long select{max-width:min(290px,76vw)}.tree{margin:12px 0}.ver{border:0;border-radius:0;background:none;margin:0;position:relative}.ver summary{padding:9px 4px 9px 44px;min-height:44px}.ver summary::before{display:none}.ver .more{padding:0 4px 12px 44px}
 .ver::after{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--line);z-index:0}.ver:first-child::after{top:22px}.ver:last-child::after{bottom:auto;height:22px}.ver svg{position:absolute;left:0;top:0;width:34px;height:44px;z-index:1;fill:none;stroke:var(--grey);stroke-width:2}
 .ver circle{fill:var(--card);stroke:var(--grey)}.ver circle.on{fill:var(--ink);stroke:var(--ink)}.ver circle.in{fill:var(--blue);stroke:var(--blue)}
 .tag{font-size:12px;color:var(--quiet);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-left:8px;white-space:nowrap}.yes::before,.no::before{display:inline-block;width:18px;font-weight:600}.yes::before{content:"✓";color:var(--blue)}.no::before{content:"✗"}.tried{list-style:none;padding:0}
@@ -99,8 +114,8 @@ def lower(name):
 class Page:
     """Turns the findings into lines. Each one opens to show its charts."""
 
-    def __init__(self, f, runs=(), later=None, gate=None, log=None, versions=None):  # `runs` are earlier runs. `later` is what really happened after today, if it is known
-        self.f, self.runs, self.later, self.charts, self.gate, self.log, self.versions = f, list(runs), later, [], gate, log, versions
+    def __init__(self, f, runs=(), later=None, gate=None, log=None, versions=None, scenarios=None, processes=1):  # `runs` are earlier runs. `later` is what really happened after today, if it is known
+        self.f, self.runs, self.later, self.charts, self.gate, self.log, self.versions, self.scenarios, self.processes = f, list(runs), later, [], gate, log, versions, scenarios, processes
         self.week_ago, self.month_ago = (earlier(self.runs, f.date, d) for d in ((30, 91) if f.week == "month" else (7, 28)))
 
     def chart(self, d, note=""):
@@ -357,6 +372,34 @@ class Page:
         first = [r["name"][0].lower() + r["name"][1:] for r in c["rows"][:2]]
         return f"Empty shelves depend most on {first[0]}, and then on {first[1]}.", "", "<p>One thing is changed at a time, and the past is played again. The longer the bar, the more it matters.</p>" + self.chart(c, f"How often shelves would have been empty. With nothing changed it comes out at {c['now']:.1f}%.")
 
+    # What if
+
+    def what_if(self):
+        """Another forecast, other trucks or another safety stock, to try out. And the safety stocks of now next to the best ones."""
+        f, s = self.f, self.scenarios
+        if s is None:
+            return []
+        chart, played = s.chart(self.processes)
+        (goal, same), week, n = s.goals, f.week, s.count - s.middle
+        now, best = (played[GIVEN, NOW, k, SHORT] for k in (NOW, same))
+        now_, best_ = (played[GIVEN, NOW, k, ENOUGH if ENOUGH in s.supply else SHORT] for k in (NOW, same))
+        stocks, pieces = s.safety_stocks(), lambda p: p.past.stock.sum(axis=0).mean()
+        high, low = ((stocks["is"] == k).sum() for k in ("too high", "too low"))
+        weeks = stocks[["safety stock now", same]].to_numpy() / s.size[:, None]
+        worst = lambda side: (stocks.assign(gap=stocks["safety stock now"] - stocks[same])[stocks["is"] == side].sort_values("gap", ascending=side == "too low").head(6))
+        show = lambda t: table(["", "Now", "Best"], [[" in ".join(map(str, r[:f.past.things.shape[1]])), count(r["safety stock now"]), count(r[same])] for _, r in t.iterrows()])
+        where = f"They are in the list “{s.listed[0].split('.')[0]}”, and the plan {'goes' if s.listed[2] else 'does not go'} by them." if s.listed else f"No file has a safety stock in pieces, so this is what the plan keeps at least, on average over the next {len(f.learned.sheet.dates) // 2} {week}s."
+        groups = [(str(g), of == g) for label, of in f.labels.items() if label != "everything" and 1 < len(np.unique(of)) <= 5 for g in np.unique(of)]
+        by_group = table(["", f"Now, {week}s", f"Best, {week}s"], [[g, *(f"{stocks[c][mine].sum() / s.size[mine].sum():.1f}" for c in ("safety stock now", same))] for g, mine in groups])
+        served = lambda p: percent(p.past.summary()["served"], 1)
+        return [("What if the forecast, the trucks or the safety stocks were different? Pick one and see.", "", f"<p>The brains play the last {n} {week}s again by the rules of this DRP system, with your choice, next to what really happened. Then they play the next {s.weeks} {week}s. Nobody knows those, so what happened after {TIMES} earlier {week}s happens again, and this is the average.</p>" + self.chart(chart)
+                 + f"<p class=quiet>Every forecast only knows what was known at that time, except the one that is always right. The best safety stocks are set on the {week}s before these {n}. In the {week}s to come, the warehouse always has enough.</p>"),
+                (f"{high} of the {len(stocks)} safety stocks are higher than they need to be, and {low} are too low.", "your choice",
+                 f"<p>{where} The best ones depend on how far off each forecast usually is, and on how late the trucks are. A forecast that is always too high is no reason for less, because somebody may put it right. If the warehouse always had enough, they would have served {served(best_)} of what customers wanted and those of now {served(now_)}, with {count(pieces(best))} instead of {count(pieces(now))} pieces in the stores.</p>"
+                 + self.chart(dict(kind="against", top=round(float(np.quantile(weeks, .99)) * 1.05, 1), points=[[round(float(b), 2), round(float(a), 2), f"{i} in {p}"] for (a, b), i, p in zip(weeks, f.item, f.place)], title="Safety stocks of now against the best ones"), "Each dot is an item in a store. Upwards is its safety stock of now. On the dashed line, that is just right.")
+                 + "<p>There is a price. " + f"In the last {n} {week}s, the warehouse ran short. With the best ones, {served(best)} of what customers wanted would have been there, instead of {served(now)}. " * (ENOUGH in s.supply) + f"And shelves would have been empty {percent(best.past.summary()['empty'], 1)} of the time instead of {percent(now.past.summary()['empty'], 1)}, mostly for items that sell little.{' So keep more for what the warehouse often runs out of.' if ENOUGH in s.supply else ''}</p>"
+                 + by_group + "<h3>Far too high, in pieces</h3>" + show(worst("too high")) + ("<h3>Too low, in pieces</h3>" + show(worst("too low")) if low else "") + "<p class=quiet>All of them are in the file safety_stocks.csv.</p>")]
+
     # If you want more
 
     def checked(self):
@@ -405,6 +448,7 @@ class Page:
         part = lambda name, lines: f"<h2>{escape(name)}</h2>" + "".join(fold(*x) for x in lines if x) if any(lines) else ""
         body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>" + part("What changed", self.changes() if self.runs else []) + part("What to do", self.to_do() + self.followed() + [self.history()]) + \
             part("What is going on", [self.empty(), self.ahead(), self.relation(), self.matters()])
+        body += part("What if", self.what_if())
         body += f"<h2>Look for yourself</h2><details open><summary>Filter and cut all the numbers in any way the files know</summary><div class=more>{self.chart(self.f.everything()).replace('class=chart', 'class=" chart explore"'.replace(' chart', 'chart'))}</div></details>"
         body += part("If you want more", [*self.checked(), self.mistakes(), self.rules(), self.trust(truth)])
         inside = json.dumps(self.charts, default=float, separators=(",", ":")).replace("</", "<\\/")
@@ -463,6 +507,7 @@ def main():
     parser.add_argument("system", choices=list(SYSTEMS), nargs="?", default="cover")
     parser.add_argument("--seed", type=int, default=8, help="another number makes another company of the same kind")
     parser.add_argument("--still", action="store_true", help="nothing changes while time moves on")
+    parser.add_argument("--processes", type=int, default=4, help="how many choices of \"what if\" are worked out at once")
     parser.add_argument("--out", type=Path, default=Path("out"))
     args = parser.parse_args()
     folder, changes = args.out / args.system.replace(" ", "-"), () if args.still else STORY
@@ -496,7 +541,9 @@ def main():
     late = [f"S{k + 1:02d}" for k in np.flatnonzero(company.late)]
     truth = f"the forecast of {FAMILIES[company.high].lower()} is {lean_words(company.wrong[company.high])}, that of {FAMILIES[company.low].lower()} {'was' if changes else 'is'} {lean_words(company.wrong[company.low])}{' until 23 February' if changes else ''}, " + (f"trucks to {listed(late)} take a {f.week} longer, " if late else "") + \
         f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s." + (" Since 27 April, trucks to S07 are a week late too. Item 1210 sells twice as much since 18 May. The shipments of the last week are in their file twice, and two mistakes were put in the list of items." if changes else "")
-    page = Page(f, runs, later, gate, log, plans).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
+    scenarios = Scenarios(f, processes=args.processes)
+    scenarios.safety_stocks().to_csv(folder / "safety_stocks.csv", index=False)
+    page = Page(f, runs, later, gate, log, plans, scenarios, args.processes).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
     (folder / "page.html").write_text(page)
     print(f"Open {folder / 'page.html'}")
 

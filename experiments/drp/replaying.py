@@ -33,6 +33,7 @@ class Past:
     given: np.ndarray                                   # the share of what was asked for that was sent, in each week
     longer: list                                        # for each row, how many weeks longer than the plan says its trips really took
     names: dict                                         # which column is what
+    guessed: int = 0                                    # how many of the last weeks did not happen yet. See scenarios.py
 
 
 def past_of(data, found, learned):
@@ -96,7 +97,7 @@ class Played:
         return dict(served=sold.sum() / max(wanted.sum(), 1e-9), empty=float(np.mean((stock <= 0) & (wanted > 0))), stock=stock.mean() / max(wanted.mean(), 1e-9))
 
 
-def replay(learned, past, start=None, safety=1., truck=0, size=1., often=1, forecast=1., error=1., late=1., short=1., line=None, seed=0, expect=0):
+def replay(learned, past, start=None, safety=1., truck=0, size=1., often=1, forecast=1., error=1., late=1., short=1., line=None, seed=0, expect=0, settle=None):
     """Plays the past from week `start`. Every setting is as it was, unless it is changed:
 
         safety      times the line that the stock may not fall under
@@ -109,6 +110,7 @@ def replay(learned, past, start=None, safety=1., truck=0, size=1., often=1, fore
         short       times how much less was sent than asked for, when the warehouse did not have enough
         line        another line altogether, in pieces for each row
         expect      weeks more that the plan expects a truck to take, while it takes as long as before
+        settle      weeks at the start that do not count. Unless given, as long as it takes before a change reaches the shelf
 
     All of them can also be different for each row, and the forecast for each week too.
     """
@@ -124,22 +126,28 @@ def replay(learned, past, start=None, safety=1., truck=0, size=1., often=1, fore
     higher = learned.demand()[rows].sum(axis=0) / np.maximum(learned.sheet.x[learned.expected][rows].sum(axis=0), 1e-9)                 # what orders in hand add to the forecast
 
     every, rng = np.arange(count), np.random.default_rng(seed)
-    really = np.array([x[rng.integers(0, len(x), weeks)] for x in past.longer])
+    really = np.array([x[rng.integers(0, len(x), weeks)] if x.any() else np.zeros(weeks, int) for x in past.longer])
     booked, coming = np.zeros((count, weeks + 60)), np.zeros((count, weeks + 60))
-    before = past.trips[(past.trips["left"] < start) & ~(past.trips["arrived"] < start)]
+    before = past.trips[(past.trips["left"] < start + wait) & ~(past.trips["arrived"] < start)]                                         # on its way, or decided
     np.add.at(coming, (before["row"], before["arrived"].fillna(weeks + 59).astype(int)), before["sent"])
     np.add.at(booked, (before["row"], np.maximum(before["left"] + takes[before["row"]], start)), before["sent"])
-    ahead = pd.DataFrame((past.wanted / past.shape[:weeks])[:, ::-1]).T.rolling(int(takes.max()) + 4, min_periods=1).mean().T.to_numpy()[:, ::-1] * past.shape[:weeks]       # what the level turned out to be
-    believed = np.maximum(ahead + (past.forecast * forecast - ahead) * error, 0)
+    believed = past.forecast * forecast
+    if np.any(error != 1):
+        long, total = int(takes.max()) + 4, np.pad((past.wanted / past.shape[:weeks]).cumsum(axis=1), ((0, 0), (1, 0)))
+        until = np.minimum(np.arange(weeks) + long, weeks)
+        ahead = (total[:, until] - total[:, :-1]) / (until - np.arange(weeks)) * past.shape[:weeks]                                        # what the level turned out to be
+        believed = np.maximum(ahead + (believed - ahead) * error, 0)
 
     have, overdue, out = past.stock[:, start - 1].astype(float), np.zeros(count), [np.zeros((count, weeks)) for _ in range(3)]
+    decided = before[(before["left"] >= start) & (before["left"] < weeks)]
+    np.add.at(out[2], (decided["row"], decided["left"]), decided["sent"])
     for t in range(start, weeks):
         demand = believed[:, t:t + 1] * past.shape[t:t + plan] / past.shape[t]
         demand = demand * higher[:demand.shape[1]]
         due = booked[:, t:t + demand.shape[1]].copy()
         due[:, 0] += overdue
         first = int(rule.first.max())
-        arrive, _ = rule.run(demand, have, due, now=t - weeks, only=min(first + 1, demand.shape[1]))
+        arrive, _ = rule.run(demand, have, due, now=t - (weeks - past.guessed), only=min(first + 1, demand.shape[1]))
         new = arrive[every, np.minimum(rule.first, demand.shape[1] - 1)]
         leaves = t + wait
         sent = np.floor(new * (1 - (1 - past.given[:, min(leaves, weeks - 1)]) * short) + 1e-6)
@@ -149,9 +157,10 @@ def replay(learned, past, start=None, safety=1., truck=0, size=1., often=1, fore
         have = have + coming[:, t]
         sold = np.minimum(have, past.wanted[:, t])
         have = have - sold
-        for table, x in zip(out, (have, sold, new)):
-            table[:, t] = x
-    settle = start + int(takes.max() + rule.every.max()) + 1                                    # a change takes this long to reach the shelf
+        for table, x, at in zip(out, (have, sold, sent), (t, t, leaves)):
+            if at < weeks:
+                table[:, at] = x
+    settle = start + (int(takes.max() + rule.every.max()) + 1 if settle is None else settle)    # a change takes this long to reach the shelf
     stock, sold, sent = (x[:, settle:] for x in out)
     return Played(stock, sold, past.wanted[:, settle:], sent)
 
@@ -171,10 +180,14 @@ def as_it_was(past, back):
 
 # How much safety stock?
 
-def usual_error(learned, past, weeks, every=None):
-    """How far sales end up above the forecast, from one truck to the arrival of the next: on average, and how much that varies. For each row, from the given weeks only."""
+def usual_error(learned, past, weeks, every=None, truck=0, expect=0, late=1.):
+    """What is missing at the end, from one truck to the arrival of the next: on average, and how much that varies. For each row, from the given weeks only.
+
+    That is how far sales end up above the forecast, and what is sold while a truck is later than the plan expects.
+    """
     rows, rule, _ = learned.rules["sells"]
-    long = (learned.weeks[rows] + learned.fixed + (rule.every if every is None else every) + np.array([np.round(x.mean()) for x in past.longer])).astype(int)
+    later = np.array([x.mean() for x in past.longer]) * late
+    long = (learned.weeks[rows] + learned.fixed + (rule.every if every is None else every) + truck + np.round(later)).astype(int)
     off = np.full(past.sold.shape, np.nan)
     for n in np.unique(long):
         ahead = past.shape[np.arange(past.sold.shape[1])[:, None] + np.arange(n)].sum(axis=1) / past.shape[:past.sold.shape[1]]
@@ -186,15 +199,15 @@ def usual_error(learned, past, weeks, every=None):
     average, spread = np.nanmean(off, axis=1) / size / long, np.nanstd(off, axis=1) / np.sqrt(size * long)
     lean = lambda x, own: own * x + (1 - own) * pd.Series(x).groupby(item).transform("mean").to_numpy()                 # a short past says little about one shop, so it leans on the others
     own = (np.isfinite(off).sum(axis=1) / long / (np.isfinite(off).sum(axis=1) / long + 4))
-    return lean(average, own) * size * long, lean(spread, own) * np.sqrt(size * long)
+    return (lean(average, own) * long + np.maximum(later - expect, 0)) * size, lean(spread, own) * np.sqrt(size * long)
 
 
 WAYS = ("as it is now", "the same weeks for all", "as far as the forecast is usually wrong")
 
 
-def lines_for(learned, past, weeks, every=None):
+def lines_for(learned, past, weeks, every=None, **trips):
     """Three ways to set the safety stock, each with one dial for everything."""
-    size, (average, spread) = past.wanted[:, weeks].mean(axis=1), usual_error(learned, past, weeks, every)
+    size, (average, spread) = past.wanted[:, weeks].mean(axis=1), usual_error(learned, past, weeks, every, **trips)
     return {WAYS[0]: lambda dial: dict(safety=dial), WAYS[1]: lambda dial: dict(line=dial * size), WAYS[2]: lambda dial: dict(line=np.maximum(average + dial * spread, 0))}
 
 

@@ -1,0 +1,31 @@
+What from_above.py printed on 25 December 2026. How far off each item is in each shop, per four weeks, if the total of its region is right.
+
+food and household products in 10 supermarkets: 30,490 series, 277 weeks, the total is known for each state_id
+  12 weeks, a total for every four   the brains  36.8% off, evenly 101.1% | the last months count most, and 2 of 3 with a way of their own
+  a year, with one total             the brains  46.2% off, evenly 102.9% | the whole year counts, and 2 of 3 with a way of their own
+  the next year, if this many weeks are known:  65: 47.6%,  78: 47.2%,  104: 46.1%,  130: 47.0%
+
+product families in 54 supermarkets: 1,579 series, 241 weeks, the total is known for each state
+  12 weeks, a total for every four   the brains   7.6% off, evenly 133.6% | the last months count most, and 9 of 15 with a way of their own
+  a year, with one total             the brains  11.0% off, evenly 133.4% | the newest weeks count most, and 5 of 15 with a way of their own
+  the next year, if this many weeks are known:  65: 10.5%,  78: 14.2%,  104: 14.2%,  130: 12.9%
+
+departments in 45 large stores: 2,936 series, 142 weeks, the total is known for each Type
+  12 weeks, a total for every four   the brains   9.2% off, evenly  91.8% | the same time last year, and 1 of 3 with a way of their own
+  a year, with one total             the brains   8.8% off, evenly  92.0% | the same time last year, and 1 of 3 with a way of their own
+  the next year, if this many weeks are known:  65: 8.8%,  78: 9.0%
+
+fashion styles in 5 countries: 10,000 series, 260 weeks, the total is known for each country
+  12 weeks, a total for every four   the brains   8.5% off, evenly  98.5% | the newest weeks count most, with the shape of the year, and 1 of 5 with a way of their own
+  a year, with one total             the brains   9.8% off, evenly  98.7% | the last months count most, with the shape of the year, and 2 of 5 with a way of their own
+  the next year, if this many weeks are known:  65: 10.5%,  78: 9.9%,  104: 9.9%,  130: 9.9%
+
+whole drug stores: 1,115 series, 135 weeks, the total is known for each StoreType
+  12 weeks, a total for every four   the brains  10.3% off, evenly  31.8% | the newest weeks count most
+  a year, with one total             the brains  16.8% off, evenly  32.9% | the last months count most, and 2 of 4 with a way of their own
+  the next year, if this many weeks are known:  65: 16.6%,  78: 14.8%
+
+products of many web shops: 15,053 series, 183 weeks, the total is known for each Client
+  12 weeks, a total for every four   the brains  39.0% off, evenly 131.9% | the newest weeks count most, and 11 of 46 with a way of their own
+  a year, with one total             the brains  63.7% off, evenly 137.6% | the last months count most, and 24 of 46 with a way of their own
+  the next year, if this many weeks are known:  65: 64.4%,  78: 63.8%,  104: 63.5%,  130: 65.0%

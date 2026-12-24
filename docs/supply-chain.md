@@ -83,13 +83,13 @@ Nobody knows the forecast, the trips and the shortages for sure. So the brains c
 
 *The same made-up company. Each bar is the past played again with one thing changed*
 
-The best safety stock is found in the same way. The brains try many settings, and three ways to divide the stock over the items.
+The best safety stock is found in the same way. The brains try many settings, and three ways to divide the stock over the items. The best way goes by how far off each forecast usually is, and by how late the trucks are.
 
 ![Less than half the stock of today could still serve 98%](images/less-stock.png)
 
 *The same company. The dots were set on the first part of the past, and this is how they did on the last part*
 
-Two warnings go with that answer. It lands a little low: stock that was set for 98% really served 97.7% to 98.7%. And it needs a warehouse that has enough. With the soap shortage included, 1.3 weeks of stock served 92% here, and the 3.0 weeks of today served 95%.
+Two warnings go with that answer. It lands a little low: stock that was set for 98% really served 97.7% to 98.0%. And it needs a warehouse that has enough. With the soap shortage included, 1.2 weeks of stock served 92% here, and the 3.1 weeks of today served 95%.
 
 ### What the test showed
 
@@ -102,7 +102,7 @@ There were 20 made-up companies with five kinds of DRP systems, and the brains h
 | **What if there is half the safety stock?** | They said 1.9 points less served and 1.1 weeks less stock. Both were right |
 | **What if the forecast is 10% lower?** | They said 0.7 points less served. It was 1.1. This was their largest miss |
 | **Where will stock be in 8 weeks?** | They were 18% off for each item in each store. The plan was 32% off |
-| **What safety stock serves 98%?** | One that needs 26% to 57% less stock than turning down the settings of today |
+| **What safety stock serves 98%?** | One that needs 32% to 66% less stock than turning down the settings of today |
 | **Why were shelves empty?** | They found all 20 shortages, all 32 stores with late trucks, and all 40 families with a forecast that leans. They named nothing that was not there |
 
 These companies are made up, and they work in ways that the brains know. A real one will have habits that nobody thought of, so its own files are the real test.

@@ -27,6 +27,9 @@ YEAR_AGO = "what came a year ago"               # for when there is too little t
 VOTE = "a vote on where it is heading"
 TOGETHER = "what all of them teach"             # one model that learns from all things at once, see sharing.py
 TOTALS = "what the totals say"                  # a model for the totals of the groups. The things are put right so that they add up to it, see totalling.py
+HALFWAY = "half of the way to what the total says"  # the total of everything gets a forecast of its own. This is the average of from the top down and one by one
+DOWN = "all of the way to what the total says"   # from the top down
+ABOUT = 1.03                                    # an average of two ways is seldom far off, so it gets the job unless it did this much worse
 LEFT = .10                                      # it only gets a turn if the best of the others misses by more than this
 SURE = .01                                      # and this one only if the totals of the groups are off by more than this
 IN_ADVANCE = "what is known in advance"         # such as promotions and holidays
@@ -37,6 +40,7 @@ NOTHING = .02                                   # a level has run out below 2% o
 MOST = .01                                      # the largest share of the marks for one thing, or five times the average if there are few
 EARLIER = range(1, 11)                          # months back to try the ways to tell how long something takes
 CROWD = 1000                                    # things that are held against each other, one by one, to see which ones are alike
+FEW = 4                                         # with fewer things the total says little that they do not
 QUICK = 1000                                    # things to look at for a quick look, if there are at least twice as many
 CLOSE = 1.03                                    # what is no more than 3% worse than the best in a quick look, is worth a detailed one
 
@@ -518,7 +522,7 @@ def skills(tool):
     base, *extra = tool.split(", with ")
     if base.startswith("pattern of each ") and base != "pattern of each one":
         base = "pattern of each group it found" if base.startswith("pattern of each group found in ") else "pattern of each group"
-    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, YEAR_AGO, VOTE, TOGETHER, TOTALS) else IN_ADVANCE for e in extra)]
+    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, YEAR_AGO, VOTE, TOGETHER, TOTALS, HALFWAY, DOWN) else IN_ADVANCE for e in extra)]
 
 
 def recent(y, step):
@@ -612,6 +616,12 @@ def decide(n):
             marks[tool] = m
             if better(m, marks[best]):
                 best, known = tool, takes
+    if HALFWAY in n["could"] and marks:
+        halfway, down = tries = [(f"{best}, with {k}", (*known, k), False) for k in (HALFWAY, DOWN)]
+        marks |= fair({tool: m for (tool, *_), m in zip(tries, (yield tries)) if m and len(m) == len(marks[best])})
+        for (tool, takes, _), by in ((halfway, ABOUT), (down, MUCH)):
+            if tool in marks and better(marks[tool], marks[best], by):
+                best, known = tool, takes
     if locked and locked != best and marks:
         if locked not in marks:
             marks |= fair({locked: (yield [(locked, needs, False)])[0]})
@@ -637,7 +647,7 @@ def worth_a_look(marks, best, most=3):
 
 def search(n):
     """Starts with the simple tools. Then takes one more thing into account at a time, for as long as that clearly helps."""
-    could, quick, known, going = [k for k in n["could"] if k not in (TOGETHER, TOTALS)], n["quick"], (), True
+    could, quick, known, going = [k for k in n["could"] if k not in (TOGETHER, TOTALS, HALFWAY, DOWN)], n["quick"], (), True
     simple = [tool for tool in n["simple"] if tool != TOGETHER] or n["simple"]
     marks = fair(dict(zip(simple, (yield [(tool, (), quick) for tool in simple]))))
     best = pick({tool: m[-3:] for tool, m in marks.items()}) or simple[0]
@@ -726,6 +736,7 @@ class Forecaster:
         tools = {"stays as it is": lambda: still(y.ffill().fillna(0).iloc[-1]), "recent average": lambda: still(recent(begun(y), step).fillna(0))}
         if data.tables[n.table].kind[n.column] != "level":
             tools = dict(reversed(tools.items()))
+        above, known = [k for k in known if k in (HALFWAY, DOWN)], tuple(k for k in known if k not in (HALFWAY, DOWN))
         for name, group in self.groupings(data, n, y).items():
             tools[", with ".join([f"pattern of {name}", *map(label, known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
         if TOGETHER in self.could_matter(n):
@@ -736,6 +747,8 @@ class Forecaster:
             tools["what it goes into or comes from"] = lambda: self.from_mix(data, n, y, dates)
         if n in self.found["balance"] and all(self.can(flow) for flow, _ in self.found["balance"][n][0]):
             tools["what comes in and goes out"] = lambda: self.from_balance(data, n, y, dates)
+        for k in above:
+            tools = {f"{tool}, with {k}": lambda ask=ask: self.from_above(data, n, dates, known, ask(), .5 if k == HALFWAY else 1.) for tool, ask in tools.items()}
         if shut is not None:
             tools = {tool: lambda ask=ask: ask().mask(shut[len(y):], 0.) for tool, ask in tools.items()}
         return {tool: ask for tool, ask in tools.items() if all(self.allowed(skill, str(n)) for skill in skills(tool))}
@@ -865,6 +878,7 @@ class Forecaster:
         level = self.data.tables[n.table].kind[n.column] == "level"
         y, step = self.history(self.data, n), self.data.tables[n.table].step
         more = [] if level else [name for name, enough in ((TOGETHER, sharing.enough), (TOTALS, totalling.enough)) if enough(y, step)]
+        more += [HALFWAY, DOWN] if not level and TOTALS not in more and y.shape[1] >= FEW else []
         days = (y.index[-1] - y.index[0]).days                  # as long as some of the earlier days have less than two years before them, last year is all they can go by
         seen_once = [YEAR_AGO] if not level and step < 300 and 364 + MONTH <= days < 2 * 364 + 3 * self.ahead else []
         return [EVERY_YEAR, *seen_once, VOTE, *self.data.named(), *found, *more]
@@ -891,6 +905,14 @@ class Forecaster:
             said = pd.DataFrame(totalling.ahead(begun(y), dates, ways, names, moves)[-1], dates)
             self.said[n, TOTALS, data.today] = said
         return ways[-1], said.to_numpy()
+
+    def from_above(self, data, n, dates, known, said, part):
+        """The total of everything gets a forecast of its own, and what was said about the things goes that `part` of the way to it. This is for when there is too little for a model of the totals."""
+        y = self.history(data, n)
+        total = added_up(begun(y), np.zeros(y.shape[1], int)).fillna(0)
+        simple = [k for k in known if isinstance(k, Named) or k in (EVERY_YEAR, YEAR_AGO)]                  # what is only known for the things, such as a promotion, is in their own forecast
+        ahead, now = self.shaped(data, n, total, dates, np.zeros(1, int), (*simple, VOTE)).to_numpy(), said.sum(axis=1).to_numpy()[:, None]
+        return totalling.put_right(said, np.zeros(y.shape[1], int), now + part * (ahead - now))
 
     def shaped(self, data, n, y, dates, group, known=()):
         """The level, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""

@@ -1,12 +1,12 @@
-The story as it is: 258 of 285 lines passed, 19 were replaced by a simpler one, and 8 were left out
-Mistakes put in on purpose: 1988 of 2012 caught
-  another size                  399 of 416
-  another thing                 152 of 157
-  a number out of nowhere       258 of 258
-  the other way round           368 of 368
-  other weeks                   201 of 203
+The story as it is: 252 of 279 lines passed, 19 were replaced by a simpler one, and 8 were left out
+Mistakes put in on purpose: 1958 of 1985 caught
+  another size                  388 of 408
+  another thing                 150 of 155
+  a number out of nowhere       252 of 252
+  the other way round           365 of 365
+  other weeks                   205 of 207
   another reason                 32 of 32
-  a total counted twice         136 of 136
-  two groups mixed up            25 of 25
-  a forecast changed later      116 of 116
-  results of four weeks ago     301 of 301
+  a total counted twice         135 of 135
+  two groups mixed up            24 of 24
+  a forecast changed later      117 of 117
+  results of four weeks ago     290 of 290
