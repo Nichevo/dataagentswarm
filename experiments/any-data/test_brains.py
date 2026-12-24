@@ -167,7 +167,7 @@ def marked(files, truth, shown, key, clock=None):
     for n in data.numbers("amount", "level"):
         tools = ask.tools(data, n, ask.dates(data, n))
         simple = next(iter(tools))
-        (miss, lean), (simple_miss, simple_lean) = ask.mark(full, n, ask.answer(data, n)), ask.mark(full, n, tools[simple]())
+        (miss, lean, *_), (simple_miss, simple_lean, *_) = ask.mark(full, n, ask.answer(data, n)), ask.mark(full, n, tools[simple]())
         nexts[real(n)] = dict(tool=plain(ask.pick(n)), miss=miss, lean=lean, promised=ask.promised[n], simple=simple_miss, simple_lean=simple_lean)
     for t in tables:
         if t.shape == "events" and len(stages(t)) > 1:

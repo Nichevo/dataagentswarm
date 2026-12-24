@@ -6,6 +6,7 @@ They were tried on eight made-up businesses, from a chain of shops to a farm and
 
 ```
 pip install -r requirements.txt
+pip install lightgbm dulwich    # not needed, but one method uses the first, and the history of your plans the second
 python show.py shops            # from files to page in about 20 seconds. Open out/shops/page.html
 python show.py gym --runs 3     # three runs, four weeks apart, so that there is something to remember
 ```
@@ -18,12 +19,21 @@ python show.py gym --runs 3     # three runs, four weeks apart, so that there is
 | --- | --- |
 | `reading.py` | Works out what each column is: a date, a thing, an amount that adds up, a level that is read at one moment, or something known ahead |
 | `connecting.py` | Finds how the files connect: what goes in and out, what goes into what, which plan belongs to what, and which outside influences matter |
-| `answering.py` | Answers "what comes next?" and "how long will it take?", and picks the method on days in the past with the rest hidden |
+| `answering.py` | Answers "what comes next?" and "how long will it take?", and picks the method on days in the past with the rest hidden. With many things, first a quick look at a part of them |
+| `carrying.py` | One of the methods: a vote on where a number is heading |
+| `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM, and is only tried if the others miss by more than 10% |
+| `totalling.py` | One of the methods: first the total of each group, for each day, and then the single things put right so that they add up to it. It needs LightGBM too, and is tried last |
+| `guarding.py` | The first gate. Puts each new file next to the last good one before anything else looks at it |
+| `doubting.py` | Finds mistakes in lists, such as a case size that is ten times too large |
 | `noticing.py` | Finds what was far from what was expected, and looks for the reason in the other files |
+| `tracking.py` | Says what changed since last week or last month, and if that is more than usual |
+| `slicing.py` | Cuts the results by family, shop, country and so on, and finds the slice that explains the most |
 | `remembering.py` | Keeps the memory: one line for each belief, with a score that goes up and down with every new file |
-| `writing.py` | Writes the results as plain CSV files, for the second swarm |
+| `versions.py` | A history of every change to a plan, in a normal git folder: who proposed it, who said yes, and what came of it |
+| `writing.py`, `paper.py` | Write the results as plain CSV files, for the second swarm |
 | `telling.py` | Writes sentences, and next to each one a list of what it claims |
 | `checking.py` | Works out every claim again from the files, with its own code |
+| `graphs.py` | Draws several files in one graph, such as stock, sales and the forecast |
 | `page.py` | Puts the sentences on one page that needs no internet, with the charts and tables folded underneath |
 | `businesses.py` | Makes the eight made-up businesses, with the truth to mark against |
 | `show.py` | Runs everything on one of the made-up businesses |
@@ -39,105 +49,107 @@ Every number here comes from made-up businesses that were not used to build or t
 Every file and column name was hidden. There are five versions of each business, with three years of history. The miss is over the next 12 weeks.
 
 ```
-python test_brains.py --seeds 41 42 43 44 45 --ways plain messy "6 months"
+python test_brains.py --seeds 61 62 63 64 65 --ways plain messy "6 months"
 ```
 
 | | Columns right | Connections found | False | Miss of a simple average | Miss of the brains |
 | --- | --- | --- | --- | --- | --- |
-| Shops | 165 of 165 | 20 of 20 | 0 | 21.1% | **7.7%** |
-| Clinic | 148 of 150 | 23 of 25 | 2 | 18.0% | **10.4%** |
-| Water | 152 of 155 | 20 of 20 | 0 | 17.4% | **13.9%** |
-| Help desk | 130 of 130 | 19 of 20 | 0 | 7.2% | **5.9%** |
-| Bike hire | 155 of 155 | 20 of 20 | 0 | 24.6% | **16.2%** |
-| Farm | 174 of 175 | 15 of 20 | 0 | 21.9% | **17.5%** |
-| Library | 198 of 200 | 25 of 25 | 0 | 9.5% | **3.3%** |
-| Gym | 195 of 195 | 25 of 25 | 0 | 5.9% | **2.9%** |
+| Shops | 165 of 165 | 20 of 20 | 0 | 21.5% | **7.6%** |
+| Clinic | 148 of 150 | 24 of 25 | 1 | 15.4% | **7.7%** |
+| Water | 154 of 155 | 20 of 20 | 0 | 19.9% | **12.9%** |
+| Help desk | 130 of 130 | 19 of 20 | 0 | 6.9% | **5.3%** |
+| Bike hire | 155 of 155 | 20 of 20 | 0 | 31.6% | **20.4%** |
+| Farm | 170 of 175 | 15 of 20 | 0 | 22.3% | **14.9%** |
+| Library | 198 of 200 | 25 of 25 | 0 | 10.2% | **3.0%** |
+| Gym | 195 of 195 | 25 of 25 | 0 | 7.6% | **2.0%** |
 
-- **They mostly know what they do not know.** Of the 8 columns that are missing from the table they were not sure about 7, and got one wrong. Of the 8 connections they asked about 6, five of them on the farm.
+- **They mostly know what they do not know.** Of the 10 columns that are missing from the table they were not sure about 9, and got one wrong. Of the 7 connections they asked about 6, five of them on the farm.
 - **They are not tied to a topic.** Five of the eight businesses were new to them when they were first tried. That first try got 839 of 855 columns right and found 105 of 110 connections, with 6 false ones on the farm. What went wrong was fixed before the last round.
 - **The layout makes no difference.** A file per year, months across the top, total rows, dollar signs and other date styles gave the same answers.
-- **Short history is harder.** With six months of history the average miss over all forecasts went from 10.3% to 14.0%. They found 139 of the 175 connections, and 7 false ones. For water, the farm and bike hire they were then only about as good as a simple average.
+- **Short history is harder.** With six months of history the average miss over all forecasts went from 9.9% to 13.9%, and a simple average missed by 17.8%. They found 157 of the 175 connections and asked about 7, and 2 false ones appeared.
 
 ### Are the backtests honest?
 
-The method for each number is chosen on four days in the past, with everything after them hidden. For all 280 forecasts together, the brains expected to miss by 10.4%. They really missed by 10.3%, and a simple average by 16.1%.
+The method for each number is chosen on four days in the past, with everything after them hidden. For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%, and a simple average by 17.7%.
 
-They beat the simple average in 177 of the 280, stayed with it in 62, and were clearly worse in 24.
+They were better than the simple average in 188 of the 280, the same in 54, and worse in 38.
 
 ### Do they notice what no file explains?
 
 ```
-python test_noticing.py --seeds 41 42 43 44 45
+python test_noticing.py --seeds 61 62 63 64 65
 ```
 
-Every business has something from outside that pushes it up or down, such as promotions, the weather or holidays. The file about it was taken away. The brains still noticed when it was at work: 291 of their 318 strongest surprises were at the right time. By luck it would be 1 in 5. With the file back, the number of surprises fell from 1,429 to 239.
+Every business has something from outside that pushes it up or down, such as promotions, the weather or holidays. The file about it was taken away. The brains still noticed when it was at work: 300 of their 332 strongest surprises were at the right time. By luck it would be 1 in 5. With the file back, the number of surprises fell from 1,362 to 229.
 
 ### Do they find groups by themselves?
 
 ```
-python test_groups.py --seeds 41 42 43 44 45 46 47 48 49 50
+python test_groups.py --seeds 61 62 63 64 65 66 67 68 69 70
 ```
 
-The shops have three product families, and the file that says so was taken away. In four of ten versions the brains found the three families exactly, and in one more nearly. In the other five they put two families together. That was right as well: those two really did rise and fall together, never more than 5% apart, while the next closest two were at least 22% apart.
-
-The forecast was just as good with the groups they found as with the real families: 11.7% both times. Without any groups it was 11.8%, so groups help the reader more than the forecast.
+The shops have three product families, and the file that says so was taken away. In four of ten versions the brains found the three families exactly, and in three more nearly: 93%, 95% and 98% of all pairs were right. In the other three they put two families together. That was right as well: those two really did rise and fall together, never more than 7% apart, while the next closest two were at least 16% apart.
 
 ### What if a file is missing?
 
 ```
-python test_brains.py --seeds 41 42 --ways plain "one less" "one only"
+python test_brains.py --seeds 61 62 --ways plain "one less" "one only"
 ```
 
-Every file was taken away in turn, 156 times in all. No false connection appeared, and 952 of 986 answers stayed the same. Where an answer needed the missing file, it got worse, and the brains said so in advance. Without the production file, for example, they forecast raw materials from sales, and missed by 4.4% in place of 2.4%. They expected 4.0%.
+Every file was taken away in turn, 156 times in all. No false connection appeared, and 945 of 986 answers stayed the same.
 
-Every file was also tried on its own. Of 530 columns, 511 were still right, 15 were marked as not sure, and 4 were wrong.
+Every file was also tried on its own. Of 530 columns, 509 were still right, 17 were marked as not sure, and 4 were wrong.
 
 ### Does the memory help, and does it look after itself?
 
 ```
-python test_memory.py --seeds 51 52
+python test_memory.py --seeds 71 72
 ```
 
 The brains ran once every four weeks for a year, in 16 made-up businesses. Each time they saw only what was in the files on that day.
 
 | | Without a memory | With a memory |
 | --- | --- | --- |
-| Time for one run, on one CPU core | 4.8 seconds | **1.1 seconds** |
-| How often a number changes method | 4.0 times a year | **0.5 times a year** |
-| Miss over the next 12 weeks | **9.6%** | 9.9% |
-| The same after a year, if only the last six months of the files are left | 12.9% | **9.5%** |
+| Time for one run, on one CPU core | 8.3 seconds | **1.8 seconds** |
+| How often a number changes method | 5.2 times a year | **0.5 times a year** |
+| Miss over the next 12 weeks | **9.4%** | 9.6% |
+| The same after a year, if only the last six months of the files are left | 14.6% | **10.8%** |
+| If only the last three months are left | 18.8% | **12.0%** |
 
-- **Staying with a method costs a little accuracy**: 0.3 points here. That is the price of a forecast that does not change its mind every month.
-- **Wrong beliefs go away.** Of 119 that were put in on purpose, 20 were still believed after three months and 11 after a year. They did harm while they lasted: the average miss over that year was 12.5%.
-- **When the world changes, the memory follows.** In one version of the year, plans were no longer followed and outside influences stopped working. Of 45 beliefs that stopped being true, 18 were still used after three months and 4 after eight. When everything went back to how it was, 36 of the 45 came back.
-- **What a person changes stays that way.** All 32 deleted lines stayed away, and all 29 corrected lines were still used a year later.
+- **Staying with a method costs a little accuracy**: 0.2 points here. That is the price of a forecast that does not change its mind every month.
+- **Wrong beliefs go away.** Of 118 that were put in on purpose, 21 were still believed after three months and 9 after a year.
+- **When the world changes, the memory follows.** In one version of the year, plans were no longer followed and outside influences stopped working. Of 45 beliefs that stopped being true, 17 were still used after three months and 4 after seven. When everything went back to how it was, 36 of the 45 came back.
+- **What a person changes stays that way.** All 32 deleted lines stayed away, and all 30 corrected lines were still used a year later.
 
 ### Does the storyteller tell the truth?
 
 ```
-python test_story.py --seeds 41 42 43 44 45
+python test_story.py --seeds 61 62 63 64 65
 ```
 
-Of 306 sentences, 276 passed the checker as they were, 18 were replaced by a simpler one, and 12 were left out. Then 2,055 mistakes were put in on purpose, one at a time:
+Of 285 sentences, 258 passed the checker as they were, 19 were replaced by a simpler one, and 8 were left out. Then 2,012 mistakes were put in on purpose, one at a time:
 
 | Mistake | Caught |
 | --- | --- |
-| Another size | 436 of 447 |
-| Another thing, such as the wrong item | 163 of 169 |
-| Up in place of down | 347 of 347 |
-| Other weeks | 199 of 201 |
-| Another reason | 68 of 68 |
-| A number that comes from nowhere | 276 of 276 |
-| A mistake in the results themselves | 277 of 277 |
-| Results of four weeks ago | 270 of 270 |
+| Another size | 399 of 416 |
+| Another thing, such as the wrong item | 152 of 157 |
+| Up in place of down | 368 of 368 |
+| Other weeks | 201 of 203 |
+| Another reason | 32 of 32 |
+| A number that comes from nowhere | 258 of 258 |
+| A total that was counted twice | 136 of 136 |
+| Two groups mixed up | 25 of 25 |
+| A forecast that was changed later | 116 of 116 |
+| Results of four weeks ago | 301 of 301 |
 
-All 19 that got through are about how far something was from what was expected. What to expect is partly a matter of opinion, so there the checker only asks for the same direction and about the same size.
+Most of the 24 that got through are about how far something was from what was expected. What to expect is partly a matter of opinion, so there the checker only asks for the same direction and about the same size.
 
 The checker also found a real mistake in the analysis. In the clinic it kept turning down surprises, and it was right: the weekly flu numbers were only used on Mondays.
 
 ## Limits
 
-- **The data is made up**, and tidier than real data. Nothing here has seen a real file yet.
-- **The businesses are small**, with up to 100 pairs of store and item. A full-size run still has to be tried. Most of the time goes to looking for connections, trying methods, and working out how far off the forecast is for each group.
+- **The data is made up**, and tidier than real data. The tables on this page were made before the changes of 24 December 2026. Most of those tests were done again after them, with other made-up businesses, and gave the same picture.
+- **The businesses are small**, with up to 100 pairs of store and item. [Running the brains](../running) has full-size runs, with 20 stores and 1,000 items.
+- **Real sales are harder.** [Competitions](../competitions) shows what happened on 13 sets of real files, next to the best forecasters.
 - **The checker cannot check a forecast.** It checks that the sentence matches the forecast, and that the forecast was made from today's files.
 - **Reasons are clues, not proof.** "Stock had run out" means that it was empty at the time, not that nothing else happened.

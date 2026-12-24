@@ -1,0 +1,14 @@
+usual runs: 8.0 s, 6.8 s, 7.1 s, 6.5 s, 6.6 s
+nothing           6.9 s   fine  {}   The last run took 6.9 seconds. That is as usual.
+other programs   18.7 s   fine  {'other programs': 14.5, 'brains': 4.3, 'the PC': 1.1}   The last run took 19 seconds, and 6.8 seconds is usual. Other programs were using this PC at the same time.
+data              9.0 s   fine  {'data': 8.8, 'jobs': -0.5, 'brains': -3.1}   The last run took 9.0 seconds, and 6.8 seconds is usual. There was more data.
+one brain        20.3 s   fine  {'brains': 26.3}   The last run took 20 seconds, and 6.8 seconds is usual. The Reviewer was 9.5 times as slow as usual, which cost 26 seconds.
+one method       10.0 s   fine  {'brains': 4.8}   The last run took 10 seconds, and 6.8 seconds is usual. The Challenger was 4.1 times as slow as usual with “a vote on where it is heading”, which cost 4.2 seconds.
+jobs              7.9 s   fine  {'jobs': 3.0, 'data': 1.2, 'the PC': -0.7}   The last run took 7.9 seconds. That is as usual.
+nothing           6.7 s   fine  {}   The last run took 6.7 seconds. That is as usual.
+other programs   13.9 s   fine  {'other programs': 11.3, 'the PC': 0.9, 'brains': 0.6}   The last run took 14 seconds, and 6.8 seconds is usual. Other programs were using this PC at the same time.
+data              9.0 s   fine  {'data': 8.9, 'jobs': -0.5, 'brains': -3.2}   The last run took 9.0 seconds, and 6.8 seconds is usual. There was more data.
+one brain        20.3 s   fine  {'brains': 26.1}   The last run took 20 seconds, and 6.8 seconds is usual. The Reviewer was 9.5 times as slow as usual, which cost 26 seconds.
+one method       10.0 s   fine  {'brains': 4.5, 'the PC': 0.4}   The last run took 10 seconds, and 6.8 seconds is usual. The Challenger was 3.8 times as slow as usual with “a vote on where it is heading”, which cost 4.0 seconds.
+jobs              8.0 s   fine  {'jobs': 2.3, 'data': 1.2}   The last run took 8.0 seconds. That is as usual.
+Thu Dec 24 07:26:44 UTC 2026

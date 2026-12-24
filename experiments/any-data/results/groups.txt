@@ -1,10 +1,10 @@
-41: found the 3 families exactly
-42: found 4 groups, with 92% of all pairs right
-43: put two families together. Their real patterns are 3% apart, and the next closest two 34%
-44: found the 3 families exactly
-45: put two families together. Their real patterns are 5% apart, and the next closest two 22%
-46: found the 3 families exactly
-47: put two families together. Their real patterns are 1% apart, and the next closest two 30%
-48: found the 3 families exactly
-49: put two families together. Their real patterns are 3% apart, and the next closest two 23%
-50: put two families together. Their real patterns are 5% apart, and the next closest two 27%
+61: found 4 groups, with 93% of all pairs right
+62: put two families together. Their real patterns are 4% apart, and the next closest two 16%
+63: found the 3 families exactly
+64: found 3 groups, with 95% of all pairs right
+65: found the 3 families exactly
+66: found the 3 families exactly
+67: found 4 groups, with 98% of all pairs right
+68: found the 3 families exactly
+69: put two families together. Their real patterns are 7% apart, and the next closest two 30%
+70: put two families together. Their real patterns are 7% apart, and the next closest two 35%

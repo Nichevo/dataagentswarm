@@ -1,0 +1,65 @@
+384 normal weeks in 48 companies and businesses: 3 were stopped or changed
+    business bike hire 13 | held: workshop: there are 12 lines for the days up to 14 Jun 2026, and usually about 22
+    business gym 13 | held: memberships: there are 24 lines for the days up to 31 May 2026, and usually about 32
+    business bike hire 15 | held: van_moves: there are 10 lines for the days up to 31 May 2026, and usually about 15
+
+                                                    times   held  put right  not well  let through
+some of the places are missing in the newest week      48     48          0         0            0
+the file of last week again                            48     48          0         0            0
+the newest week is in there twice                      48      5         43         0            0
+ten times as much in the newest week                   48     44          0         0            4
+ten times as much for one place                        20     20          0         0            0
+a column has another heading                           48      0         48         0            0
+two headings changed places                            32     17         15         0            0
+the past was rewritten                                 48     48          0         0            0
+the file is cut off                                    48     48          0         0            0
+the newest week is a copy of the one before            48     47          0         0            1
+a file is missing                                      48     48          0         0            0
+one column of a list was sorted                        48     48          0         0            0
+lines of a list are missing                            48     48          0         0            0
+all together                                          580    469        106         0            5
+    business farm 12 | ten times as much in the newest week | weather | 
+    business water 13 | ten times as much in the newest week | weather | 
+    business water 14 | ten times as much in the newest week | weather | 
+    business bike hire 14 | the newest week is a copy of the one before | van_moves | 
+    business farm 15 | ten times as much in the newest week | weather | 
+
+The record: 300 of 300 changes to it afterwards were noticed, at the right line
+
+The second gate, python test_guard.py --second --seeds 12 13
+
+48 normal weeks: something had to wait in 12
+    ('cases', 12, [('Soap', -0.25)])
+    ('cases', 12, [('Soap', -0.25)])
+    ('cover', 12, [('Snacks', -0.31)])
+    ('cover', 12, [('Snacks', -0.3)])
+    ('min max', 12, [('Paper', -0.31)])
+    ('min max', 12, [('Paper', -0.31)])
+    ('orders', 12, [('Snacks', -0.31)])
+    ('orders', 12, [('Snacks', -0.3)])
+    ('cases', 13, [('Snacks', -0.28)])
+    ('cover', 13, [('Drinks', -0.26)])
+    ('min max', 13, [('Drinks', -0.25)])
+    ('min max', 13, [('Drinks', -0.25)])
+A method that goes wrong for one group: stopped 176 of 178 times
+A method that goes wrong for one group about which there is news: stopped 0 of 14 times
+
+What a damaged file does to everything after it, in percent, python test_guard.py --harm --seeds 12
+miss = sales forecast off by, stock = stock in 8 weeks off by, plan = plan written again, NaN = no result
+
+                                                   unseen miss  unseen stock  unseen plan  guarded miss  guarded stock  guarded plan
+kind
+nothing is wrong                                           7.5          17.7        100.0           8.5           21.4          99.9
+some of the places are missing in the newest week          7.5          17.8        100.0           8.5           21.4          99.9
+the file of last week again                                7.5          32.2        100.0           8.5           21.4          99.9
+the newest week is in there twice                          NaN           NaN        100.0           7.5           17.7         100.0
+ten times as much in the newest week                      36.1          46.2        100.0           8.5           21.4          99.9
+ten times as much for one place                            7.8          18.1        100.0           8.5           21.4          99.9
+a column has another heading                               7.5          17.7        100.0           7.5           17.7         100.0
+two headings changed places                                7.5          17.7        100.0           8.5           21.4          99.9
+the past was rewritten                                    14.1          26.1        100.0           8.5           21.4          99.9
+the file is cut off                                        NaN           NaN          NaN           8.5           21.4          99.9
+the newest week is a copy of the one before                7.5          18.9         99.9           8.0           23.2          99.9
+a file is missing                                          7.6          17.7        100.0           7.5           17.7         100.0
+one column of a list was sorted                            7.5          17.7        100.0           7.5           17.7         100.0
+lines of a list are missing                                7.6          17.7        100.0           7.5           17.7         100.0

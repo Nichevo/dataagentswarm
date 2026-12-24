@@ -1,0 +1,25 @@
+shops        4 of 4 seen as what they were, 6 s without them, 28 s with. Others changed: none. Not on the page: none  
+shops        4 of 4 seen as what they were, 15 s without them, 26 s with. Others changed: none. Not on the page: none  
+shops        4 of 4 seen as what they were, 12 s without them, 36 s with. Others changed: none. Not on the page: ['materials.kilos']  
+clinic       4 of 4 seen as what they were, 23 s without them, 54 s with. Others changed: none. Not on the page: ['admissions.discharged', 'car park.cars']  
+clinic       3 of 3 seen as what they were, 18 s without them, 58 s with. Others changed: none. Not on the page: none  
+clinic       4 of 4 seen as what they were, 31 s without them, 57 s with. Others changed: none. Not on the page: ['beds.occupied']  
+water        4 of 4 seen as what they were, 16 s without them, 37 s with. Others changed: none. Not on the page: ['treated.volume', 'weather.rain']  
+water        4 of 4 seen as what they were, 10 s without them, 22 s with. Others changed: none. Not on the page: none  
+water        4 of 4 seen as what they were, 9 s without them, 15 s with. Others changed: none. Not on the page: ['chemicals.kilos', 'weather.rain', 'weather.warm']  
+help desk    4 of 4 seen as what they were, 6 s without them, 30 s with. Others changed: none. Not on the page: ['logins.logins', 'open tickets.still_open', 'power price.price']  
+help desk    4 of 4 seen as what they were, 6 s without them, 16 s with. Others changed: none. Not on the page: none  
+help desk    4 of 4 seen as what they were, 7 s without them, 22 s with. Others changed: none. Not on the page: ['power price.price']  
+bike hire    4 of 4 seen as what they were, 9 s without them, 25 s with. Others changed: none. Not on the page: ['weather.petrol', 'weather.rain']  
+bike hire    4 of 4 seen as what they were, 8 s without them, 17 s with. Others changed: none. Not on the page: none  
+bike hire    4 of 4 seen as what they were, 9 s without them, 20 s with. Others changed: none. Not on the page: ['bikes.at_close', 'weather.petrol']  
+farm         4 of 4 seen as what they were, 6 s without them, 18 s with. Others changed: none. Not on the page: ['milk price.price', 'weather.hot']  
+farm         4 of 4 seen as what they were, 6 s without them, 15 s with. Others changed: none. Not on the page: none  
+farm         4 of 4 seen as what they were, 7 s without them, 18 s with. Others changed: none. Not on the page: ['feed store.kilos_left', 'weather.rain']  
+library      4 of 4 seen as what they were, 8 s without them, 23 s with. Others changed: none. Not on the page: ['building.warmth', 'visits.people']  
+library      4 of 4 seen as what they were, 8 s without them, 16 s with. Others changed: none. Not on the page: none  
+library      4 of 4 seen as what they were, 8 s without them, 21 s with. Others changed: none. Not on the page: ['visits.people']  
+gym          4 of 4 seen as what they were, 10 s without them, 22 s with. Others changed: none. Not on the page: ['classes.came']  
+gym          4 of 4 seen as what they were, 9 s without them, 17 s with. Others changed: none. Not on the page: none  
+gym          4 of 4 seen as what they were, 10 s without them, 18 s with. Others changed: none. Not on the page: none  
+{'runs': 24, 'faults': 95, 'right': 95, 'pages': 24, 'other_numbers': 43, 'changed': 0, 'missing': 25, 'stopped': 0}

@@ -1,0 +1,59 @@
+Every stretch of the eight tests, played once with the new version, as stores.py wrote it down. The share missed, how far it leaned, and the method that the brains chose.
+
+departments 1        miss  16.5%  lean  -2.0%    2936 series    31 s  pattern of everything, with a vote on where it is heading, with what came a year ago
+drug stores 1        miss  27.2%  lean  +6.6%    1115 series    31 s  pattern of each store_type, with calendar.promo, with a vote on where it is heading, with what came a year ago, with calendar.state_holiday: a
+drug stores 2        miss  12.4%  lean  -3.1%    1115 series    46 s  pattern of each one, with a vote on where it is heading, with what all of them teach, with what the totals say
+drug stores 3        miss  10.5%  lean  +5.8%    1115 series    47 s  what all of them teach
+drug stores 4        miss  10.2%  lean  -1.0%    1115 series    26 s  pattern of each one, with calendar.open, with calendar.promo
+drug stores 5        miss  11.7%  lean  -5.7%    1115 series    40 s  pattern of each one, with calendar.open, with calendar.promo, with calendar.state_holiday: a
+drug stores 6        miss  24.9%  lean -15.6%    1115 series    44 s  pattern of each store_type, with calendar.open, with calendar.promo
+drug stores 7        miss  11.7%  lean  -3.9%    1115 series    58 s  what all of them teach
+drug stores 8        miss  10.8%  lean  -3.4%    1115 series    71 s  what all of them teach
+drug stores 9        miss  10.2%  lean  -2.2%    1115 series    73 s  what all of them teach
+drug stores 10       miss   9.3%  lean  -3.0%    1115 series    52 s  pattern of each one, with calendar.open, with calendar.promo, with what comes back every year, with what the totals say
+fashion 1            miss  12.5%  lean  -0.8%   10000 series    95 s  pattern of each one, with what came a year ago, with what all of them teach
+online grocer 1      miss  35.6%  lean  -1.4%    4116 series   470 s  pattern of each one, with prices.discount, with calendar.orders, with calendar.holiday
+pasta 1              miss  74.2%  lean  +1.4%     118 series    12 s  pattern of each brand, with a vote on where it is heading, with what all of them teach, with what the totals say
+pasta 2              miss  77.7%  lean -17.6%     118 series    10 s  pattern of each group found in item, with a vote on where it is heading, with what all of them teach
+pasta 3              miss  74.7%  lean  +4.6%     118 series    11 s  pattern of each one, with a vote on where it is heading, with what all of them teach
+pasta 4              miss  73.9%  lean  +0.5%     118 series    10 s  pattern of each one, with a vote on where it is heading, with what all of them teach
+pasta 5              miss  72.0%  lean -19.7%     118 series     6 s  what all of them teach
+pasta 6              miss  76.8%  lean  -9.9%     118 series    10 s  pattern of each one, with a vote on where it is heading, with what all of them teach
+pasta 7              miss  79.8%  lean -11.7%     118 series    13 s  pattern of each one, with a vote on where it is heading, with what all of them teach, with what the totals say
+pasta 8              miss  71.8%  lean  +6.3%     118 series     9 s  pattern of each one, with a vote on where it is heading, with what all of them teach, with what the totals say
+pasta 9              miss  84.1%  lean  +9.4%     118 series     9 s  pattern of each one, with a vote on where it is heading, with what the totals say
+pasta 10             miss  69.0%  lean -18.8%     118 series     4 s  what all of them teach
+restaurants 1        miss  36.9%  lean  -0.9%     798 series     5 s  pattern of each one, with a vote on where it is heading
+restaurants 2        miss  35.7%  lean  -4.4%     805 series    18 s  pattern of each one, with a vote on where it is heading, with what all of them teach
+restaurants 3        miss  36.8%  lean  -0.1%     810 series    17 s  pattern of each one, with a vote on where it is heading
+restaurants 4        miss  40.0%  lean -13.2%     811 series    16 s  pattern of each one
+restaurants 5        miss  42.8%  lean +14.9%     813 series    19 s  pattern of each one, with a vote on where it is heading
+restaurants 6        miss  34.3%  lean  -1.7%     814 series    20 s  what all of them teach
+restaurants 7        miss  34.1%  lean  -5.9%     815 series    21 s  pattern of each one, with what all of them teach
+restaurants 8        miss  36.3%  lean  +2.5%     817 series    17 s  what all of them teach
+supermarkets 1       miss  14.3%  lean  -7.2%    1579 series    76 s  what all of them teach
+supermarkets 2       miss  26.4%  lean  +0.8%    1579 series   124 s  what all of them teach
+supermarkets 3       miss  25.5%  lean  +5.5%    1579 series    91 s  what all of them teach
+supermarkets 4       miss  14.1%  lean  -1.2%    1579 series   199 s  pattern of each store, with a vote on where it is heading, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+supermarkets 5       miss  14.2%  lean  -8.3%    1579 series   194 s  pattern of each store, with a vote on where it is heading, with promotions.items_on_promotion, with what all of them teach
+supermarkets 6       miss  16.5%  lean  +4.0%    1579 series   186 s  pattern of each store, with what the totals say
+supermarkets 7       miss  13.6%  lean  -1.3%    1579 series   154 s  pattern of each store, with what all of them teach
+supermarkets 8       miss  12.8%  lean  -0.8%    1579 series   194 s  pattern of each store, with promotions.items_on_promotion, with holidays.holiday, with what all of them teach
+supermarkets 9       miss  12.7%  lean  +3.2%    1579 series   137 s  pattern of each store, with what all of them teach
+supermarkets 10      miss  14.2%  lean  +1.3%    1579 series   147 s  what all of them teach
+warehouse orders 1   miss   8.1%  lean  -8.0%       7 series     1 s  pattern of each one, with a vote on where it is heading
+warehouse orders 2   miss   7.8%  lean  +0.7%       7 series     1 s  recent average
+warehouse orders 3   miss  11.6%  lean -11.4%       7 series     1 s  recent average
+warehouse orders 4   miss   7.8%  lean  -4.3%       7 series     1 s  pattern of each one, with a vote on where it is heading
+warehouse orders 5   miss   8.4%  lean  +4.0%       7 series     1 s  pattern of each one, with a vote on where it is heading
+
+Next to the published results (python stores.py score)
+
+supermarkets    10 of 10 stretches  brains 0.164  better than 15 of 30  best 0.138 (Chronos-2)  Seasonal Naive 0.252
+drug stores     10 of 10 stretches  brains 0.139  better than 23 of 30  best 0.100 (TabPFN-TS)  Seasonal Naive 0.269
+online grocer   1 of 1 stretches  brains 0.356  better than 21 of 30  best 0.270 (TabPFN-TS)  Seasonal Naive 0.435
+departments     1 of 1 stretches  brains 0.165  better than 9 of 30  best 0.093 (TabPFN-TS)  Seasonal Naive 0.197
+restaurants     8 of 8 stretches  brains 0.371  better than 13 of 30  best 0.354 (Lingjiang2.0)  Seasonal Naive 0.483
+pasta           10 of 10 stretches  brains 0.754  better than 8 of 30  best 0.689 (TiRex)  Seasonal Naive 1.021
+warehouse orders 5 of 5 stretches  brains 0.087  better than 4 of 30  best 0.055 (TimesFM-3)  Seasonal Naive 0.083
+fashion         1 of 1 stretches  brains 0.125  better than 22 of 30  best 0.116 (TimesFM-3)  Seasonal Naive 0.361

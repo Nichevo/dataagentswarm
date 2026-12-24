@@ -127,9 +127,10 @@ def in_results(folder, rng):
                     totals.loc[rows.index, ["last", "next"]] = np.roll(rows[["last", "next"]].to_numpy(), 1, axis=0)
             totals.to_csv(f"{other}/totals.csv", index=False)
             if what == "a forecast changed later":
-                forecast = pd.read_csv(f"{other}/forecast.csv", parse_dates=["made_on"])
-                forecast.loc[forecast.made_on == forecast.made_on.max(), "forecast"] *= 1.25
-                forecast.to_csv(f"{other}/forecast.csv", index=False)
+                for file in Path(other, "forecast").glob("*.csv"):
+                    forecast = pd.read_csv(file)
+                    forecast.loc[forecast.made_on == forecast.made_on.max(), [c for c in forecast if c[:2].isdigit()]] *= 1.25
+                    forecast.to_csv(file, index=False)
             yield what, other
 
 

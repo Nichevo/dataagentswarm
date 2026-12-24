@@ -24,8 +24,8 @@ WHY = {"because": "There was probably more to go out than there was. Do not read
        "nothing in the files": "If you know why, and it comes back every year, write it in the memory. The brains will then count on it."}
 
 STYLE = """
-:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--quiet:#5f5f5f;--line:#e4e4e0;--blue:#257de0;--wash:#257de01a;--mark:#f2a60033}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--card:#191919;--ink:#efefef;--quiet:#a5a5a5;--line:#333;--blue:#338ced;--wash:#338ced26;--mark:#d28e0544}}
+:root{color-scheme:light dark;--page:light-dark(#f6f6f4,#111);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--quiet:light-dark(#5f5f5f,#a5a5a5);--line:light-dark(#e4e4e0,#333);--blue:light-dark(#257de0,#338ced);--wash:light-dark(#257de01a,#338ced26);--mark:light-dark(#f2a60033,#d28e0544)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;line-height:1.25;margin:0 0 4px}h2{font-size:17px;margin:32px 0 8px}
 p{margin:8px 0}.quiet{color:var(--quiet);font-size:14px}details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}
@@ -102,9 +102,9 @@ class Page:
     def chart(self, about, things=None, mark=None, title="", place="", miss=np.nan, long=364):
         """A number through time: what happened, and what is forecast. `things` says which parts of it, or everything."""
         teller = self.teller
-        real, ahead = (rows[(rows.about == about) & (rows.thing.isin(things) if things is not None else True)] for rows in (teller.history, teller.forecast[teller.forecast.made_on == teller.today]))
+        real, ahead = (lines[lines.index.isin(things)] if things is not None else lines for lines in (teller.happened(about), teller.ahead(about)))
         n = teller.numbers[teller.numbers.about == about].iloc[0]
-        real, ahead = real.groupby("date").real.sum(), ahead.groupby("date").forecast.sum()
+        real, ahead = real.sum(), ahead.sum()
         if n.every == "day":                                    # a day is too short to see anything in
             week = lambda s: s.groupby(teller.today - pd.to_timedelta((teller.today - s.index).days // 7 * 7, unit="D")).agg(["mean" if n.kind == "a level" else "sum", "size"])
             real, ahead = (w[w["size"] >= w["size"].max()].iloc[:, 0] for w in (week(real), week(ahead)))
@@ -138,7 +138,7 @@ class Page:
         elif line.kind == "out":
             out.append(self.chart(d["about"], [d["thing"]], title=line.text, place=d["thing"]))
             rows = d["rows"].head(8)
-            out.append(table(["", "Runs out"], [[r.thing, short(r.date)] for r in rows.itertuples()]) + ("<p class=quiet>The first 8. All of them are in forecast.csv.</p>" if len(d["rows"]) > 8 else ""))
+            out.append(table(["", "Runs out"], [[r.thing, short(r.date)] for r in rows.itertuples()]) + ("<p class=quiet>The first 8. All of them are in the folder forecast.</p>" if len(d["rows"]) > 8 else ""))
         elif line.kind == "change":
             rows = teller.totals[teller.totals.about == d["about"]]
             if d.get("level"):
@@ -188,7 +188,7 @@ class Page:
 {lines(top) or '<p>Nothing important has changed.</p>'}
 {'<h2>Questions for you</h2>' + ''.join(f'<p>{escape(q)}</p>' for q in teller.questions.question.head(3)) if len(teller.questions) else ''}
 <h2>If you want more</h2>
-{fold(f'{len(rest)} more things that stand out', lines(rest)) if rest else ''}{fold(f'{len(old)} things you were told last time and that are still true', lines(old)) if old else ''}
+{fold(f'{len(rest)} more things that stand out', lines(rest) + (f'<p class=quiet>{teller.more} smaller things of the same kinds were left out.</p>' if teller.more else '')) if rest else ''}{fold(f'{len(old)} things you were told last time and that are still true', lines(old)) if old else ''}
 {fold('How far off the forecasts usually are', table(['', 'Total', 'Groups', 'Each', 'Method'], off, [4]))}
 {fold(f'What the brains believe, and how sure they are ({len(beliefs)} lines)', table(['', 'Score'], [[b[0][0].upper() + b[0][1:], b[1]] for b in beliefs], [0]))}
 {fold(f'How this page was checked: {claims} claims agree with the files, {len(left_out)} {"line was" if len(left_out) == 1 else "lines were"} changed or left out', '<p>A separate checker worked out every number in these lines again from the files, with its own code. Only the forecasts themselves cannot be in the files. If the checker got another answer, the storyteller tried a simpler line. If that failed too, the line was left out.</p>' + (f'<ul>{why}</ul>' if why else ''))}"""

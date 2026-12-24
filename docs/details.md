@@ -2,7 +2,7 @@
 
 Start with [the plan](plan.md), which is short. This page has the reasons, the longer lists and the full results.
 
-DataAgentSwarm is a program that runs many small brains over whatever data files you give it. They are not told what a product, a store or a lead time is. They know a few basic kinds of data, and they work the rest out from the numbers. Supply chain is the first example and has its own page, [Supply chain example](supply-chain.md). None of it is built in.
+DataAgentSwarm is a program that runs many small brains over whatever data files you give it. They are not told what a product, a store or a lead time is. They know a few basic kinds of data, and they work the rest out from the numbers. Supply chain is the first example and has its own page, [supply chain example](supply-chain.md). None of it is built in.
 
 ![Different words, same few shapes](images/same-shapes.png)
 
@@ -80,11 +80,11 @@ What went wrong was fixed. On the farm, for example, warm weather seemed to push
 | Last round | Columns read correctly | Columns they were not sure of | Connections found | Connections they were not sure of | False connections |
 | --- | --- | --- | --- | --- | --- |
 | Shops | 165 of 165 | 0 | 20 of 20 | 0 | 0 |
-| Clinic | 148 of 150 | 1 | 23 of 25 | 0 | 2 |
-| Water supply | 152 of 155 | 3 | 20 of 20 | 0 | 0 |
+| Clinic | 148 of 150 | 1 | 24 of 25 | 0 | 1 |
+| Water supply | 154 of 155 | 1 | 20 of 20 | 0 | 0 |
 | Help desk | 130 of 130 | 0 | 19 of 20 | 1 | 0 |
 | Bike hire | 155 of 155 | 0 | 20 of 20 | 0 | 0 |
-| Farm | 174 of 175 | 1 | 15 of 20 | 5 | 0 |
+| Farm | 170 of 175 | 5 | 15 of 20 | 5 | 0 |
 | Library | 198 of 200 | 2 | 25 of 25 | 0 | 0 |
 | Gym | 195 of 195 | 0 | 25 of 25 | 0 | 0 |
 
@@ -97,16 +97,16 @@ This is part of what they worked out about the library, with the real names put 
 
 ### What else the tests showed
 
-- **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.4%. They really missed by 10.3%. A simple average missed by 16.1%.
+- **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%. A simple average missed by 17.7%.
 - **The layout does not matter.** One file per year, months across the top, total rows, other date styles and dollar signs all gave the same answers.
-- **A file can be missing.** With any one file taken away, 97% of the answers stayed exactly the same and no false connection appeared. Without the production file, for example, the brains forecast raw materials from sales instead. That took the average miss from 2.4% to 4.4%, and they said so in advance.
-- **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 291 of their 318 strongest surprises were still at the right time. By luck it would be 1 in 5.
-- **They find groups by themselves.** With the list of product families taken away, the forecast was just as good: 11.7% both times. In ten made-up chains of shops they found the three families exactly in four and nearly in one more. In the other five they put two families together, and those two really did rise and fall together, never more than 5% apart.
-- **Groups help a little.** Without any groups, the same forecast missed by 11.8%. So groups are more use for reading the page than for the forecast.
-- **Methods stay put, for a small price.** Over a year of runs, a number changed method 0.5 times with the memory and 4 times without it. The average miss was 9.9% with it and 9.6% without. When only the last six months of the files were left, the memory won: 9.5% against 12.9%.
-- **The memory corrects itself.** Of 119 wrong beliefs put in on purpose, 20 were left after three months and 11 after a year. In another test, 45 right beliefs stopped being true. After eight months 4 of them were still used. When everything went back to how it was, 36 of the 45 came back.
-- **Short history is harder.** With six months instead of three years, the average miss was 14.0% instead of 10.3%, and 7 false connections appeared. For water, the farm and bike hire, the forecasts were then only about as good as a simple average.
-- **Made-up data is tidier than real data.** Only your own files will show how well this holds up.
+- **A file can be missing.** With any one file taken away, 96% of the answers stayed exactly the same and no false connection appeared.
+- **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 300 of their 332 strongest surprises were still at the right time. By luck it would be 1 in 5.
+- **They find groups by themselves.** The list of product families was taken away in ten made-up chains of shops. They found the three families exactly in four, and nearly in three more. In the other three they put two families together, and those two really did rise and fall together, never more than 7% apart.
+- **Methods stay put, for a small price.** Over a year of runs, a number changed method 0.5 times with the memory and 5 times without it. The average miss was 9.6% with it and 9.4% without. When only the last six months of the files were left, the memory won: 10.8% against 14.6%.
+- **The memory corrects itself.** Of 118 wrong beliefs put in on purpose, 21 were left after three months and 9 after a year. In another test, 45 right beliefs stopped being true. After seven months 4 of them were still used. When everything went back to how it was, 36 of the 45 came back.
+- **Empty shelves are not lost customers.** A week in which the shelf was empty says little about what people wanted. With 9% of the shelves empty, the brains missed by 16.4% when they took that into account, and by 19.1% when they did not.
+- **Short history is harder.** With six months instead of three years, the average miss was 13.9% instead of 9.9%, and a simple average missed by 17.8%. Two false connections appeared.
+- **Made-up data is tidier than real data.** How the brains do on real sales is in [competitions and lessons](competitions.md).
 
 ## When they are not sure, they ask
 
@@ -116,24 +116,32 @@ A wrong guess about one column can spoil everything after it. So the brains ask 
 - “Is the **promised** date in **feed orders** a promise, or did it really happen then?”
 - “**Ration** says which **feed** and **herd** belong together. What goes into what?”
 
-You answer once and they remember it. You can also correct anything they worked out. In the last round, they were not sure of 7 of the 1,325 columns, and got 1 wrong without noticing. None of the 7 would have changed a forecast, so they did not ask. They did ask about 6 connections.
+You answer once and they remember it. You can also correct anything they worked out. In the last round, they were not sure of 9 of the 1,325 columns, and got 1 wrong without noticing. They asked about 5 of the 9. The other 4 would not have changed a forecast, so they did not ask. They also asked about 6 connections.
 
 ## The brains
 
-There are eight roles in two swarms. Each is named after its job, not after a topic, and each has its own goal, so they see different problems in the same data.
+There are sixteen roles in two swarms. Each is named after its job, not after a topic, and each has its own goal, so they see different problems in the same data. A role is not a program that is always there. It exists for as long as there is work for it.
 
 | Brain | What it does | What it cares about |
 | --- | --- | --- |
-| **Reader** | Works out what each file and column is, and finds mistakes in the data | Nothing lost or counted twice |
+| **Guard** | Puts each new file next to the last good one, before anything else looks at it | No bad file gets in |
+| **Reader** | Works out what each file and column is | Nothing lost or counted twice |
+| **List checker** | Finds mistakes in lists, such as a case size that is ten times too large | One wrong line does not spoil the rest |
 | **Connector** | Finds how files and columns depend on each other | Links that really hold, not coincidences |
-| **Decider** | Chooses what each piece of data is for, and how much work it gets | Effort where it pays |
+| **Memory** | Keeps what was learned, with a score for each line, and drops what stops being true | Nothing has to be found out twice |
+| **Planner** | Makes the work list: what to do about each number, why, and what can wait | The time goes where it helps most |
+| **Decider** | Chooses what each piece of data is for, and how much work it deserves | Effort where it pays |
+| **Scout** | Takes a quick look at a part of the things, with every method | Only the best few get the long work |
 | **Maker** | Makes one answer: a repair, a cause, a forecast or a plan | The goal it was given |
 | **Challenger** | Tries to beat the current answer with another tool or another slice | Beating the current best |
 | **Reviewer** | Tests both on days neither has seen | Fairness. It never makes answers of its own |
+| **Slicer** | Cuts the results by family, store, country and so on | The group that something is really about |
+| **Tracker** | Compares with last week and last month | What is new, and told only once |
+| **Recommender** | Turns what was found into advice. The Reviewer then tries to knock it down | What you could do on Monday |
 | **Storyteller** (story swarm) | Picks what a person should see first, in the words of your files | Plain words |
 | **Story checker** (story swarm) | Works out every number in the story again from your files, with its own code | A story that is true and makes sense |
 
-The first six are the analysis swarm. Many Makers and Challengers work at the same time, each on its own slice of the data.
+All but the last two are the analysis swarm. Many Makers and Challengers work at the same time, each on its own slice of the data.
 
 ![Mini brains share one board instead of talking to each other](images/shared-board.png)
 
@@ -194,7 +202,7 @@ Any brain can object to a decision, but it has to bring evidence, and a third br
 5. **Learn.** Every brain has a track record for each kind of data, including the Decider. Good judgement earns more computing time.
 6. **Ask you.** If it is too close to call, or the two sides want different things, you get a split decision with both arguments.
 
-When two goals clash, no test can settle it. [Supply chain example](supply-chain.md) has a worked example: less stock against shorter waits.
+When two goals clash, no test can settle it. The [supply chain example](supply-chain.md) has a worked example: less stock against shorter waits.
 
 ### Do objections make the numbers better?
 
@@ -261,8 +269,10 @@ This example uses real output from the explaining test.
 
 There is no need for a graphics card or a big server.
 
-- **One made-up business:** about 10 files and 19,000 to 46,000 rows took 3 to 11 seconds to read, connect and answer the first time. After that it took 1 to 2 seconds, because of the memory. Writing the results and making a checked page took another 2 to 12 seconds. All of this was on one CPU core.
-- **A full-size supply chain:** 20 stores by 1,000 items, with three years of weekly sales, took 71 seconds on 4 cores and about 7 GB of memory.
+- **A small company:** 10 stores by 200 items, with three years of sales, stock and deliveries, take 11 seconds the first time and 6 seconds after that.
+- **A full-size one:** 20 stores by 1,000 items take about a minute, with 3 brains at the same time and 3.5 GB of memory for all of them together.
+
+Both were measured on a PC with 4 cores. [The plan](plan.md) has the rest: what each brain and method needs, and what a larger PC would bring.
 
 Jobs should be small, about 10 to 60 seconds each, so a crash loses little and a slow PC can still help. The brains choose how much data each job gets:
 

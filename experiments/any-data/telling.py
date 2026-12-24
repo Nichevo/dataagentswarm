@@ -8,12 +8,14 @@ Only a few lines make it to the top of the page. The rest is there for whoever w
 and is still true, is not told again as if it was new.
 """
 import re
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from paper import Papers
 from remembering import Belief
 
 SAME = .03                                      # a change of less than 3% is not worth a sentence
@@ -21,6 +23,7 @@ EMPTY = .02                                     # a level has run out below 2% o
 ROOT = {"planned": .1, "follows": .2, "every year": .5}             # what somebody planned, or what only follows from something else, is less of a surprise
 FIRST = dict(out=1, late=2, change=3, odd=4, news=5, group=6)       # what comes first on the page
 MOST = dict(out=1, late=1, change=2, odd=1, news=1, group=1)        # and how many lines of each kind go at the top
+ENOUGH = 20                                     # lines of one kind. Nobody reads more, and each of them has to be checked
 
 
 @dataclass(frozen=True)
@@ -125,16 +128,34 @@ class Storyteller:
     def __init__(self, folder):
         read = lambda name, *dates: pd.read_csv(Path(folder) / f"{name}.csv", parse_dates=list(dates), keep_default_na=True, dtype=dict(thing=str, group=str, members=str, row=str, why=str, other=str))
         self.numbers, self.totals = read("numbers"), read("totals")
-        self.history, self.forecast = read("history", "date"), read("forecast", "date", "made_on")
+        self.history, self.forecast, self.real, self.said = Papers(Path(folder) / "history"), Papers(Path(folder) / "forecast", "made_on"), {}, {}
         self.odd, self.waits = read("odd", "first", "last"), read("waits", "started", "promised", "ended", "expected")
         self.memory, self.questions = pd.read_csv(Path(folder) / "memory.csv", dtype=str, keep_default_na=False), read("questions")
         self.beliefs = [Belief(*row) for row in self.memory.drop(columns="score").itertuples(index=False) if row.about != "the files"]
-        self.today, self.told_before = self.forecast.made_on.max(), Path(folder) / "told.csv"
+        self.today, self.told_before = pd.Timestamp(self.numbers.made_on.max()), Path(folder) / "told.csv"
+
+    def happened(self, about):
+        """What happened to one number: things x dates."""
+        if about not in self.real:
+            self.real[about] = self.history[about].dropna(how="all", axis=1)
+        return self.real[about]
+
+    def ahead(self, about):
+        """What is forecast for it today."""
+        if about not in self.said:
+            self.said[about] = self.forecast[about].xs(self.today, level="made_on").dropna(how="all", axis=1)
+        return self.said[about]
 
     def lines(self):
         """Every line there is to tell, in the order of the page."""
         lines = [line for brain in (self.runs_out, self.late, self.changes, self.oddities, self.news, self.groups) for line in brain()]
-        return sorted(lines, key=lambda line: (FIRST[line.kind], -line.weight))
+        lines, count, kept = sorted(lines, key=lambda line: (FIRST[line.kind], -line.weight)), Counter(), []
+        for line in lines:
+            count[line.kind] += 1
+            if count[line.kind] <= ENOUGH:
+                kept.append(line)
+        self.more = len(lines) - len(kept)
+        return kept
 
     def tell(self, checker):
         """Takes every line past the checker. Returns the lines for the top of the page, the others, those already told last time, and what was left out and why."""
@@ -247,11 +268,12 @@ class Storyteller:
     def runs_out(self):
         """What should be empty within four weeks, how many, and which one first."""
         for n in self.numbers[self.numbers.kind == "a level"].itertuples():
-            real = self.history[self.history.about == n.about]
-            usual = real.groupby("thing").real.mean()
-            ahead = self.forecast[(self.forecast.about == n.about) & (self.forecast.made_on == self.today) & (self.forecast.date <= self.today + pd.Timedelta(days=28))]
-            now = real[real.date == real.date.max()].set_index("thing").real
-            empty = ahead[(ahead.forecast <= EMPTY * ahead.thing.map(usual)) & (ahead.thing.map(now) > EMPTY * ahead.thing.map(usual))]
+            real, ahead = self.happened(n.about), self.ahead(n.about)
+            usual, now = real.mean(axis=1), real.iloc[:, -1]
+            ahead = ahead.loc[:, ahead.columns <= self.today + pd.Timedelta(days=28)]
+            line = usual.reindex(ahead.index) * EMPTY
+            out = (ahead.le(line, axis=0) & now.reindex(ahead.index).gt(line).to_numpy()[:, None]).stack()
+            empty = out[out].rename_axis(["thing", "date"]).reset_index()[["thing", "date"]]
             if n.things != n.things or empty.empty or usual.min() < 0:
                 continue
             first = empty.sort_values(["date", "thing"]).iloc[0]

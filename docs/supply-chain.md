@@ -44,6 +44,71 @@ Stock is compared at the same service: 98% of units met from stock. None of thes
 | **Safety stock** | Best was the textbook formula, using each item’s own risk. A cleverer optimiser needed about 2% more stock, because it trusted the past too closely |
 | **A better deal** | Making that supplier half as erratic cut stock on the shelf by 17%. Making it five days faster cut it by only 5%, but also took 26% out of transit |
 
+## Your DRP system
+
+A DRP system takes a sales forecast and the stock you have, and works out what to send to each store, and when. The brains learn how yours does that from the files it writes. Nobody has to explain the settings to them.
+
+![A sales forecast becomes shipments and stock levels](images/drp.png)
+
+*How a DRP system works. Its settings are what the brains look for in your files*
+
+Such systems are put together from the same building blocks. The brains try them on the numbers, and keep the simplest set that writes your plan again:
+
+| Building block | What they try |
+| --- | --- |
+| **The line that stock may not fall under** | A number of pieces, so many weeks of the coming forecast, or so many average weeks. It can differ by item, family or store, and it can come from another file. It can also be the higher of two |
+| **How far to fill up** | Back to the line, or up to a maximum |
+| **The size of a shipment** | Exactly what is needed, whole cases, or at least a smallest amount |
+| **The trip** | How many weeks it takes to each store, how often a truck goes, and which weeks can no longer change |
+| **What goes out** | The forecast, or the orders in hand where those are higher |
+| **The warehouse** | It needs what all the stores are sent |
+
+They also tell you how much of your plan they can write again. If that is not nearly all of it, your system does something that they do not know yet.
+
+### What will really happen
+
+The plan says how things should go. So the brains do the same sums a second time, with the way things usually go: trucks that come late, a forecast that is always too high or too low, and a warehouse that cannot always send everything.
+
+![The plan counts on stock that will not be there](images/plan-and-reality.png)
+
+*A made-up company, from a test run. The brains did not get to see what happened after today*
+
+Your files may already hold a forecast. The brains score it like any other. In the test, the forecasts in the files were 21% off. With their usual lean taken out they were 13% off, which was better than the brains’ own forecast at 15%. So that is the one they used.
+
+### What the answer depends on
+
+Nobody knows the forecast, the trips and the shortages for sure. So the brains change them one at a time, play the past again, and show you which ones matter.
+
+![Empty shelves depend most on the forecast, and least on how often trucks go](images/what-matters.png)
+
+*The same made-up company. Each bar is the past played again with one thing changed*
+
+The best safety stock is found in the same way. The brains try many settings, and three ways to divide the stock over the items.
+
+![Less than half the stock of today could still serve 98%](images/less-stock.png)
+
+*The same company. The dots were set on the first part of the past, and this is how they did on the last part*
+
+Two warnings go with that answer. It lands a little low: stock that was set for 98% really served 97.7% to 98.7%. And it needs a warehouse that has enough. With the soap shortage included, 1.3 weeks of stock served 92% here, and the 3.0 weeks of today served 95%.
+
+### What the test showed
+
+There were 20 made-up companies with five kinds of DRP systems, and the brains had not seen any of them before. Afterwards each company was run again with the change made for real, so every answer could be checked.
+
+| Question | How the brains did |
+| --- | --- |
+| **What are the rules?** | On weeks that they had not learned from, they planned the same shipments every time for four of the systems, and 98% of the time for the fifth |
+| **Can they play the past again?** | Shelves were empty 3.2% of the time, as they really were. The weeks of stock were right to within 1% |
+| **What if there is half the safety stock?** | They said 1.9 points less served and 1.1 weeks less stock. Both were right |
+| **What if the forecast is 10% lower?** | They said 0.7 points less served. It was 1.1. This was their largest miss |
+| **Where will stock be in 8 weeks?** | They were 18% off for each item in each store. The plan was 32% off |
+| **What safety stock serves 98%?** | One that needs 26% to 57% less stock than turning down the settings of today |
+| **Why were shelves empty?** | They found all 20 shortages, all 32 stores with late trucks, and all 40 families with a forecast that leans. They named nothing that was not there |
+
+These companies are made up, and they work in ways that the brains know. A real one will have habits that nobody thought of, so its own files are the real test.
+
+The example in [experiments/drp](../experiments/drp) shows what the brains would tell you about one of these companies.
+
 ## Make to stock or make to order
 
 Some items should sit ready on the shelf. Others are better made only when an order comes in. The Decider can suggest which is which for every item, because the signs are in the data.

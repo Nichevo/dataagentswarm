@@ -51,6 +51,82 @@ In the last line, promotions stopped working for four months in the test. The br
 
 The memory is not a job for you. The brains keep the score themselves, and nobody has to open the table. If you do, change a line and your version is used from then on, or delete a line and it stays away.
 
+## How it finds out what is really happening
+
+Rules say how things should work. The files say what really happened. The brains keep comparing the two: what was forecast and what was sold, what was asked for and what was sent, what was promised and what arrived. Where there is a gap, they follow it back.
+
+![The brains follow a gap back to where it started](images/follow-the-gap.png)
+
+*One shortage in a made-up company, from a test run. The stronger the blue, the more*
+
+- **Who, and when.** They compare every group and every stretch of weeks with the rest. A difference only counts if it shows up again in the half of the rows that they had not looked at.
+- **What goes with it.** They try what the other files say about those rows, one reason at a time. A reason stays only if it also explains rows that it was not tried on.
+- **How two numbers hang together.** The same search finds relationships. In this company, a forecast that was 10% higher went with 25% more stock on hand.
+
+In 20 made-up companies they found all 20 shortages, all 32 stores with late trucks, and all 40 product families with a forecast that was always too high or too low. They named nothing that was not there.
+
+## How it cuts the data
+
+An item can be in a family, a class and a supplier, and a store in a region. The Slicer finds all these ways in the files, and which of them fit inside each other. When something is off, it looks for the group in which everything is off in the same way.
+
+![Drinks look 10% off, and the north 16%. But it is only drinks in the north](images/where-it-is-off.png)
+
+*How far the forecast is from what customers wanted, in a made-up company*
+
+What the Slicer says about the forecast · 1 Soap is 38% too high, in every region · 2 Drinks are 40% too high, but only in the north · 3 Snacks are 15% too low, in every region
+
+The same cuts are filters on the page, so you can look at any corner yourself.
+
+## What changed since last time
+
+Each run leaves a small folder with what the brains found, expected and advised. The next run compares itself with it, so the page can open with what is new. A change is news if a number moves at once, much further than it usually does. If all of a family moves, you hear about the family and not about each item in it.
+
+![Each change is told once, one to four weeks after it began](images/told-once.png)
+
+*One made-up company. The brains looked every week, and knew only what was known in that week*
+
+The folders also show how good the forecast was 4 or 8 weeks ahead, what somebody changed in your lists, and if advice that you followed has worked.
+
+## How it answers “what if”
+
+![A “what if” only counts once the past comes out right](images/what-if.png)
+
+*The numbers are from the same made-up company*
+
+Every sum with something uncertain in it gets this treatment. Take the safety stock that keeps shelves from running out. It depends on the forecast, the length of a trip and the size of a case, and none of those is known for sure. So the brains change each of them and work out the answer again. You see which ones matter, and which you can leave alone.
+
+## What it advises, and who checks that
+
+For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices.
+
+![One brain gives advice, and another one tries to knock it down](images/advice.png)
+
+*The numbers are from a made-up company. The last line of the examples is bad advice that we put in ourselves*
+
+## Every plan is a version
+
+The plan is yours and comes out of your files. What a brain or a person wants to change is a proposal next to it, with who wants it, why, and what they expect. The Reviewer tries it, and you say yes or no. Only a yes makes it part of the plan. When the weeks have passed, each change is scored by itself.
+
+![Every change is scored later, also the ones nobody said yes to](images/changes-scored.png)
+
+*The forecast of a made-up company. How far off it was in the weeks after each change*
+
+It works in the style of git, but on numbers instead of lines of text:
+
+| In git | Here |
+| --- | --- |
+| commit | A version of the plan. There is one for each run, and one for each change you said yes to |
+| branch | A proposal, or a “what if” |
+| pull request | The Reviewer’s check, and then your yes or no |
+| merge | Number by number, so two changes only clash if they want something else for the same number |
+| revert | Go back to an earlier plan, or take out one change and keep the rest |
+| blame | Who changed this number last, and why |
+| not in git | What came of it |
+
+It is a normal git folder on your PC, so other git programs can open it, and nothing is sent anywhere. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
+
+To see it, run the example in [experiments/drp](../experiments/drp), open the page that it makes, and look for the line with the changes you said yes to. It opens the whole history, with what was expected of each change and what came of it.
+
 ## How it picks a method without cheating
 
 ![Every method is tried on days that already happened, with the rest hidden](images/choosing-a-method.png)
@@ -59,11 +135,17 @@ The memory is not a job for you. The brains keep the score themselves, and nobod
 
 **No peeking.** On each earlier day the brains learn everything again from the rows before that day. The hidden weeks are only used to mark them. The forecast for the weeks ahead is also written down before those weeks happen, and marked when the real numbers arrive.
 
-**Two things are marked.** One is the miss: how far off the forecast is, in either direction. The other is the lean: whether it is always too high or always too low. A forecast that is 5% too high every week does more harm than one that is 5% off in both directions, because the extra stock piles up. So the score is the miss plus the lean, and lower is better.
+**Two things are marked.** One is the miss: how far off the forecast is, in either direction. The other is the lean: whether it is always too high or always too low. A forecast that is 5% too high every week does more harm than one that is 5% off in both directions, because the extra stock piles up. So the score is the miss plus the lean, and lower is better. It also counts if the forecast has the right day, and the right totals for each group.
 
 **Simple first.** The brains start with the simplest method. They add one thing at a time, such as a yearly pattern or a promotion, and keep it only if it makes the score clearly better.
 
 **A group or one by one.** The same test decides how much things should share: one pattern for everything, one for each family, one for each group that the brains found to move alike, or one each. The page then tells you which numbers you can rely on for single items and which only for the group.
+
+**What all of them teach together.** The winners of forecasting competitions let one model learn from thousands of products at once. That is now one of the methods. It takes the most time, so it only gets a turn if there are at least 100 things with 40 weeks of history.
+
+**What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
+
+**A forecast that you already have.** If there is a forecast in your files, it takes part in the same test. The brains can use it as it is, put its lean right, or make their own. In 20 made-up companies the forecast in the files was 21% off, and 13% after it was put right. Their own was 15% off.
 
 ## How it tells the story
 
@@ -75,33 +157,150 @@ The page starts with a few short sentences, the most important first. Each one o
 
 The checker looks for two kinds of mistakes: numbers that do not match your files, and a story that does not make sense, such as a reason that is not there. It has already earned its place. On made-up data that nobody had looked at before, it turned down 67 sentences about a clinic, and it was right. The analysis had used the weekly flu numbers on Mondays only, so it saw surprises that were not there. That is now fixed.
 
+**Several data sets in one graph.** When data sets tell a story together, they go on one graph. Stock, sales and the forecast are all pieces, so they share one scale and you can see how one follows the other. There are never two scales in one graph, because then the lines can be made to say anything.
+
+![Once the forecast of paper was right, the stock came back and the shelves stayed full](images/one-graph.png)
+
+*Paper in a made-up company, from the files of its planning system*
+
 This is the page for the same made-up shops as above. To tap the lines yourself, run `python show.py shops --seed 31` in [experiments/any-data](../experiments/any-data) and open the page that it makes. The sentence that starts with “Plan stock” says where a group can be forecast well and the single things in it cannot.
 
 ![What stands out: shops (made-up data)](images/example-page.png)
 
 *The top of the example page, with the first line open*
 
+## What keeps it under control
+
+The brains may settle small things that they are sure of. Anything large is told to you, and anything they are not sure of is asked first. Most care goes into the first gate, because one wrong line in a list can spoil everything that leans on it.
+
+![Everything passes three gates, and your limits count at each of them](images/three-gates.png)
+
+*What is checked, and what happens if something is not right*
+
+How each check works, who decides what, and how well it did in the tests is in [controls](controls.md).
+
+## Quick brains and detailed brains
+
+Trying every method on everything took most of the time, and most methods come nowhere near the best. So a quick brain goes first. The Scout tries all of them on about 1,000 rows. That is every tenth item, for example, from the biggest seller to the smallest, with all of its stores. Only what comes out close goes to the detailed brains, and they decide with everything you have.
+
+![Only the best few have to be tried on everything](images/quick-look.png)
+
+*Sales of a made-up chain with 20 stores and 500 items. How far each method was off on earlier days*
+
+On real sales this cost nothing. In eight tests with the data of two forecasting competitions, the forecasts were as good with the Scout as without it, never more than 0.2 points apart. Choosing a method took a little over a third of the time. Your rules say how much a Scout looks at, and you can also switch it off.
+
+## Who decides what gets done
+
+One of the brains is a controller, the Planner. It plans the work and hands it out. At the start of each run it makes a work list with one line for each number: what to do about it, and why.
+
+![The Planner decides who does what, and never what is true](images/planner.png)
+
+- **Only what is needed.** A number whose method does what it promised keeps that method, which takes hardly any time. A number that misses by more than twice what was promised gets a new look.
+- **The most useful first.** You can say how long a run may take. If not everything fits, the Planner starts with what helps most for the time it takes, and with numbers that others depend on. It learns from its own runs what helps.
+- **You stay in charge.** The work list opens in Excel. Write “first”, “not now” or “look again” next to a number, and the next run keeps to it.
+
+We gave the brains too little time on purpose, with 22 made-up businesses that were new to them. This is how far off their forecasts were, with the work in the usual order and with the Planner:
+
+| Time for trying methods | 10 shops with 200 items, usual order | With the Planner | Small businesses, usual order | With the Planner |
+| --- | --- | --- | --- | --- |
+| All that they need | 7.5% | 7.5% | 9.1% | 9.1% |
+| Half of it | 12.6% | 7.5% | 11.3% | 9.8% |
+| 30% of it | 13.7% | 10.2% | 13.4% | 10.5% |
+| 10% of it | 17.6% | 17.7% | 15.3% | 14.7% |
+
+So with half of the time, the larger files were forecast as well as with all of it. With a tenth of the time a plan makes hardly any difference, because there is only time for the simplest methods.
+
+## How many brains run at once
+
+The swarm does not start a new program for each brain. A few workers stay ready, and a free one takes the next job, whatever kind of brain that needs. So a brain is there the moment there is work for it, and gone when the job is done.
+
+![Every job passes your rules before it starts](images/sharing-a-pc.png)
+
+*How the brains share one PC*
+
+Your rules are in two small files that open in Excel. They say which brain may use which method, for which numbers, how often and for how long, and how many of each kind may work at the same time. If you misspell a name, the rule counts for the name that looks most like it, and the swarm tells you.
+
+Every job is written down: what it was about, how long it took, how much memory it needed and what it had to wait for. So the swarm can say what held a run up, and how much sooner it would be done with one more brain, a higher limit or a larger PC. In 84 checks against real runs, that was 9% off in the middle.
+
+![The same run went from 12.4 minutes to one](images/faster.png)
+
+*20 stores by 1,000 items, the same files on the same PC, with three brains*
+
+The swarm’s own page showed where the time went, and that is what was repaired. The next runs with the same files take 52 seconds, because the swarm remembers what it found out.
+
+**What each brain needs.** A brain works on one core. The tables that they all look at are in memory only once, and each brain needs some memory of its own for what it works out. With small files the cores are the limit, and with large files it is the memory.
+
+![Testing methods takes the most time, telling the story the most memory](images/needs.png)
+
+*20 stores by 1,000 items, the first run*
+
+The methods differ much more in time than in memory, because they all look at the same rows. The vote on where a number is heading took 25 seconds in this run, and one pattern for everything together took 1. If a method costs you more than it brings, your rules can limit it or turn it off.
+
+Twice as much data needs about twice the memory, and a little less than twice the time. This is how long a first run takes:
+
+| Your files | Lines | 1 brain | 3 brains, 4 cores | 15 brains, 16 cores | Largest brain |
+| --- | --- | --- | --- | --- | --- |
+| 10 stores, 200 items | 0.8 million | 23 seconds | 11 seconds | 8 seconds | 0.3 GB |
+| 20 stores, 500 items | 3.6 million | 1.3 minutes | 36 seconds | 23 seconds | 1.0 GB |
+| 20 stores, 1,000 items | 7.3 million | 2.2 minutes | 1 minute | 46 seconds | 1.9 GB |
+
+The newest methods came after these measurements. They cost another 5 to 10 seconds for each first run, whatever the size of the files. The test PC itself can also be much slower at one time than at another, so take these times as a rough guide.
+
+**How many brains your PC can run.** The swarm measures this by itself, so you do not have to guess.
+
+![More brains than cores get hardly more done](images/how-many-brains.png)
+
+*The test PC has 4 cores and 16 GB of memory. The swarm gave the same small job to one brain, then to two, and so on*
+
+Three things set the limit, and the lowest one counts:
+
+| How many brains there is room for | 10 stores, 200 items | 20 stores, 500 items | 20 stores, 1,000 items |
+| --- | --- | --- | --- |
+| The cores | 4 | 4 | 4 |
+| The memory | 36 | 11 | 5 |
+| The work that can be done side by side | 3.0 | 3.6 | 2.9 |
+
+So three brains are enough for one run here, and a core stays free for you.
+
+**With 16 cores.** Then 15 brains could work at the same time, and a full-size run would take about 46 seconds instead of 62. We worked that out from the records of real runs, and did not measure it on such a PC. It is not five times as quick, because some jobs have to wait for others: a story can only be written when the forecasts are there. The other cores bring more if you have several sets of files, because each set can have a run of its own at the same time.
+
+**Over time.** After each run the swarm also writes a page about itself. It shows how long each run took and why some took longer, what held the last one up, which brains had a problem, and what your rules cost. There is an example in [experiments/running](../experiments/running), `python diary.py`: 14 weekly runs of made-up shops, in which we slowed things down and broke things on purpose. In 12 staged cases it named the right reason every time.
+
 ## What the tests showed
 
-The tests used eight made-up businesses, from shops to a farm and a gym, with every file and column name hidden. These results are from new versions of them that nothing had been tried on before.
+Most tests used made-up businesses, because then we know what is true: shops, a clinic, a farm, a gym, and companies with a planning system. Nothing had been tried on them before. For reading and forecasting, the names of all files and columns were hidden.
+
+![In every test, at least 92 of 100 were right](images/tests.png)
+
+*How often the brains were right. Each test used made-up businesses that were new to them*
 
 | Question | What came out |
 | --- | --- |
-| **Can they read files they know nothing about?** | 1,317 of 1,325 columns were right. They found 167 of 175 connections, and two false ones |
-| **Can they forecast?** | They missed by 10.3% on average over the next 12 weeks. A simple average missed by 16.1% |
-| **Do they know how good they are?** | Yes. They expected to miss by 10.4% |
-| **Do they see which things move alike?** | With the list of product families taken away, they found groups by themselves. The forecast was just as good |
-| **Do methods stay put?** | A number changed method 0.5 times a year instead of 4. That cost 0.3 points of accuracy |
-| **Does the memory correct itself?** | Of 119 wrong beliefs put in on purpose, 20 were left after three months and 11 after a year |
-| **Do your changes stay?** | All 61 lines that were deleted or corrected were still that way a year later |
-| **Is the story true?** | The checker caught 2,036 of 2,055 mistakes put in on purpose |
+| **Can they forecast?** | They missed by 9.9% on average over the next 12 weeks. A simple average missed by 17.7% |
+| **Do they know how good they are?** | Yes. They expected to miss by 10.9% |
+| **Can they learn how a planning system works?** | In 20 made-up companies they worked its rules out from the files. On weeks that they had not learned from, at least 97.7% of the orders and shipments were right |
+| **Do they see which things move alike?** | Without the list of product families, they found the families exactly in 4 of 10 shops and nearly in 3. In the other 3 they took two families together |
+| **Do methods stay put?** | A number changed method 0.5 times a year instead of 5. That cost 0.2 points of accuracy |
+| **Do many brains say the same as one?** | Yes, number for number, in all eight businesses |
 
-Made-up data is tidier than real data, so only your own files will show how well this holds up. Short history is harder too: with six months of it, the average miss went from 10.3% to 14.0%. The full results are in the [details](details.md).
+Short history is harder. With six months of it, the average miss went from 9.9% to 13.9%. The full results are in the [details](details.md).
+
+## How it does against the best forecasters
+
+Made-up data is tidier than real data. So the brains also played five forecasting competitions afterwards, with real files, and with the real weeks kept hidden until the end.
+
+![Level with the winner or better in two competitions, 5 to 16% behind in three](images/competitions.png)
+
+*How far off each one was, compared with the winner of the competition*
+
+They are good at weekly orders and at series of all kinds, and still behind with large files of sales. In VN1 even a method that only repeats the last week did better, because my last step made the total too high. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
+
+**On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
 
 ## What to build first
 
-The parts on this page already work together, but only on small made-up businesses.
+The parts on this page already work together, on made-up businesses and on the sales files of the competitions.
 
-1. **Version 1: see clearly.** Both swarms, on one PC, for a folder of your own CSV files. Most of the work left is in real files: reading messy ones, coping with 20 stores by 1,000 items, and stopping when the time you gave it is up.
-2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. The sums for this were tested separately.
+1. **Version 1: see clearly.** Both swarms, on one PC, for a folder of your own CSV files. Most of the work left is in real files: reading messy ones, and stopping when the time you gave it is up.
+2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. The parts for this exist, and were tested on made-up planning systems.
 3. **Version 3: more PCs.** Only if one is ever not enough.
