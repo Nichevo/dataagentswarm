@@ -10,7 +10,8 @@ look for what is true of nearly every line, and then at the few lines where it i
                   of, but not for this one. Or something that does not move like its own group, but just like another
 
 Your files are never changed. The brains work with a copy. A mistake is put right in it if what really happened says what the
-value should be. If nothing says so, the value is left out, so that nothing leans on it. All of them go in one table, with the reason.
+value should be. If it is less clear, the best guess is used until a person has answered, as an empty cell turned out to do more harm.
+If nothing says what it should be, the value is left out. All of them go in one table, with the reason.
 """
 from collections import Counter
 from difflib import SequenceMatcher
@@ -23,7 +24,8 @@ from reading import SIGNS, dated_headings, read, read_dates, stages
 NEARLY = .8                                             # what is true of this share of the lines should be true of all of them
 FEW = .05                                               # unless there are too many exceptions for all of them to be mistakes
 SLIPS = {10: .4, 100: .15, 1000: .1, 7: .15, 12: .08, 24: .06, 60: .06}                     # a decimal point, days for weeks, dozens for pieces: what goes wrong, and how often
-SURE = .9                                               # below this, a value is left out and a person is asked
+GUESS = .55                                             # a value that is less sure than this is left out. The ones between this and .9 were right 64 of 67 times
+MANY = .02                                              # a few lines can all have the same slip, so this share of them may not decide what is usual
 TELLS = .85                                             # a number tells groups apart if this share of the things moves most like its own group
 KNOWS_MORE = .8                                         # a rule has to come this much closer than one number for all lines would
 CLOSE = .3                                              # and most lines have to be within about a third of what it says
@@ -444,7 +446,7 @@ class Doubter:
                 far = np.log(value.where(value > 0) / should.where(should > 0)).dropna()
                 far = far - far.median()
                 wide = max(1.48 * far.abs().median(), .15)
-                usual = far.abs().sort_values().iloc[:max(len(far) - 2, 1)].max()                                         # all lines but two are within this
+                usual = far.abs().sort_values().iloc[:max(len(far) - max(2, round(MANY * len(far))), 1)].max()            # nearly all lines are within this
                 for line in far.index[far.abs() > max(5 * wide, np.log(3), 2 * usual)]:
                     better, likely = self.slip(name, c, value[line], far[line], wide)
                     better = better if likely > .5 else None
@@ -596,17 +598,18 @@ class Doubter:
             return 1.
         best = 0.
         for t in self.life.tables:
-            for n in t.columns("amount") if t.shape == "series" else []:
-                for c in t.columns("thing"):
-                    mine = t.rows.loc[t.rows[c].astype(str).isin(str(d["about"]).split(", ")), n].sum()
-                    best = max(best, mine / max(t.rows[n].sum(), 1e-9))
+            amounts = t.columns("amount") if t.shape == "series" else []
+            if amounts:
+                names = t.rows[t.columns("thing")].astype(str)
+                mine = np.logical_and.reduce([names.eq(n).any(axis=1) for n in str(d["about"]).split(", ")])     # an item in a store is only the lines with both
+                best = max(best, *(t.rows.loc[mine, n].sum() / max(t.rows[n].sum(), 1e-9) for n in amounts))
         return best
 
 
-def doubt(files, sure=SURE):
-    """Returns the files to work with, in which mistakes are put right or left out, and a table of the mistakes. What is not sure enough is left out until a person says what it should be."""
+def doubt(files, guess=GUESS):
+    """Returns the files to work with, in which mistakes are put right or left out, and a table of the mistakes. A value that is hardly more than a guess is left out until a person says what it should be."""
     found = Doubter(files)
     for d in found.doubts:
-        if d["line"] is not None and d["better"] is not None and d["sure"] < sure and d["line"] in found.files[d["file"]].index and d["column"] in found.files[d["file"]]:
+        if d["line"] is not None and d["better"] is not None and d["sure"] < guess and d["line"] in found.files[d["file"]].index and d["column"] in found.files[d["file"]]:
             found.put(d["file"], d["line"], d["column"], None)
     return found.files, found.table()

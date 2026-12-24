@@ -43,3 +43,23 @@ The second gate, python test_guard.py --second --seeds 12 13
     ('min max', 13, [('Drinks', -0.25)])
 A method that goes wrong for one group: stopped 176 of 178 times
 A method that goes wrong for one group about which there is news: stopped 0 of 14 times
+
+What a damaged file does to everything after it, in percent, python test_guard.py --harm --seeds 12
+miss = sales forecast off by, stock = stock in 8 weeks off by, plan = plan written again, NaN = no result
+
+                                                   unseen miss  unseen stock  unseen plan  guarded miss  guarded stock  guarded plan
+kind
+nothing is wrong                                           7.5          17.7        100.0           8.5           21.4          99.9
+some of the places are missing in the newest week          7.5          17.8        100.0           8.5           21.4          99.9
+the file of last week again                                7.5          32.2        100.0           8.5           21.4          99.9
+the newest week is in there twice                          NaN           NaN        100.0           7.5           17.7         100.0
+ten times as much in the newest week                      36.1          46.2        100.0           8.5           21.4          99.9
+ten times as much for one place                            7.8          18.1        100.0           8.5           21.4          99.9
+a column has another heading                               7.5          17.7        100.0           7.5           17.7         100.0
+two headings changed places                                7.5          17.7        100.0           8.5           21.4          99.9
+the past was rewritten                                    14.1          26.1        100.0           8.5           21.4          99.9
+the file is cut off                                        NaN           NaN          NaN           8.5           21.4          99.9
+the newest week is a copy of the one before                7.5          18.9         99.9           8.0           23.2          99.9
+a file is missing                                          7.6          17.7        100.0           7.5           17.7         100.0
+one column of a list was sorted                            7.5          17.7        100.0           7.5           17.7         100.0
+lines of a list are missing                                7.6          17.7        100.0           7.5           17.7         100.0

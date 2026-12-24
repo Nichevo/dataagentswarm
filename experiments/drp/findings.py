@@ -33,6 +33,7 @@ class Findings:
         self.rows, self.rule, _ = self.learned.rules["sells"]
         self.item, self.place = past.things.iloc[:, 1 - place_of(self.learned.sheet.rows)].to_numpy(), past.things.iloc[:, place_of(self.learned.sheet.rows)].to_numpy()
         self.size, self.count, self.date = past.wanted.mean(axis=1), len(past.dates), self.learned.sheet.dates[0]
+        self.doubts = self.with_plan()
         self.week, self.every = ("month", 3) if self.learned.step > 20 else ("week", 4)
         self.labels, self.numbers = labels_of(self.data, self.learned), measures(self.learned, past)
         self.corners = crossed(self.labels, self.item)                                       # two names at once, such as snacks in the north
@@ -54,6 +55,26 @@ class Findings:
         facts = self.labels | {k: a.sum(axis=1) / np.maximum(b.sum(axis=1), 1e-9) for k, (a, b) in self.numbers.items() if k in ("forecast", "late", "sent")} | numbers | {f"{k} in weeks of sales": v / self.size for k, v in numbers.items()}
         self.why = reasons(past.stock.mean(axis=1) / self.size, facts, self.item)
         self.advice, self.total = review(self.learned, past, recommend(self.learned, past, self.different), self.labels, goal)
+
+    def with_plan(self):
+        """The doubts, with the numbers of a list that the plan does not go by. What the plan does is put in the copy, so that everything goes by the same number."""
+        out = self.doubts.astype({"value": object, "better": object})
+        for source, row, says, does in self.rule.other:
+            name, column = source.split(".", 1)
+            t = next(t for t in self.tables if t.name == name)
+            things, who = t.columns("thing"), {str(self.item[row]), str(self.place[row])}
+            for line in t.rows.index[[set(x) <= who for x in t.rows[things].astype(str).to_numpy()]]:
+                t.rows.loc[line, column] = does
+                about = ", ".join(t.rows.loc[line, things].astype(str))
+                known = out.index[(out["file"] == name) & (out["about"] == about) & (out["column"] == column)]
+                at = known[0] if len(known) else out.index.max() + 1 if len(out) else 0
+                if not len(known):
+                    out.loc[at] = dict(file=name, line=line, about=about, column=column, value=None if says != says else says, better=None, sure=0., kind="number", why="the plan does something else", part=self.size[row] / self.size.sum())
+                if str(out.at[at, "value"]) in (f"{does:g}", str(does)):                 # it looked odd, but the plan goes by it as well
+                    out = out.drop(index=at)
+                    continue
+                out.at[at, "better"], out.at[at, "sure"], out.at[at, "why"] = does, .95, out.at[at, "why"] + f", and the plan itself goes by {does:g}"
+        return out.sort_values("part", ascending=False, ignore_index=True, kind="stable")
 
     def news(self, before):
         """The rows about which there is news, so that it is no surprise if the brains now expect something else."""

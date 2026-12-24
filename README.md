@@ -67,7 +67,7 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Can they say what another setting would bring? | Yes. With half the safety stock, 1.9 points more shelves would be empty, and it was really 1.9 |
 | Do they see what is really happening? | 112 of 112 troubles were found, such as a forecast that is always too high, or trucks that are late. Nothing was found that was not there |
 | Is their advice any good? | The stock went the promised way 80 out of 80 times. Bad advice that was mixed in was turned down 116 of 116 times |
-| Do they catch mistakes in lists and files? | 308 of 320 mistakes in lists, and 575 of 580 damaged files |
+| Do they catch mistakes in lists and files? | 310 of 320 mistakes in lists, and 575 of 580 damaged files |
 
 **Running the brains** ([running](experiments/running)): on one PC with 4 cores
 

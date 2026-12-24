@@ -55,6 +55,19 @@ Four of the five that got through were files with the weather. Ten times as much
 
 A guard that stops good files is no use either. In the same test, 384 good weeks came by, each with a few small corrections. It stopped 3 of them. In the very first try it had stopped 71 of 192, nearly all because a yearly plan had not changed. That is how the rhythm of each file came in.
 
+**What would a bad file do if nobody stopped it?** We let all 13 kinds through on five companies with a planning system:
+
+| File | Sales forecast is off by | Stock in 8 weeks is off by |
+| --- | --- | --- |
+| Nothing is wrong | 7.5% | 18% |
+| A file cut off, or the newest week in there twice | No result at all | No result at all |
+| Ten times as much in the newest week | 36.1% | 46% |
+| The past rewritten | 14.1%, and no result for one company | 26% |
+| The file of last week again | 7.5% | 32% |
+| **With the Guard, which goes on with the files of last week** | **8.5%** | **21%** |
+
+The other eight kinds did little harm or none. Waiting costs a little as well, so the Guard tells you at once which file it is and why.
+
 ## Mistakes in lists
 
 A wrong line in a list of items, stores or suppliers is harder to see, because nothing is missing.
@@ -63,7 +76,7 @@ A wrong line in a list of items, stores or suppliers is harder to see, because n
 
 *Part of the list of items of a made-up company. The three mistakes were put in, and these are the answers that came out*
 
-The brains repair what they are at least 90% sure of. They do that in a copy, and they tell you. What they are less sure of waits for your answer, and until then nothing uses that line.
+The brains work with a copy. If they are at least 90% sure, they repair the line in there and tell you. If they are less sure, they ask you, and use their best guess until you answer. Such a guess was right 64 of 67 times. If they have no idea, nothing uses that value.
 
 The test had 20 made-up companies that nothing had been tried on before, with 16 kinds of mistakes in their lists:
 
@@ -77,13 +90,27 @@ The test had 20 made-up companies that nothing had been tried on before, with 16
 | A supplier in the wrong country | 20 | 20 | 20 |
 | Cells that moved one column | 20 | 20 | 19 |
 | A trip in weeks instead of days, or ten times too long | 40 | 35 | 33 |
-| A safety stock that is ten times too large | 20 | 18 | 18 |
+| A safety stock that is ten times too large | 20 | 20 | 20 |
 | A safety stock that is blank | 20 | 20 | 0 |
-| **All together** | **320** | **308** | **284** |
+| **All together** | **320** | **310** | **286** |
 
-Nobody can work out a safety stock that is blank, because it is a decision and not a fact. So the brains ask for it.
+No list says what a blank safety stock should be, because it is a decision and not a fact. But if your planning system uses that number, its own plan gives it away, and the brains read it there. Otherwise they ask you.
 
-On the same 20 companies without any mistakes there were 3 false alarms, and there were none on 32 businesses that have nothing to do with supply.
+On the same 20 companies without any mistakes there were 4 false alarms, and there were none on 32 businesses that have nothing to do with supply.
+
+**How much do they hurt?** Less than we thought. We put up to three mistakes of one kind in the lists of five companies. Eleven of the 16 kinds did no harm, even if nobody looked. The brains go by what really happens, so they see the real case size in the shipments. The other five did, and after the check they hardly do any more:
+
+| Mistake | Stock in 8 weeks is off by, without a mistake | If nobody looks | After the check |
+| --- | --- | --- | --- |
+| An item that is missing from its list | 19% | 30% | 20% |
+| A family that is blank | 23% | 33% | 23% |
+| Cells that moved one column | 23% | 33% | 23% |
+| A safety stock that is ten times too large | 9% | 172% | 9% |
+| A safety stock that is blank | 9% | 28% | 9% |
+
+*This is only about the items and stores that the mistakes are about*
+
+The first try was not that good. Three mistakes of the same kind in one list hid each other, and a blank stayed blank although there was a good guess. Both are repaired.
 
 ## The second gate: what is worked out
 

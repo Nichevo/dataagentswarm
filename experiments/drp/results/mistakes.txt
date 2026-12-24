@@ -13,15 +13,15 @@ family left blank                         20      20           19
 cells moved one column                    20      20           19
 trip in weeks instead of days             20      18           17
 trip ten times too long                   20      17           16
-safety stock ten times too large          20      18           18
+safety stock ten times too large          20      20           20
 safety stock left blank                   20      20            0
-all together                             320     308          284
+all together                             320     310          286
 
-False alarms: 3 on the 20 companies with nothing wrong, 13 next to the mistakes that were put in, 0 on 32 other businesses
+False alarms: 4 on the 20 companies with nothing wrong, 17 next to the mistakes that were put in, 0 on 32 other businesses
 
 How sure they said they were of a value, and how often it was right
     blank       0.80    1.00    19 times
-    blank       0.90    0.00     9 times
+    blank       0.90    0.00    10 times
     label       0.95    1.00    40 times
     missing     0.95    1.00    20 times
     moved       0.95    1.00    19 times
@@ -37,15 +37,21 @@ How sure they said they were of a value, and how often it was right
     number      0.80    1.00    12 times
     number      0.81    1.00     1 times
     number      0.82    1.00     1 times
+    number      0.84    0.00     1 times
     number      0.87    1.00     1 times
     number      0.91    1.00     4 times
     number      0.92    1.00     1 times
     number      0.93    1.00     2 times
     number      0.94    1.00     3 times
-    number      0.95    0.98    60 times
+    number      0.95    0.98    62 times
     text        0.95    1.00    20 times
-    twice       0.99    1.00     9 times
+    twice       0.99    1.00    10 times
 
+    | clean | settings | 1224, S04 | safety | 1 | 10.0 | it is 10 times too low next to the lowest “left” in plan | number | 0.84
+    | damaged | settings | 1224, S04 | safety | 1 | 10.0 | it is 10 times too low next to the lowest “left” in plan | number | 0.84
+    | damaged | settings | 1224, S04 | safety | 1 | 10.0 | it is 10 times too low next to the lowest “left” in plan | number | 0.84
+    | damaged | settings | 1224, S04 | safety | 1.0 | 10.0 | it is 10 times too low next to the lowest “left” in plan | number | 0.84
+    | damaged | settings | 1224, S04 | safety | 1.0 | 10.0 | it is 10 times too low next to the lowest “left” in plan | number | 0.84
     | damaged | items | 1245 | supplier | V08 | None | no other line says “V08” | name | 0.6
     | damaged | items | 1231 | supplier | V06 | None | no other line says “V06” | name | 0.6
     | clean | items | 1021 | case | 4 | 5.0 | for 98% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
@@ -53,8 +59,38 @@ How sure they said they were of a value, and how often it was right
     | damaged | items | 1021 | case | 4.0 | 5.0 | for 97% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
     | damaged | items | 1021 | case | 4 | 5.0 | for 98% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
     | damaged | items | 1021 | case | 4 | 5.0 | for 95% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
-    | clean | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
-    | clean | items | 1042 | country | Chile | None | no other line says “Chile” | name | 0.6
-    | damaged | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
-    | damaged | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
-    | damaged | items | 1042 | country | Chile | None | no other line says “Chile” | name | 0.6
+
+On ten companies that nothing had been tried on before (--seeds 24 25) all 160 mistakes were found.
+
+What the mistakes do to everything after them, in percent, python test_mistakes.py --harm --seeds 12
+This is from before the repair that the README tells about
+
+For the items and stores that the mistakes are about
+
+                                        plan written again, right               sales, off by                stock in 8 weeks, off by
+                                       should be nobody lookslooked at   should be nobody lookslooked at   should be nobody lookslooked at
+in the list twice                          99.9%        99.9%    99.9%        9.1%         9.0%     9.1%       20.4%        21.0%    20.4%
+twice, with another case size              99.9%        99.9%    99.9%        9.1%         9.0%     9.1%       20.4%        21.0%    20.4%
+not in the list                           100.0%       100.0%   100.0%        7.4%        12.3%    12.3%       19.3%        29.9%    29.9%
+wrong family                              100.0%       100.0%   100.0%        8.4%         8.3%     8.4%       23.3%        23.4%    23.3%
+family misspelled                         100.0%       100.0%   100.0%        8.4%         8.3%     8.4%       23.3%        23.8%    23.3%
+code typed wrong                          100.0%       100.0%   100.0%        8.4%         8.3%     8.4%       23.3%        23.8%    23.3%
+case size ten times too large             100.0%       100.0%    99.3%        8.4%         8.4%     8.4%       23.3%        23.3%    23.3%
+case size with its digits swapped          99.9%        99.9%    99.9%        8.5%         8.5%     8.5%       23.7%        23.7%    23.7%
+words in a number column                  100.0%       100.0%   100.0%        8.4%         8.4%     8.4%       23.3%        23.3%    23.3%
+supplier in the wrong country             100.0%       100.0%   100.0%        8.4%         8.4%     8.4%       23.3%        23.3%    23.3%
+family left blank                         100.0%       100.0%   100.0%        8.4%        13.1%    13.1%       23.3%        33.2%    33.2%
+cells moved one column                    100.0%       100.0%   100.0%        8.4%        13.1%     8.4%       23.3%        33.2%    23.3%
+trip in weeks instead of days              99.9%        99.9%    99.9%        7.9%         7.9%     7.9%       18.2%        18.2%    18.2%
+trip ten times too long                    99.9%        99.9%    99.9%        7.9%         7.9%     7.9%       18.2%        18.2%    18.2%
+safety stock ten times too large          100.0%        89.0%    89.0%        6.0%         6.0%     6.0%        9.3%       172.0%   172.0%
+safety stock left blank                   100.0%        86.2%    86.2%        6.0%         6.0%     6.0%        9.3%        27.6%    27.6%
+
+After the repair, for the four kinds that still hurt after the check
+
+                                        sales, off by                      stock in 8 weeks, off by
+                                       should be nobody looks looked at   should be nobody looks looked at
+not in the list                              7.4%       12.3%      7.6%       19.3%       29.9%     19.5%
+family left blank                            8.4%       13.1%      8.4%       23.3%       33.2%     23.3%
+safety stock ten times too large             6.0%        6.0%      6.0%        9.3%        9.3%      9.3%
+safety stock left blank                      6.0%        6.0%      6.0%        9.3%        9.3%      9.3%

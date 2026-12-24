@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "any-data"))
 from comparing import BOTH                                                              # noqa: E402
 from describing import describe, listed                                                 # noqa: E402
+from doubting import GUESS                                                              # noqa: E402
 from explaining import CAUSES, came_in, nothing_came                                    # noqa: E402
 from findings import Findings, nice                                                     # noqa: E402
 from graphs import STYLE as GRAPHS                                                      # noqa: E402
@@ -390,7 +391,7 @@ class Page:
         if not len(d):
             return "No mistakes were found in the lists.", "", "<p>Every list was checked against itself, against the other files and against what really happened.</p>"
         say = lambda v: "" if v is None or v != v else f"{v:g}" if isinstance(v, float) else str(v)
-        return f"{len(d)} mistake{'s' if len(d) > 1 else ''} in the lists {'were' if len(d) > 1 else 'was'} left out before anything used {'them' if len(d) > 1 else 'it'}.", "", "<p>Your files are not changed. The brains work with a copy, and put it right in there if they are sure. Please correct the list itself.</p>" + \
+        return f"{len(d)} mistake{'s' if len(d) > 1 else ''} in the lists {'were' if len(d) > 1 else 'was'} dealt with before anything used {'them' if len(d) > 1 else 'it'}.", "", "<p>Your files are not changed. The brains work with a copy, and use what is under “Should be” in there. Where that is a question mark, nothing uses the value. Please correct the list itself.</p>" + \
             table(["List", "About", "Column", "It says", "Should be", "Why"], [[r.file, r.about, r.column, say(r.value) or "nothing", say(r.better) or "?", r.why[0].upper() + r.why[1:] + "."] for r in d.itertuples()], [5])
 
     def trust(self, truth):
@@ -425,7 +426,7 @@ def write_down(log, gate, f, before, limits):
     for d in f.doubts.itertuples():
         say = lambda v: "nothing" if v is None or v != v else f"{v:g}" if isinstance(v, float) else str(v)
         what, about = {"twice": ("took out", f"the second line of {d.about} in {d.file}"), "missing": ("added", f"{d.about} to {d.file}")}.get(d.kind) or \
-            (("changed", f"the {d.column} of {d.about} in {d.file} from {say(d.value)} to {say(d.better)}") if d.better is not None and d.sure >= limits["sure"] else ("left out", f"the {d.column} of {d.about} in {d.file}"))
+            (("changed" if d.sure >= limits["sure"] else "guessed", f"the {d.column} of {d.about} in {d.file} from {say(d.value)} to {say(d.better)}") if d.better is not None and d.sure >= GUESS else ("left out", f"the {d.column} of {d.about} in {d.file}"))
         add("List checker", what, about, before=say(d.value), after=say(d.better), why=d.why, decides=may(d.part, d.sure, limits=limits))
     if before is None or before.used != f.best:
         add("Forecaster", "now uses" if before else "uses", {"given": "the forecast in the files", "corrected": "the forecast in the files, corrected", "their own": "its own forecast"}.get(f.best, "halfway between the forecast in the files and its own"), before=before.used if before else "", after=f.best, why="it was the closest on earlier weeks", decides="does it and tells you")
@@ -438,7 +439,9 @@ def write_down(log, gate, f, before, limits):
 
 def decide(plans, f):
     """What the person in this story does with the plan: a week after the first run they say yes to one piece of advice, and later they have an idea of their own that does not work out."""
-    plans.accept("forecast-paper", "You", "It passed all the tests of the Reviewer, and you said yes a week later.", when=f.date + pd.Timedelta(days=7))
+    open_ = [name for name in ("forecast-paper", *plans.proposals()) if name in plans.proposals()]
+    if open_:
+        plans.accept(open_[0], "You", "It passed all the tests of the Reviewer, and you said yes a week later.", when=f.date + pd.Timedelta(days=7))
     first, drinks = f.date + pd.Timedelta(days=49), set(f.item[next(g for g in f.labels.values() if "Drinks" in g) == "Drinks"].astype(str))
 
     def more(tables):
@@ -474,7 +477,8 @@ def main():
             t, items = files["shipments"], files["items"]
             files["shipments"] = pd.concat([t, t[t["left"] > str(f.past.dates[-1])]], ignore_index=True)
             line = items.index[items["item"] == "1084"][0]
-            items.loc[line, "case"] = str(int(items.loc[line, "case"]) * 10) if "case" in items else None
+            if "case" in items:
+                items.loc[line, "case"] = str(int(items.loc[line, "case"]) * 10)
             files["items"] = pd.concat([items, items[items["item"] == "1147"]], ignore_index=True)
         gate = Gate(files, good, limits)
         f, good = Findings(gate.use, full=now in (-15, 0), before=runs[-1] if runs else None, limits=limits), gate.use

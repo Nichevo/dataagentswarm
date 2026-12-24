@@ -14,7 +14,7 @@ systems, try them on the numbers, and keep the simplest combination that writes 
 A number in a block may be the same everywhere, or differ by group, by place, by item, or by both. It may also be in
 another file. Everything is learned from the first part of the plan, and checked on the rest.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations, product
 
 import numpy as np
@@ -286,6 +286,7 @@ class Rule:
     every: np.ndarray                                   # weeks between trucks
     day: np.ndarray                                     # a week in which a truck comes, counted from the start of the plan
     source: dict = field(default_factory=dict)          # which numbers come from another file
+    other: list = field(default_factory=list)           # rows for which that file says something else than the plan does: (file.column, row, what it says, what the plan does)
 
     def run(self, demand, stock, due, now=0, only=None):
         """What must arrive in each week, and what is left. `now` is how many weeks have passed since the plan was made. With `only`, just that many weeks are worked out."""
@@ -409,7 +410,33 @@ def learn_rule(s, rows, demand, arrive, left, tables):
             break
     if again:
         _, rule.line, rule.full = max(again, key=lambda x: x[0])
+    put_right(rule, cells, demand)
     return rule, share, numbers
+
+
+def put_right(rule, cells, demand):
+    """A line of a list can say something else than the plan does, or nothing. For such a row, what the plan does is what counts."""
+    if any(a is not b for a, b in zip(rule.line, rule.full)):
+        return
+    at = lambda xs: np.max([x.level(demand)[cells.row, cells.week] for x in xs], axis=0) if xs else np.full(len(cells.row), -np.inf)
+    for k, x in enumerate(list(rule.line)):
+        if not x.source:
+            continue
+        rest = at(rule.line[:k] + rule.line[k + 1:])
+        here = (cells.sent > 0) & (cells.low > rest + .1)               # it was filled up higher than anything else asks for, so because of this number
+        low, high, value = np.where(here, cells.low, -np.inf), cells.high, x.value.copy()
+        fits = lambda v: (low < v + .15) & (v <= high + .15)
+        share = pd.Series(fits(at([x]))).groupby(cells.row).mean().reindex(range(len(value)), fill_value=1).to_numpy()
+        low, high = in_unit(x.unit, low, cells, demand), in_unit(x.unit, high, cells, demand)
+        for row in np.flatnonzero(np.isnan(value) | (share < .5)):
+            mine = cells.row == row
+            point = best_point(low[mine], high[mine]) if (mine & here).any() else np.nan
+            if point == point and ((low[mine] < point + .15) & (point <= high[mine] + .15)).mean() > SURE:
+                rule.other.append((x.source, int(row), float(value[row]), float(point)))
+                value[row] = point
+        new = replace(x, value=value)
+        same, rule.line = rule.full is rule.line, [new if y is x else y for y in rule.line]
+        rule.full = rule.line if same else list(rule.line)
 
 
 def lines(cells, demand, numbers, groups, everything=False):

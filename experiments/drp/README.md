@@ -100,11 +100,25 @@ In the same 20 companies, four kinds of trouble had been put in: a forecast that
 
 `python test_mistakes.py --seeds 20 21 22 23`, 20 companies with 16 kinds of mistakes, such as a case size that is ten times too large, a family that is misspelled, or a trip in weeks instead of days.
 
-Of 320 mistakes they found 308, and knew the right value for 284. There were 3 false alarms, and none on 32 businesses that have nothing to do with supply.
+Of 320 mistakes they found 310, and knew the right value for 286. There were 4 false alarms, and none on 32 businesses that have nothing to do with supply.
+
+**How much do they hurt?** `python test_mistakes.py --harm --seeds 12` puts up to three mistakes of one kind in the lists of a company, and lets them go through everything. Eleven of the 16 kinds do no harm, even if nobody looks, because the brains go by what really happens. For the items and stores that the mistakes are about, the stock in 8 weeks is off by:
+
+| Mistake | Without it | If nobody looks | After the check |
+| --- | --- | --- | --- |
+| An item that is missing from its list | 19% | 30% | 20% |
+| A family that is blank | 23% | 33% | 23% |
+| Cells that moved one column | 23% | 33% | 23% |
+| A safety stock that is ten times too large | 9% | 172% | 9% |
+| A safety stock that is blank | 9% | 28% | 9% |
+
+The first try found two weak points. Three mistakes of the same kind in one list hid each other, and a blank stayed blank although there was a good guess. Now the best guess is used until a person has answered (it was right 64 of 67 times), and a number that the planning system itself uses is read from its plan.
 
 ### Is a bad file stopped?
 
 `python test_guard.py --seeds 12 13 14 15`, 48 sets of files, of which 32 have nothing to do with supply. Of 580 damaged files 469 were held and 106 were put right, so 5 got through. Four of those were ten times as much rain as usual, which does happen. Of 384 normal weeks, 3 were stopped.
+
+`python test_guard.py --harm --seeds 12` lets them all through, on five companies with a planning system. A file that is cut off, or that has the newest week in there twice, gives no result at all. Ten times as much in the newest week makes the sales forecast 36.1% off in place of 7.5%, and a past that was rewritten 14.1%. The file of last week again makes the stock 32% off in place of 18%. The other eight kinds do little harm or none. With the guard, which goes on with the files of last week, it is 8.5% for sales and 21% for stock.
 
 The record of all decisions was changed 300 times afterwards, and that was noticed 300 times.
 
