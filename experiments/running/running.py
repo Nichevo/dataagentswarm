@@ -58,12 +58,15 @@ class Job:
     otherwise: object = None                    # the answer if it cannot be done
     needed: bool = False                        # nothing can go on without it
     extra: bool = False                         # it can be left out if there is no time left
+    piece_of: object = None                     # the first job of the same piece of work, if it was cut up. Together they count as one use of a method
+    held: str = None                            # why it was held back
     number: int = 0
     needs: tuple = ()                           # the jobs whose answers were used to ask for this one
     asked: float = 0.
     clock: dict = field(default_factory=dict)   # what this kind of brain had been waiting for by then
     tries: int = 0
     alone: bool = False                         # it needs so much memory that nothing else may run next to it
+    rank: tuple = ()                            # its place in the plan, if the Planner had to choose. The smallest comes first, and what has to be done anyway goes before that
 
 
 class Plan:
@@ -72,13 +75,6 @@ class Plan:
     def __init__(self, steps, name=""):
         self.steps, self.name, self.waiting, self.done, self.answer = steps, name, [], False, None
         self.open, self.answers, self.needs, self.begun = 0, [], (), False
-
-
-class Start:
-    """Yielded by a plan that wants another plan to begin, without waiting for it."""
-
-    def __init__(self, plan):
-        self.plan = plan
 
 
 class CannotGoOn(Exception):
@@ -137,8 +133,10 @@ class Desk:
         self.most = self.now = 0.
 
     def memory(self):
+        """What it holds by itself. The tables that all brains look at together are there only once, so they do not count for each of them."""
         try:
-            self.now = self.look.memory_info().rss / MB
+            m = self.look.memory_info()
+            self.now = getattr(m, "private", m.rss - getattr(m, "shared", 0)) / MB
         except psutil.Error:                                    # it has just ended
             self.now = 0.
         self.most = max(self.most, self.now)
@@ -207,10 +205,6 @@ class Runner:
             for place, ask in enumerate(asks):
                 if isinstance(ask, Job):
                     self.ask(ask, plan, place, before)
-                elif isinstance(ask, Start):
-                    ask.plan.needs = before
-                    self.begin(ask.plan)
-                    self.hand_in(plan, place, None, ())
                 else:
                     other = ask if isinstance(ask, Plan) else Plan(ask)
                     if not other.begun:
@@ -237,18 +231,27 @@ class Runner:
         """The one place where every job comes by before it can start. What is not allowed is not done, whoever asks for it."""
         job.number, job.needs, job.asked = next(self.numbers), tuple(needs), time.perf_counter()
         job.back = lambda answer: self.hand_in(plan, place, answer, (job.number,))
-        no = next(filter(None, (self.rules.no(job.brain, method, job.about, self.used[method]) for method in job.uses or (job.skill,))), None)
-        if not no and job.extra and self.rules.late:
-            no = "no time left"
-        if no:
-            self.write(job, no)
+        if job.piece_of:
+            job.held = job.piece_of.held
+        else:
+            job.held = next(filter(None, (self.rules.no(job.brain, method, job.about, self.used[method]) for method in job.uses or (job.skill,))), None)
+        if not job.held and job.extra and self.rules.late:
+            job.held = "no time left"
+        if job.held:
+            self.write(job, job.held)
             job.back(job.otherwise)
             return
-        self.used.update(job.uses or (job.skill,))
+        if not job.piece_of:
+            self.used.update(job.uses or (job.skill,))
         job.clock = dict(self.count_waiting()[job.brain])
         job.expect = self.past.expect(job) if self.past else dict(took=0., memory=0., rest=0.)
         self.queue[job.brain].append(job)
-        self.queue[job.brain].sort(key=lambda j: (-j.expect["rest"], j.number))      # the one with the longest way still to go comes first
+        self.queue[job.brain].sort(key=self.turn)
+
+    @staticmethod
+    def turn(job):
+        """What goes first: what the Planner says, and then the one with the longest way still to go."""
+        return job.rank, -job.expect["rest"], job.number
 
     def out_of_time(self):
         """Once a run has taken as long as it may, no more tries are started. It finishes with the best that it has."""
@@ -294,7 +297,7 @@ class Runner:
             can = [jobs[0] for brain, jobs in self.queue.items() if jobs and not self.may_start(brain, jobs[0], at_work)]
             if not can:
                 break
-            job = min(can, key=lambda j: (-j.expect["rest"], j.number))
+            job = min(can, key=self.turn)
             free = [d for d in self.desks if d.ready and not d.job]
             if not free:
                 if sum(not d.ready for d in self.desks) < len(can) and len(self.desks) < self.at_once:

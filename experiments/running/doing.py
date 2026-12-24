@@ -4,7 +4,8 @@ It is made after every run, from what the runner wrote down:
 
     runs.csv            one line for each run                      jobs.csv       one line for each job of the last runs
     chosen.csv          the method for each number, in each run    hardware.csv   how much this PC gets done with more brains at once
-    rule-changes.csv    every change of your rules
+    rule-changes.csv    every change of your rules                 work.csv       what the Planner decided for each number, and why
+    what-helps.csv      what each method brings, and how long it takes
 
 It has the same shape as the page with the story. Short lines come first, and each one opens to show what is behind it.
 """
@@ -18,11 +19,11 @@ import pandas as pd
 from page import SCRIPT, STYLE, method, table
 from rules import EVERYONE, Rules
 from telling import named
-from watching import BUSY, STARTING, chain, final, grown, most_data, needs, replay, room, slower, still_to_go, what_if, where
+from watching import BUSY, LEFT_OUT, STARTING, chain, final, grown, most_data, needs, replay, room, slower, still_to_go, what_if, where
 
 USUAL = 8                                       # runs that say what is usual
 CLEARLY = 1.3                                   # this many times as long as usual is worth a word
-WORTH = .05                                     # a change that makes a run this much shorter is worth a word
+WORTH = .1                                              # a change that makes a run less than this much shorter is not worth telling
 WENT_WRONG = {"too long": "took too long, and was stopped", "crashed": "crashed", "error": "ran into an error", "too much memory": "needed too much memory, and was stopped", "made room": "had to make room for others, and was started again later"}
 REASONS = {"jobs": ("There was more to do.", "There was less to do."), "data": ("There was more data.", "There was less data."), "other programs": ("Other programs were using this PC at the same time.", "Fewer other programs were using this PC."),
            "the PC": ("The PC itself was slower.", "The PC itself was faster."), "brains": ("Some brains were slower by themselves.", "Some brains were faster by themselves.")}
@@ -82,7 +83,7 @@ class Doing:
     def __init__(self, folder, rules):
         """`rules` are the ones that the last run kept to."""
         read = lambda name: pd.read_csv(Path(folder) / f"{name}.csv", keep_default_na=False, na_values=dict.fromkeys(NUMBERS, [""]), dtype=dict(needs=str, stopped=str, skill=str, about=str, said=str)) if (Path(folder) / f"{name}.csv").exists() else pd.DataFrame()
-        self.rules, self.runs, self.jobs, self.chosen, self.changes, self.pc = rules, *map(read, ("runs", "jobs", "chosen", "rule-changes", "hardware"))
+        self.rules, self.runs, self.jobs, self.chosen, self.changes, self.pc, self.work, self.helps = rules, *map(read, ("runs", "jobs", "chosen", "rule-changes", "hardware", "work", "what-helps"))
         self.last, self.now = self.runs.iloc[-1], self.jobs[self.jobs.run == self.jobs.run.max()]
         self.before = self.runs[(self.runs.run < self.last.run) & (self.runs.stopped == "")].tail(USUAL)
         self.limits = {b: self.rules.at_once(b) for b in self.rules.known[0] if self.rules.at_once(b)}
@@ -90,30 +91,67 @@ class Doing:
 
     # The lines. Each is (what a person should know, what is behind it)
 
+    def against(self, run):
+        """One run next to the ones before it: what is usual, why this one was different, and what slower() makes of it."""
+        before = self.runs[(self.runs.run < run.run) & (self.runs.stopped == "")].tail(USUAL)
+        if len(before) < 3:
+            return None, "", None
+        jobs, usual, why = self.jobs[self.jobs.run <= run.run], before.took.median(), ""
+        s, ratio, wrong = slower(jobs), run.took / usual, jobs[(jobs.run == run.run) & jobs.how.isin(list(WENT_WRONG))]
+        if abs(np.log(ratio)) <= np.log(CLEARLY):
+            return usual, "", s
+        if ratio > 1 and len(wrong) and wrong.took.max() > (run.took - usual) / 2:
+            first = wrong.loc[wrong.took.idxmax()]
+            return usual, f"The {first.brain} {WENT_WRONG[first.how]}. That cost {seconds(first.took)}.", s
+        if s:
+            side_by_side, was = run.work / run.took, (before.work / before.took).median()
+            if abs(np.log(side_by_side / was)) > abs(np.log(s["work"] / s["usual"])):
+                why = f"{'Fewer' if ratio > 1 else 'More'} brains could work side by side: {side_by_side:.1f} on average, and {was:.1f} is usual."
+            else:
+                most = max((r for r in s["reasons"].items() if abs(r[1]) > .02 * s["usual"] and (r[1] > 0) == (ratio > 1)), key=lambda r: abs(r[1]), default=None)
+                why = self.own(s) if most and most[0] == "brains" and ratio > 1 and s["own"] else REASONS[most[0]][int(ratio < 1)] if most else ""
+        return usual, why, s
+
     def time(self):
         """How long the last run took, against what is usual, and why."""
         took, text = self.last.took, f"The last run took {seconds(self.last.took)}."
-        if len(self.before) < 3:
+        usual, why, s = self.against(self.last)
+        if usual is None:
             return text, f"<p>After {3 - len(self.before)} more {'run' if len(self.before) == 2 else 'runs'} this page can say what is usual.</p>"
-        usual, why, body = self.before.took.median(), "", ""
-        s, ratio = slower(self.jobs), took / usual
+        body = ""
         if s:
-            side_by_side, before = self.last.work / took, (self.before.work / self.before.took).median()
             reasons = [(k, v) for k, v in s["reasons"].items() if abs(v) > .02 * s["usual"]]
-            if abs(np.log(ratio)) > np.log(CLEARLY):
-                if abs(np.log(side_by_side / before)) > abs(np.log(s["work"] / s["usual"])):
-                    why = f" Fewer brains could work side by side: {side_by_side:.1f} on average, and {before:.1f} is usual." if ratio > 1 else f" More brains could work side by side: {side_by_side:.1f} on average, and {before:.1f} is usual."
-                else:
-                    most = max((r for r in reasons if (r[1] > 0) == (ratio > 1)), key=lambda r: abs(r[1]), default=None)
-                    why = " " + self.own(s) if most and most[0] == "brains" and ratio > 1 and s["own"] else " " + REASONS[most[0]][int(ratio < 1)] if most else ""
-            body = f"<p>All brains together needed {seconds(s['work'])} of work, and {seconds(s['usual'])} is usual.</p>" + (table(["What made the difference", "Seconds"], [[{"jobs": "the number of jobs", "data": "the amount of data", "brains": "the brains themselves", "the PC": "the speed of the PC"}.get(k, k), f"{v:+.1f}"] for k, v in reasons]) if reasons else "")
+            body = f"<p>All brains together needed {seconds(s['work'])} of work, and {seconds(s['usual'])} is usual.</p>" + (table(["What made the difference", "Seconds"], [[{"jobs": "the number of jobs", "data": "the amount of data", "brains": "the brains themselves", "the PC": "the speed of the PC"}.get(k, k), f"{v:+.1f}".replace("-", "−")] for k, v in reasons]) if reasons else "")
             body += "".join(f"<p>{escape(self.own(dict(own=[o])))}</p>" for o in s["own"])
-        return (f"The last run took {seconds(took)}. That is as usual." if abs(np.log(ratio)) <= np.log(CLEARLY) else f"The last run took {seconds(took)}, and {seconds(usual)} is usual.{why}"), body
+        return (f"The last run took {seconds(took)}. That is as usual." if abs(np.log(took / usual)) <= np.log(CLEARLY) else f"The last run took {seconds(took)}, and {seconds(usual)} is usual.{' ' + why if why else ''}"), body
+
+    def slow_runs(self):
+        """The earlier runs that took clearly longer than usual, and why."""
+        rows = []
+        for r in self.runs[(self.runs.run >= self.jobs.run.min()) & (self.runs.stopped == "")].tail(SHOWN).iloc[::-1].itertuples():
+            usual, why, _ = self.against(r)
+            if usual and r.took > CLEARLY * usual:
+                rows.append([when(r.when), f"{r.took:.0f} s", f"{usual:.0f} s", why])
+        return f"<p>Runs that took clearly longer than usual:</p>{table(['', 'Took', 'Usual', 'Why'], rows, [3])}" if rows else "<p>None of them took clearly longer than usual.</p>"
 
     @staticmethod
     def own(s):
         brain, skill, extra, times, _ = s["own"][0]
         return f"The {brain} was {times:.1f} times as slow as usual{f' with “{skill}”' if skill else ''}, which cost {seconds(extra)}."
+
+    def planned(self):
+        """What the Planner decided for each number, and why. Then what there was no time for, and what helps most."""
+        if not len(self.work) or self.last.stopped:
+            return []
+        w = self.work.sort_values("order")
+        looked, left = w[w["what to do"].str.startswith("look")], int(w["tries left out"].sum())
+        some = "all numbers" if len(looked) == len(w) else f"{len(looked)} of the {len(w)} numbers"
+        text = f"The Planner let {some} keep their method." if not len(looked) else f"The Planner had the brains look for the best method for {some}, because {looked.why.mode().iloc[0]}."
+        text = text.replace(some, "all numbers") if not len(looked) else text + (f" There was no time for {left} of the tries, so what helps most came first." if left else " There was time for everything.")
+        body = "<p>What it decided for each number, with the most useful first:</p>" + table(["", "What to do", "Why", "Tries left out", "What came of it"], [[self.name(j.about), j["what to do"], j.why, int(j["tries left out"]), j["what came of it"]] for _, j in w.iterrows()], [1, 2, 4])
+        h = self.helps.sort_values("takes off (%)", ascending=False)
+        body += "<p>What each method usually takes off the miss when it is tried. The Planner learns this from its own runs:</p>" + table(["", "Takes off", "Seconds for a million rows", "Tries"], [[method(m), f"{off:.1f}%", f"{sec:.0f}", int(n)] for m, _, n, off, sec in h.itertuples(index=False)])
+        return [(text, body + "<p>To change the plan, open <b>work.csv</b> in the same folder as this page. Write “first”, “not now” or “look again” in the last column.</p>")]
 
     def stuck(self):
         """What held the run up, and what would make it shorter."""
@@ -140,13 +178,13 @@ class Doing:
         """How many brains this PC can run, and how many the work can keep busy."""
         r = room(self.now, self.last.memory_limit, int(self.last.cores))
         speed = self.speed()
-        cores = int(next(p["brains"] for p in speed if p["speed"] >= .93 * max(q["speed"] for q in speed))) if speed else r["cores"]
+        cores = int(next(p["brains"] for p in speed if p["speed"] >= .9 * max(q["speed"] for q in speed))) if speed else r["cores"]
         most, useful = min(cores, r["memory"]), max(1, round(r["useful"]))
         text = f"This PC can run {most} {'brain' if most == 1 else 'brains'} at once. " + (f"The work of the last run can keep only {useful} of them busy." if useful < most else "The work of the last run can keep all of them busy." if useful < 2 * most else f"The work of the last run could keep about {useful} busy, so a larger PC would help.")
         body = table(["What sets the limit", "Brains"], [["the cores of this PC" + (", measured" if speed else ""), cores], [f"its memory, if each brain takes as much as the largest one ({much(r['largest'])})", r["memory"]], ["how much of the work can be done side by side", f"{r['useful']:.1f}"]], [0])
         if speed:
-            best = max(speed, key=lambda p: p["speed"])
-            body += f"<p>{best['brains']} brains at once get {best['speed']:.1f} times as much done as one. The dotted line is what it would be if every brain had a PC to itself.</p><div class='chart pc'></div>"
+            mine = next(p for p in speed if p["brains"] == cores)
+            body += f"<p>{cores} brains at once get {mine['speed']:.1f} times as much done as one{', and more brains hardly add to that' if speed[-1]['brains'] > cores else ''}. The dotted line is what it would be if every brain had a PC to itself.</p><div class='chart pc'></div>"
         return text, body
 
     def need(self):
@@ -154,6 +192,9 @@ class Doing:
         brains, methods, jobs = needs(self.now), needs(self.now, "skill"), final(self.now)
         busy, large = brains.index[0], brains.memory.idxmax()
         text = f"The {busy} needs the most processor time, {100 * brains.work.iloc[0] / brains.work.sum():.0f}% of all. The {large} needs the most memory, {much(brains.memory.max())}."
+        first = self.runs.iloc[0]
+        if len(self.runs) > 1 and self.last.memory > 1.1 * first.memory:
+            text += f" In the first run that was {much(first.memory)}, with {first.rows / self.last.rows:.0%} of the rows of now."
         line = lambda name, r: [name, int(r.jobs), f"{r.work:.1f}", f"{r.longest:.1f}", much(r.memory)]
         body = "<p>Each kind of brain in the last run. The seconds are processor time, and the memory is that of the largest one, with the data that it holds:</p>"
         body += table(["", "Jobs", "Seconds", "Longest", "Memory", "At once"] + ["Your limit"] * bool(self.limits), [[*line(b, r), self.together(jobs[(jobs.brain == b) & (jobs.took > 0)])] + ([f"{self.limits[b]:.0f}" if b in self.limits else ""] if self.limits else []) for b, r in brains.iterrows()])
@@ -198,7 +239,7 @@ class Doing:
 
     def set_rules(self):
         """The rules that a person set, what they held back, and what they cost."""
-        mine, held = self.in_words(), self.now[self.now.how.isin(["not allowed", "used up", "no time left"])]
+        mine, held = self.in_words(), self.now[self.now.how.isin(LEFT_OUT)]
         costs = self.costs()
         text = "You have not set any rules for the brains." if not mine else f"{'1 rule' if len(mine) == 1 else f'{len(mine)} rules'} of yours {'counts' if len(mine) == 1 else 'count'}." + (
             f" Without “{costs[0][1]}”, {self.name(costs[0][0])} is usually off by {100 * costs[0][3]:.1f}%, and it was {100 * costs[0][2]:.1f}%." if costs and costs[0][3] == costs[0][3] and costs[0][3] > costs[0][2] else f" There is no forecast for {self.name(costs[0][0])} any more." if costs and costs[0][3] != costs[0][3] else " They do not make any forecast worse." if self.forbidden() else "")
@@ -217,6 +258,7 @@ class Doing:
             out.append({("methods.csv", "allowed"): f"“{line}” may not be used.", ("methods.csv", "brains"): f"“{line}” may only be used by the {v}." if v else f"“{line}” may not be used by any brain.", ("methods.csv", "only for"): f"“{line}” may only be used for {v}.",
                         ("methods.csv", "not for"): f"“{line}” may not be used for {v}.", ("methods.csv", "most times in a run"): f"“{line}” may be used {v} times in a run.", ("methods.csv", "longest (seconds)"): f"A try with “{line}” may take {v} seconds.",
                         ("brains.csv", "at most at once"): f"At most {v} {'brains' if line == EVERYONE else line + ('' if v == '1' else 's')} may work at once.", ("brains.csv", "longest (seconds)"): f"After {v} seconds, a run finishes with the best that it has." if line == EVERYONE else f"{a(line).capitalize()} may take {v} seconds for a job.",
+                        ("brains.csv", "things to look at"): f"{a(line).capitalize()} takes a quick look at about {v} things." if v != "0" else "There are no quick looks: every method is tried on everything.",
                         ("brains.csv", "most memory (MB)"): f"All brains together may take {v} MB of memory." if line == EVERYONE else f"{a(line).capitalize()} may take {v} MB of memory."}[file, column])
         return out
 
@@ -257,7 +299,7 @@ class Doing:
         return out
 
     def make(self, title="How the swarm is doing"):
-        lines = [self.time(), self.stuck(), self.room(), self.need(), self.problems(), self.set_rules()]
+        lines = [self.time(), *self.planned(), self.stuck(), self.room(), self.need(), self.problems(), self.set_rules()]
         self.said = [text for text, _ in lines]
         usual = [float(self.before.took.quantile(q)) for q in (.25, .75)] if len(self.before) >= 3 else None
         data = json.dumps(dict(took=round(float(self.last.took), 3), runs=self.history(), usual=usual, lanes=self.lanes(), pc=self.speed())).replace("</", "<\\/")
@@ -266,7 +308,7 @@ class Doing:
         body = f"""<h1>{escape(title)}</h1><p class=quiet>Run {int(self.last.run)}, {when(self.last.when)}. {int(self.last.jobs)} jobs for {len(self.lanes())} kinds of brain, on a PC with {int(self.last.cores)} cores. Tap a line to see what is behind it.</p>
 {opened}{questions}
 <h2>The last run</h2><p class=quiet>Each bar is one job. <span class=key style="background:var(--blue)"></span>the chain that the run had to wait for <span class=key style="background:var(--bar)"></span>jobs that were done next to it</p><div class="chart lanes"></div>
-<h2>Every run so far</h2><p class=quiet>How long each run took{'. The light band is what is usual' if usual else ''}. A “!” marks a run in which a brain had a problem.</p><div class="chart runs"></div>"""
+<h2>Every run so far</h2><p class=quiet>How long each run took{'. The light band is what is usual' if usual else ''}. A “!” marks a run in which a brain had a problem.</p><div class="chart runs"></div>{self.slow_runs()}"""
         shared = SCRIPT.split("function draw(box)")[0].replace("const data=JSON", "const all=JSON")
         return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{STYLE}{MORE_STYLE}</style></head><body><main>{body}</main><script type=application/json id=data>{data}</script><script>{shared}{DRAW}</script></body></html>"
 

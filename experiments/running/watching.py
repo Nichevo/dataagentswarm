@@ -15,6 +15,7 @@ BUSY, STARTING = "every brain that may run is at work", "brains are starting"
 BEFORE = 8                                      # runs that say what is usual
 MATTERS = .05                                   # a brain or a method is worth a word if it makes a run this much longer
 SLOWER = 1.3                                    # and if it takes this many times as long as usual
+LEFT_OUT = ["not allowed", "used up", "no time left"]                # jobs that a rule or the clock left out, which is not a problem
 
 
 def parents(jobs):
@@ -260,5 +261,5 @@ def summary(jobs, took, at_once, limits=None, memory=None, peak=0., on=None):
     done, spent = jobs[jobs.took > 0], where(jobs, at_once, limits)
     held = next(((why, brain) for (why, brain), _ in spent if why not in (BUSY, STARTING)), ("", ""))
     return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), peak=peak, memory_limit=memory, cores=on or cores(), pace=jobs.pace.median(),
-                share=done.cpu.sum() / max(done[done.cpu.notna()].took.sum(), 1e-9), problems=int((~jobs.how.isin(["done", "not allowed", "used up"])).sum()), not_done=int(jobs.how.isin(["not allowed", "used up"]).sum()),
+                share=done.cpu.sum() / max(done[done.cpu.notna()].took.sum(), 1e-9), problems=int((~jobs.how.isin(["done", *LEFT_OUT])).sum()), not_done=int(jobs.how.isin(LEFT_OUT).sum()),
                 held_up_by=" ".join(filter(None, held)), held_up=sum(s for (why, brain), s in spent if (why, brain) == held))

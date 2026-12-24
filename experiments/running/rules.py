@@ -1,6 +1,7 @@
 """The rules that you set for the brains, in two small files that open in Excel.
 
-    brains.csv      how many of each kind of brain may work at the same time, for how long, and with how much memory
+    brains.csv      how many of each kind of brain may work at the same time, for how long, and with how much memory,
+                    and how many things a quick look is at
     methods.csv     which method may be used, by which brains, for what, how often, and for how long
 
 The swarm writes both files itself, with everything in them that it can do. So you only ever change a word. A line that you
@@ -17,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 YES, NO = {"", "yes", "y", "1", "true", "ok", "allowed"}, {"no", "n", "0", "false", "never", "not allowed", "off"}
-BRAIN_COLUMNS = ["brain", "at most at once", "longest (seconds)", "most memory (MB)", "what it does"]
+BRAIN_COLUMNS = ["brain", "at most at once", "longest (seconds)", "most memory (MB)", "things to look at", "what it does"]
 METHOD_COLUMNS = ["method", "allowed", "brains", "only for", "not for", "most times in a run", "longest (seconds)", "what it is"]
 EVERYONE = "all together"                       # the line in brains.csv that is about all of them
 ALWAYS = "always"                               # for what guards the rest, and cannot be switched off
@@ -26,10 +27,13 @@ ALWAYS = "always"                               # for what guards the rest, and 
 class Rules:
     late = False                                # the run has taken as long as it may, so nothing new is tried
 
-    def __init__(self, brains, methods):
-        """`brains` maps each kind of brain to what it does. `methods` maps each method to (the brains that have it, what it is)."""
-        self.known = brains, methods
-        self.brains = {b: dict.fromkeys(("at once", "longest", "memory")) for b in (*brains, EVERYONE)}
+    def __init__(self, brains, methods, things=None):
+        """`brains` maps each kind of brain to what it does. `methods` maps each method to (the brains that have it, what it is).
+
+        `things` says how many things a brain looks at that only takes a quick look. All others look at everything.
+        """
+        self.known = brains, methods, things or {}
+        self.brains = {b: dict.fromkeys(("at once", "longest", "memory")) | dict(things=self.known[2].get(b)) for b in (*brains, EVERYONE)}
         self.methods = {m: dict(allowed=True, brains=set(who), only=None, never=[], times=None, longest=None) for m, (who, _) in methods.items()}
         self.questions = []                     # what it did not understand, and what it made of it
 
@@ -60,11 +64,15 @@ class Rules:
     def most_memory(self, brain):
         return self.brains.get(brain, {}).get("memory")
 
+    def things(self, brain):
+        """How many things it looks at. 0 is not at all."""
+        return self.brains[brain]["things"]
+
     # On paper
 
     def tables(self):
         """Both files, as they should look now."""
-        brains, methods = self.known
+        brains, methods, _ = self.known
         show = lambda x: "" if x is None else f"{x:g}"
         return {"brains.csv": pd.DataFrame([[b, *map(show, self.brains[b].values()), brains.get(b, "together, whatever this PC could do")] for b in self.brains], columns=BRAIN_COLUMNS),
                 "methods.csv": pd.DataFrame([[m, ALWAYS if guards(methods[m]) else "yes" if r["allowed"] else "no", "; ".join(b for b in brains if b in r["brains"]), "; ".join(r["only"] or []), "; ".join(r["never"]),
@@ -83,12 +91,16 @@ class Rules:
 
     def load(self, folder):
         """Takes over what a person wrote, and writes the files again with every line that was missing."""
-        folder, (brains, methods) = Path(folder), self.known
-        self.__init__(brains, methods)
+        folder, (brains, methods, things) = Path(folder), self.known
+        self.__init__(*self.known)
         for name, line in read(folder / "brains.csv", "brain"):
             b = self.known_as(name, self.brains, "brain", "brains.csv")
             for key, column in zip(("at once", "longest", "memory"), BRAIN_COLUMNS[1:]) if b else ():
                 self.brains[b][key] = least(self.brains[b][key], self.number(line.get(column, ""), f"“{column}” of {b} in brains.csv", at_least=1 if key == "at once" else 0))
+            if (text := str(line.get(BRAIN_COLUMNS[4], "")).strip()) and b in things:
+                self.brains[b]["things"] = self.number(text, f"“{BRAIN_COLUMNS[4]}” of {b} in brains.csv")
+            elif text and b:
+                self.questions.append(f"brains.csv says “{BRAIN_COLUMNS[4]}: {text}” for the {b}, but that brain looks at everything. So this rule does nothing.")
         for name, line in read(folder / "methods.csv", "method"):
             name = self.known_as(name, self.methods, "method", "methods.csv")
             if not name:

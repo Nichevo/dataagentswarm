@@ -6,6 +6,7 @@
     python test_running.py --needed         the same, for work that everything else waits for
     python test_running.py --predict        what it says that a change would bring, against a real run with that change
     python test_running.py --slower         does it see what made a run slower, and is it quiet when nothing did?
+    python test_running.py --planner        when there is little time, are the answers better with the Planner than without it?
 
 The work is that of the made-up businesses of ../any-data.
 """
@@ -27,17 +28,22 @@ import swarm                                                                    
 import numpy as np                                                                          # noqa: E402
 import pandas as pd                                                                         # noqa: E402
 
-from answering import skills                                                                # noqa: E402
+import answering                                                                            # noqa: E402
+from answering import Forecaster, skills                                                             # noqa: E402
 from businesses import BUSINESSES, TODAY, shops                                             # noqa: E402
 from remembering import Memory                                                              # noqa: E402
 from rules import METHOD_COLUMNS, Rules                                                     # noqa: E402
 from running import Runner                                                                  # noqa: E402
 from show import run as alone                                                               # noqa: E402
+from connecting import Data, connect                                                        # noqa: E402
+from planning import Planner                                                                # noqa: E402
+from reading import read                                                                    # noqa: E402
+from test_brains import after_today                                                         # noqa: E402
 from test_memory import on                                                                  # noqa: E402
 from watching import replay, slower                                                         # noqa: E402
 
 warnings.filterwarnings("ignore")
-WRITTEN = ("numbers.csv", "totals.csv", "history.csv", "forecast.csv", "odd.csv", "waits.csv", "questions.csv", "memory.csv", "last-forecast.csv", "told.csv", "page.html")
+WRITTEN = ("numbers.csv", "totals.csv", "odd.csv", "waits.csv", "questions.csv", "memory.csv", "last-forecast.csv", "told.csv", "page.html")
 CHECKERS = ("check every claim",)
 
 
@@ -51,16 +57,33 @@ def on_paper(name, seed, folder, day=TODAY):
 
 
 def same(job):
-    """The same business, once by one brain that does everything, and once by several."""
-    name, seed, brains = job
+    """The same business, once by one brain that does everything, and once by several. With `quick`, it gets quick looks at that many things, although it is small."""
+    name, seed, brains, quick = job
+    answering.QUICK = quick or answering.QUICK
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         files = on_paper(name, seed, t / "files")
         began = time.time()
         alone(files, Memory(), t / "one", "What stands out")
         took = time.time() - began
+        if quick:
+            limited(t / "many", "Scout", "things to look at", quick)
         r = swarm.run(t / "files", t / "many", at_once=brains, first=True)
-        return job, [f for f in WRITTEN if not filecmp.cmp(t / "one" / f, t / "many" / f, shallow=False)], len(r.jobs), took, r.runner.took, r.problem
+        return job, not_the_same(t / "one", t / "many"), len(r.jobs), took, r.runner.took, r.problem
+
+
+def not_the_same(a, b):
+    """The files of two runs that differ, with the files for each number in history and forecast."""
+    names = {str(f.relative_to(x)) for x in (a, b) for name in ("history", "forecast") for f in (x / name).glob("*.csv")}
+    return [f for f in (*WRITTEN, *sorted(names)) if not (a / f).exists() or not (b / f).exists() or not filecmp.cmp(a / f, b / f, shallow=False)]
+
+
+def limited(folder, brain, column, value):
+    """Changes one cell of brains.csv, as a person would."""
+    Rules(swarm.BRAINS, swarm.METHODS, swarm.THINGS).load(folder)
+    table = pd.read_csv(folder / "brains.csv", dtype=str, keep_default_na=False)
+    table.loc[table.brain == brain, column] = str(value)
+    table.to_csv(folder / "brains.csv", index=False)
 
 
 def at_most(jobs):
@@ -75,7 +98,7 @@ def at_most(jobs):
 
 def some_rules(rng, folder, numbers):
     """Rules as a person might write them: some methods not allowed, some only for one number, some only a few times, and a limit for some kinds of brain."""
-    Rules(swarm.BRAINS, swarm.METHODS).load(folder)
+    Rules(swarm.BRAINS, swarm.METHODS, swarm.THINGS).load(folder)
     methods, brains = (pd.read_csv(folder / f"{f}.csv", dtype=str, keep_default_na=False) for f in ("methods", "brains"))
     for i in methods.index[~methods.method.isin(CHECKERS)]:
         what = rng.choice(["", "no", "not for", "only for", "few", "brain"], p=[.5, .2, .1, .05, .08, .07])
@@ -166,7 +189,7 @@ def spoiled(plan, extra=0):
 
 def short(folder, seconds="6", memory="700"):
     """Rules that stop a brain soon, so that the test does not take all day."""
-    Rules(swarm.BRAINS, swarm.METHODS).load(folder)
+    Rules(swarm.BRAINS, swarm.METHODS, swarm.THINGS).load(folder)
     brains = pd.read_csv(folder / "brains.csv", dtype=str, keep_default_na=False)
     brains.loc[brains.brain != "all together", ["longest (seconds)", "most memory (MB)"]] = seconds, memory
     brains.to_csv(folder / "brains.csv", index=False)
@@ -195,6 +218,7 @@ def go_wrong(job):
         short(t / "out")
         r = swarm.run(t / "files", t / "out", at_once=2, first=True, kind=spoiled(plan))
         seen = {(j.brain, j.skill, j.about): j.how for j in r.jobs.itertuples() if j.how != "done"}
+        plan = {j: what for j, what in plan.items() if j in set(zip(r.jobs.brain, r.jobs.skill, r.jobs.about))}      # one brain that goes wrong can leave less to do for another, and then that job is not there
         a, b = ({x["about"]: x for x in (s.said or {}).values()} for s in (good, r))
         hit = {about for brain, _, about in plan if brain in ("Maker", "Challenger", "Reviewer")}
         others = set(a) - hit - leaning_on(t / "good", hit) if k % 2 == 0 else set()             # without a connection, every number may come out differently
@@ -238,7 +262,7 @@ def predict(rounds, stores=10, items=40):
             real = {}
             for name, (brains, limits) in list(SETTINGS.items())[::1 if r % 2 == 0 else -1]:
                 shutil.rmtree(t / "out", ignore_errors=True)
-                Rules(swarm.BRAINS, swarm.METHODS).load(t / "out")
+                Rules(swarm.BRAINS, swarm.METHODS, swarm.THINGS).load(t / "out")
                 table = pd.read_csv(t / "out" / "brains.csv", dtype=str, keep_default_na=False)
                 table["at most at once"] = table.brain.map(lambda b: str(limits.get(b, "")))
                 table.to_csv(t / "out" / "brains.csv", index=False)
@@ -286,21 +310,82 @@ def staged(what, t, out):
     return r, slower(pd.read_csv(out / "jobs.csv", keep_default_na=False, na_values=dict.fromkeys(("took", "cpu", "pace", "rows"), [""])))
 
 
+class NoPlan(Planner):
+    """Everything is asked in the usual order, until the time is over."""
+    def __init__(self, folder, limit=None, brains=1, past=None):
+        super().__init__(folder, None, brains, past)
+
+
+SHARES = .1, .3, .5                             # of the time that all tries need
+
+
+def in_little_time(name, seed, shares, brains, size=()):
+    """How far off the answers really are when only a part of the tries fits in the time, with the Planner and without it. `shares` are parts of the time that all tries need. `size` is for the shops."""
+    out, decisions, one_choice = [], {}, swarm.one_choice
+
+    def heard(*given):                                          # the same, and it keeps what was decided
+        decisions[given[1]] = yield from one_choice(*given)
+        return decisions[given[1]]
+
+    def once(files, folder, planner, limit):
+        shutil.rmtree(folder, ignore_errors=True)
+        limited(folder, swarm.EVERYONE, "longest (seconds)", limit)
+        decisions.clear()
+        swarm.Planner, swarm.one_choice = planner, heard
+        try:
+            r = swarm.run(files, folder, at_once=brains, first=True)
+        finally:
+            swarm.Planner, swarm.one_choice = Planner, one_choice
+        return r
+
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        files = BUSINESSES[name](np.random.default_rng(seed), *size)[0]
+        shown, key = on(files, TODAY)
+        (t / "files").mkdir()
+        for table, rows in shown.items():
+            rows.to_csv(t / "files" / f"{table}.csv", index=False)
+        tables, today = read(shown)
+        data = Data(tables, today)
+        ask, full = Forecaster(data, connect(data)), after_today(files, key, data)
+
+        def really():
+            for n, decision in decisions.items():
+                if isinstance(decision, tuple):
+                    ask.settle(n, decision[0])
+            ask.said = {}
+            return {str(n): float(ask.mark(full, n, ask.answer(data, n))[0]) for n, decision in decisions.items() if isinstance(decision, tuple)}
+
+        r = once(t / "files", t / "out", NoPlan, "")
+        tries = r.jobs[r.jobs.brain.isin(swarm.TRY) & (r.jobs.how == "done")]
+        began, ended = tries.started.min(), (tries.started + tries.took).max()
+        out.append(dict(name=name, seed=seed, share=9., way="everything", miss=really(), took=r.runner.took, tries=len(tries)))
+        for share in shares:
+            for way, planner in (("in the usual order", NoPlan), ("with the Planner", Planner)):
+                r = once(t / "files", t / "out", planner, f"{began + share * (ended - began):.2f}")
+                out.append(dict(name=name, seed=seed, share=share, way=way, miss=really(), took=r.runner.took, tries=int((r.jobs.brain.isin(swarm.TRY) & (r.jobs.how == "done")).sum()), problem=r.problem))
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for what in ("same", "rules", "faults", "needed", "predict", "slower"):
+    for what in ("same", "rules", "faults", "needed", "predict", "slower", "planner"):
         parser.add_argument(f"--{what}", action="store_true")
     parser.add_argument("--seeds", type=int, nargs="+", default=[81])
     parser.add_argument("--businesses", nargs="+", default=list(BUSINESSES))
     parser.add_argument("--times", type=int, default=3, help="sets of rules for each business")
+    parser.add_argument("--quick", type=int, default=0, help="with --same: how many things a quick look is at, so that these small businesses get quick looks too")
     parser.add_argument("--processes", type=int, default=2)
+    parser.add_argument("--size", type=int, nargs=2, default=(), help="with --planner --businesses shops: how many shops and items")
+    parser.add_argument("--keep", help="with --planner: a file for all results")
+    parser.add_argument("--brains", type=int, default=3, help="with --planner: how many brains work side by side")
     args = parser.parse_args()
     jobs = [(name, seed) for seed in args.seeds for name in args.businesses]
 
     with ProcessPoolExecutor(args.processes) as pool:
         if args.same:
             print("business     brains   jobs   one brain   many   files that are not the same")
-            for (name, _, brains), other, many, one, took, problem in pool.map(same, [(*j, 2 + k % 3) for k, j in enumerate(jobs)]):
+            for (name, _, brains, _), other, many, one, took, problem in pool.map(same, [(*j, 2 + k % 3, args.quick) for k, j in enumerate(jobs)]):
                 print(f"{name:12} {brains:6} {many:6} {one:9.1f} s {took:5.1f} s   {', '.join(other) or 'none'} {problem}", flush=True)
         if args.rules:
             total = Counter()
@@ -329,6 +414,15 @@ def main():
         turned = p[(p.real / p.was - 1).abs() > .1]
         print(f"{len(p)} times worked out, {100 * p.off.median():.0f}% off in the middle, {100 * p.off.quantile(.9):.0f}% or less in nine of ten. "
               f"Where the change was more than 10%, it said quicker or slower rightly in {((turned.says > turned.was) == (turned.real > turned.was)).sum()} of {len(turned)}.")
+    if args.planner:
+        out = []
+        for name, seed in jobs:
+            some = in_little_time(name, seed, SHARES, args.brains, args.size)
+            out += some
+            print(f"{name:12} {seed}   " + "   ".join(f"{100 * np.mean(list(r['miss'].values())):.1f}% ({r['tries']}, {r['took']:.1f} s)" for r in some), flush=True)
+        table = pd.DataFrame([dict(r, about=n, miss=m) for r in out for n, m in r["miss"].items()])
+        print((100 * table.groupby(["share", "way"]).miss.mean()).unstack().round(1).to_string())
+        table.to_csv(args.keep, index=False) if args.keep else None
     if args.slower:
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
