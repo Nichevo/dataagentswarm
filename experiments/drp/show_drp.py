@@ -8,6 +8,7 @@ out/<system>/runs. The company is made up, so the last line can say what was rea
 """
 import argparse
 import json
+import shutil
 import sys
 import warnings
 from html import escape
@@ -25,10 +26,12 @@ from findings import Findings, nice                                             
 from graphs import STYLE as GRAPHS                                                      # noqa: E402
 from graphs import look, script                                                         # noqa: E402
 from guarding import Gate, Log, limits_in, may                                          # noqa: E402
+from keeping import EARLY, groups_of, keep, look_back                                   # noqa: E402
 from page import STYLE, table                                                           # noqa: E402
 from replaying import WAYS, really, replay                                              # noqa: E402
 from systems import FAMILIES, SYSTEMS, Company                                          # noqa: E402
 from tracking import ahead_since, earlier, findings_since, lists_since                  # noqa: E402
+from versions import Versions, in_words                                                 # noqa: E402
 
 CHARTS = """
 Object.assign(charts,{
@@ -60,6 +63,9 @@ Object.assign(charts,{
 """
 MORE_STYLE = GRAPHS + """
 h3{font-size:15px;margin:18px 0 4px}ul{margin:4px 0;padding-left:20px}li{margin:3px 0}code{font-size:14px;background:var(--wash);border-radius:5px;padding:2px 6px}
+.tree{margin:12px 0}.ver{border:0;border-radius:0;background:none;margin:0;position:relative}.ver summary{padding:9px 4px 9px 44px;min-height:44px}.ver summary::before{display:none}.ver .more{padding:0 4px 12px 44px}
+.ver::after{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--line);z-index:0}.ver:first-child::after{top:22px}.ver:last-child::after{bottom:auto;height:22px}.ver svg{position:absolute;left:0;top:0;width:34px;height:44px;z-index:1;fill:none;stroke:var(--grey);stroke-width:2}
+.ver circle{fill:var(--card);stroke:var(--grey)}.ver circle.on{fill:var(--ink);stroke:var(--ink)}.ver circle.in{fill:var(--blue);stroke:var(--blue)}
 .tag{font-size:12px;color:var(--quiet);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-left:8px;white-space:nowrap}.yes::before,.no::before{display:inline-block;width:18px;font-weight:600}.yes::before{content:"✓";color:var(--blue)}.no::before{content:"✗"}.tried{list-style:none;padding:0}
 """
 
@@ -92,8 +98,8 @@ def lower(name):
 class Page:
     """Turns the findings into lines. Each one opens to show its charts."""
 
-    def __init__(self, f, runs=(), later=None, gate=None, log=None):             # `runs` are earlier runs. `later` is what really happened after today, if it is known
-        self.f, self.runs, self.later, self.charts, self.gate, self.log = f, list(runs), later, [], gate, log
+    def __init__(self, f, runs=(), later=None, gate=None, log=None, versions=None):  # `runs` are earlier runs. `later` is what really happened after today, if it is known
+        self.f, self.runs, self.later, self.charts, self.gate, self.log, self.versions = f, list(runs), later, [], gate, log, versions
         self.week_ago, self.month_ago = (earlier(self.runs, f.date, d) for d in ((30, 91) if f.week == "month" else (7, 28)))
 
     def chart(self, d, note=""):
@@ -233,6 +239,67 @@ class Page:
                         "<p class=quiet>The last line is the same weeks with the same customers, but with the old forecast. So a good or a bad season does not count.</p>"))
         return out
 
+    def history(self):
+        """Every version of the plan and every proposal next to it, with what came of it. Drawn like the branches of a tree, the newest on top."""
+        if self.versions is None:
+            return None
+        v, f, groups, lines, score = self.versions, self.f, groups_of(self.f), [], []
+        every = v.history()
+        DRAWN = {"plan": "<circle cx=9 cy=22 r=5 class=on />", "change": "<path d='M9 44C9 34 25 36 25 22S9 10 9 0'/><circle cx=25 cy=22 r=5 class=in />", "open": "<path d='M9 44C9 34 25 36 25 24'/><circle cx=25 cy=22 r=5 />",
+                 "turned down": "<path d='M9 44C9 34 25 36 25 27'/><path d='M21 18l8 8m0-8l-8 8' class=x />"}
+        for r in every:
+            came, mine = r["came"], r["who"] == "You"
+            inside, tag, text = [], "", r["did"][0].upper() + r["did"][1:]
+            if r["state"] == "plan":
+                before = [x for x in every if x["state"] == "plan" and x["when"] < r["when"]]
+                text = f"{text} came in."
+                inside.append(f"<p>{self.moved_between(before[0]['full'], r['full'])}</p>" if before else "<p>The first plan that the brains saw.</p>")
+            else:
+                changes = v.changes(v.repo.object_store[r["full"]].parents[0], r["full"])
+                if came:
+                    tag = {"helped": "it helped" if r["state"] == "change" else "it would have helped", "made it worse": "it made things worse" if r["state"] == "change" else "it would have made things worse"}.get(came["says"], "no clear difference")
+                    score.append((r["who"], r["state"], came["says"]))
+                elif r["state"] == "change":
+                    tag = "too early to say"
+                waits = "waits for you" if r["state"] == "open" else "turned down" if r["state"] == "turned down" else ""
+                tag = " · ".join(x for x in (waits, tag) if x)
+                text = f"You changed the plan: {r['did']}." if mine else f"You said yes to: {r['did']}." if r["state"] == "change" else f"{text}."
+                inside.append(f"<p>{escape(r['why'][0].upper() + r['why'][1:])}{'' if r['why'].endswith('.') else '.'} {'Proposed by the ' + r['who'] + ' on ' + date(r['made']) + '.' if not mine else ''}</p>")
+                inside.append(f"<p class=quiet>What it changes in the plan: {escape(in_words(changes, groups))}. That is {len(changes):,} numbers.</p>")
+                if r["answer"]:
+                    inside.append(f"<p>{'The Reviewer said no: ' if r['state'] == 'turned down' else ''}{escape(r['answer'])}</p>")
+                rows, e = [], r["expects"] or {}
+                if "empty" in e:
+                    rows += [["Shelves empty", *(percent(x, 1) for x in e["empty"])], [f"Stock, in {f.week}s of sales", *(f"{x:.1f}" for x in e["stock"])]]
+                if "off" in e:
+                    rows += [["Forecast off by", *(percent(x) for x in e["off"])]]
+                if rows:
+                    inside.append(table(["What was expected of it", "Without", "With"], rows))
+                if came and "needed" in came:
+                    inside.append(table([f"What came of it, after {came['weeks']} {f.week}s", "Without", "With"], [["Shelves empty", *(percent(x, 1) for x in came["empty"])], [f"Stock, in {f.week}s of sales", *(f"{x:.1f}" for x in came["stock"])], [f"Stock that it takes to serve {percent(f.goal)}, everywhere", *(f"{x:.2f}" for x in came["needed"])]]))
+                    inside.append("<p class=quiet>The brains played these weeks again with it and without it, for the customers that really came.</p>")
+                elif came:
+                    lean = lambda x: "about right" if abs(x) < .02 else f"{percent(abs(x))} too {'high' if x > 0 else 'low'}"
+                    inside.append(table([f"What came of it, after {came['weeks']} {f.week}s", "Without", "With"], [["Forecast off by", percent(came["off_without"]), percent(came["off_with"])], ["All together", lean(came["leans_without"]), lean(came["leans_with"])]]))
+            lines.append(f"<details class=ver><summary><svg viewBox='0 0 34 44' aria-hidden=true>{DRAWN[r['state']]}</svg><span><span class=quiet>{r['when'].day} {r['when']:%b}</span> {escape(text)}{f'<span class=tag>{escape(tag)}</span>' if tag else ''}</span></summary><div class=more>{''.join(inside)}</div></details>")
+        yes = [x for x in score if x[1] == "change"]
+        good = sum(x[2] == "helped" for x in yes)
+        text = f"Of the {len(yes)} changes you said yes to that can be scored by now, {good if good else 'none'} helped." if len(yes) > 1 else "Every plan and every change is kept, with what came of it."
+        waiting = sum(r["state"] == "open" for r in every)
+        return text, "", f"<p>The line on the left is your plan. A branch is a proposal, and it only becomes part of the plan if you say yes. {waiting} still wait for you. When {EARLY} {f.week}s have passed, each one is held against what customers really wanted, also the ones that nobody said yes to.</p><div class=tree>{''.join(lines)}</div>" + \
+            "<p class=quiet>All of this is in the folder “plans”, which any program for git can open. A version never changes, so you can always go back to an earlier one, or take one change out again. That makes a new version too.</p>"
+
+    def moved_between(self, a, b):
+        """How two plans differ, for the weeks that are in both."""
+        (x, y), f = ((self.versions.get(k)["weeks"] for k in (a, b))), self.f
+        both = x.index.intersection(y.index)
+        n, words = len(both.get_level_values(-1).unique()), []
+        for c in ("forecast", "shipments"):
+            before, after = x.loc[both, c], y.loc[both, c]
+            different = (abs(before - after) > .005 + .001 * abs(before)).mean()
+            words.append(f"{percent(different)} of the numbers for {c} are different, and together they are {percent(abs(after.sum() / before.sum() - 1), 1)} {'higher' if after.sum() > before.sum() else 'lower'}")
+        return f"For the {n} {f.week}s that are also in the plan before, {words[0]}. {words[1][0].upper() + words[1][1:]}."
+
     # What is going on
 
     def empty(self):
@@ -335,7 +402,7 @@ class Page:
     def make(self, title, about, truth=""):
         fold = lambda text, tag, inside, open_=False: f"<details{' open' if open_ else ''}><summary>{escape(text)}{f'<span class=tag>{escape(tag)}</span>' if tag else ''}</summary><div class=more>{inside}</div></details>"
         part = lambda name, lines: f"<h2>{escape(name)}</h2>" + "".join(fold(*x) for x in lines if x) if any(lines) else ""
-        body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>" + part("What changed", self.changes() if self.runs else []) + part("What to do", self.to_do() + self.followed()) + \
+        body = f"<h1>{escape(title)}</h1><p class=quiet>{escape(about)} Tap a line to see what is behind it.</p>" + part("What changed", self.changes() if self.runs else []) + part("What to do", self.to_do() + self.followed() + [self.history()]) + \
             part("What is going on", [self.empty(), self.ahead(), self.relation(), self.matters()])
         body += f"<h2>Look for yourself</h2><details open><summary>Filter and cut all the numbers in any way the files know</summary><div class=more>{self.chart(self.f.everything()).replace('class=chart', 'class=" chart explore"'.replace(' chart', 'chart'))}</div></details>"
         body += part("If you want more", [*self.checked(), self.mistakes(), self.rules(), self.trust(truth)])
@@ -369,6 +436,20 @@ def write_down(log, gate, f, before, limits):
         add("Reviewer", "turned down" if a.verdict == "no" else "let through", f"“{a.text}”", before=f"{a.gives[0]['stock']:.2f}", after=f"{a.gives[1]['stock']:.2f}", why=no or a.because, decides="does it" if a.verdict == "no" else "you do it")
 
 
+def decide(plans, f):
+    """What the person in this story does with the plan: a week after the first run they say yes to one piece of advice, and later they have an idea of their own that does not work out."""
+    plans.accept("forecast-paper", "You", "It passed all the tests of the Reviewer, and you said yes a week later.", when=f.date + pd.Timedelta(days=7))
+    first, drinks = f.date + pd.Timedelta(days=49), set(f.item[next(g for g in f.labels.values() if "Drinks" in g) == "Drinks"].astype(str))
+
+    def more(tables):
+        weeks = tables["weeks"].copy()
+        dates = weeks.index.get_level_values(-1)
+        weeks.loc[weeks.index.get_level_values("item").isin(drinks) & (dates >= first) & (dates < first + pd.Timedelta(days=28)), "forecast"] *= 1.2
+        return tables | dict(weeks=weeks)
+    plans.propose("drinks-in-april", more, "You", f"20% more drinks in the four weeks from {first.day} {first:%B}", "There would be a promotion.", when=first - pd.Timedelta(days=7))
+    plans.accept("drinks-in-april", "You", "The files know nothing about a promotion, so the Reviewer could not check it. It is scored afterwards.", when=first - pd.Timedelta(days=7))
+
+
 # What happens to the company while time moves on: somebody puts the forecast of one family right, trucks to another store become late, and one item suddenly sells twice as much
 STORY = ((-14, "forecast", "Paper", 1.24), (-5, "late", 6, 1), (-2, "sales", 30, 2.))
 
@@ -384,8 +465,9 @@ def main():
     folder, changes = args.out / args.system.replace(" ", "-"), () if args.still else STORY
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "record.csv").unlink(missing_ok=True)
-    limits, log, runs, good = limits_in(folder), Log(folder / "record.csv"), [], None
-    for now in (-4, -1, 0):                                                                 # a month ago, a week ago and today
+    shutil.rmtree(folder / "plans", ignore_errors=True)
+    limits, log, runs, good, plans = limits_in(folder), Log(folder / "record.csv"), [], None, Versions(folder / "plans")
+    for now in (-4, -1, 0) if args.still else (-15, -4, -1, 0):                             # fifteen weeks ago, a month ago, a week ago and today
         company = Company(args.system, args.seed, now=now, changes=changes)
         files = text(company.files(hide=False))
         if now == 0 and not args.still:                                                     # the newest shipments are in their file twice, and somebody makes two mistakes in the list of items
@@ -395,8 +477,12 @@ def main():
             items.loc[line, "case"] = str(int(items.loc[line, "case"]) * 10) if "case" in items else None
             files["items"] = pd.concat([items, items[items["item"] == "1147"]], ignore_index=True)
         gate = Gate(files, good, limits)
-        f, good = Findings(gate.use, full=now == 0, before=runs[-1] if runs else None, limits=limits), gate.use
+        f, good = Findings(gate.use, full=now in (-15, 0), before=runs[-1] if runs else None, limits=limits), gate.use
         write_down(log, gate, f, runs[-1] if runs else None, limits)
+        keep(plans, f)
+        if now == -15:
+            decide(plans, f)
+        look_back(plans, f)
         runs.append(f.run())
         runs[-1].save(folder / "runs")
     runs.pop()
@@ -406,7 +492,7 @@ def main():
     late = [f"S{k + 1:02d}" for k in np.flatnonzero(company.late)]
     truth = f"the forecast of {FAMILIES[company.high].lower()} is {lean_words(company.wrong[company.high])}, that of {FAMILIES[company.low].lower()} {'was' if changes else 'is'} {lean_words(company.wrong[company.low])}{' until 23 February' if changes else ''}, " + (f"trucks to {listed(late)} take a {f.week} longer, " if late else "") + \
         f"and {FAMILIES[company.stop[0]].lower()} could not be made for {company.stop[2] - company.stop[1]} {f.week}s." + (" Since 27 April, trucks to S07 are a week late too. Item 1210 sells twice as much since 18 May. The shipments of the last week are in their file twice, and two mistakes were put in the list of items." if changes else "")
-    page = Page(f, runs, later, gate, log).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
+    page = Page(f, runs, later, gate, log, plans).make("What the brains found out about a DRP system", f"A made-up company with {len(company.case)} items, {len(company.region)} stores and a warehouse. Made from its files up to {f.date - pd.Timedelta(days=1):%d %B %Y}, and compared with a week and a month before.", truth)
     (folder / "page.html").write_text(page)
     print(f"Open {folder / 'page.html'}")
 

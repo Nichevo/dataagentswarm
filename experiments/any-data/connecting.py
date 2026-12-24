@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import nnls
 
-from reading import same_things, yearly
+from reading import Grid, same_things, yearly
 
 LUCK = 5                                        # how many times further than usual something must be before it is not luck
 SLICE = 300                                     # things to look at when there are many more. What holds for these holds for the others
@@ -46,7 +46,7 @@ class Data:
         self.family = {}                                    # columns that hold the same things share a family
         for t in tables:
             for c in t.columns("thing"):
-                values = set(t.rows[c].dropna())
+                values = set((t.names(c) if isinstance(t, Grid) else t.rows[c].dropna()).unique())
                 match = next((f for f, known in self.family.values() if same_things(values, known)), len(self.family))
                 self.family[t.name, c] = match, values
 
@@ -76,7 +76,7 @@ class Data:
     def names(self, named, grid):
         """The name of each step in a grid of dates, or nothing. In a week with a named day in it, that is the name of the week."""
         t = self.tables[named.table]
-        days = t.rows.set_index(t.columns("when")[0])[named.column].dropna().sort_index()
+        days = (pd.Series(t.said[named.column], t.dates) if isinstance(t, Grid) else t.rows.set_index(t.columns("when")[0])[named.column]).dropna().sort_index()
         at = grid.searchsorted(days.index, "right") - 1
         inside = (at >= 0) & (days.index < grid[at] + pd.Series(grid).diff().median())
         return days[inside].groupby(at[inside]).first().reindex(range(len(grid))).set_axis(grid)
@@ -93,28 +93,95 @@ class Data:
                     yield Number(t.name, c, when, things)
 
     def grid(self, number):
-        return pd.DatetimeIndex(np.sort(self.tables[number.table].rows[number.when].dropna().unique()))
+        t = self.tables[number.table]
+        return pd.DatetimeIndex(t.dates if isinstance(t, Grid) else np.sort(t.rows[number.when].dropna().unique()))
 
     def wide(self, number, grid=None, late=False, average=False):
         """Dates x things, added up or averaged. On another grid, each date belongs to the step it falls in, or with `late`, to the next one."""
         made, asked = self.__dict__.setdefault("made", {}), (number, average)
         if grid is None and asked in made:                      # already worked out once
-            return made[asked].copy()
+            return made[asked].copy(deep=False)
         t = self.tables[number.table]
-        rows = t.rows[t.rows[number.when].notna()]
-        value = rows[number.column] if number.column else pd.Series(1., rows.index)
-        when = rows[number.when]
-        if grid is not None:
-            at = grid.searchsorted(when, "left") if late else grid.searchsorted(when, "right") - 1
-            inside = (at >= 0) & (at < len(grid)) & (when < grid[-1] + (grid[-1] - grid[-2]) if not late else True)
-            rows, value, when = rows[inside], value[inside], pd.Series(grid[at[inside]], rows.index[inside])
-        keys = [rows[c].to_numpy() for c in number.things]
-        table = value.groupby([when.to_numpy(), *keys])
-        table = table.mean() if average else table.sum(min_count=1)
-        table = table.unstack(list(range(1, len(keys) + 1))) if keys else table.to_frame("all")
+        table = from_grid(t, number, grid, late, average) if isinstance(t, Grid) else from_rows(t, number, grid, late, average)
         if grid is None:
-            made[asked] = table.copy()
-        return table if grid is None else table.reindex(grid)
+            table = pd.DataFrame(locked(table.to_numpy()), table.index, table.columns, copy=False)
+            made[asked] = table.copy(deep=False)
+        return table
+
+
+def locked(x):
+    """The same numbers, but nobody can write in them, because others look at them too."""
+    x = x.view()
+    x.flags.writeable = False
+    return x
+
+
+def steps_of(when, grid, late):
+    """The step of the grid that each date belongs to, and which dates are inside it."""
+    at = grid.searchsorted(when, "left") if late else grid.searchsorted(when, "right") - 1
+    return at, (at >= 0) & (at < len(grid)) & (True if late else np.asarray(when < grid[-1] + (grid[-1] - grid[-2])))
+
+
+def from_rows(t, number, grid, late, average):
+    """Rows, such as deliveries, added up or counted for each date and thing."""
+    when, use = t.rows[number.when].to_numpy(), t.rows[number.when].notna().to_numpy()
+    if grid is not None:
+        at, inside = steps_of(pd.DatetimeIndex(when), grid, late)
+        use &= inside
+    place, use = np.zeros(len(when), dtype=np.int64), np.flatnonzero(use)
+    codes = [codes_of(t, c) for c in number.things]
+    for code, names in codes:
+        place = place * (len(names) + 1) + code
+        use = use[code[use] >= 0]
+    dates, at = (grid, at[use]) if grid is not None else np.unique(when[use], return_inverse=True)
+    there, place = np.unique(place[use], return_inverse=True)
+    levels = []
+    for code, names in reversed(codes):
+        levels.insert(0, names[there % (len(names) + 1)])
+        there = there // (len(names) + 1)
+    things = pd.Index(["all"]) if not levels else pd.Index(levels[0], name=number.things[0]) if len(levels) == 1 else pd.MultiIndex.from_arrays(levels, names=number.things)
+    value = t.rows[number.column].to_numpy(float)[use] if number.column else np.ones(len(use))
+    known, cell = ~np.isnan(value), at * len(things) + place
+    total, count = (np.bincount(cell[known], w, minlength=len(dates) * len(things)).reshape(len(dates), len(things)) for w in (value[known], None))
+    return pd.DataFrame(np.where(count > 0, total / np.where(average, np.maximum(count, 1), 1), np.nan), pd.DatetimeIndex(dates), things)
+
+
+def codes_of(t, column):
+    """Which thing is on each row, as a number that goes by the order of the names, and the names. -1 is none."""
+    known = t.__dict__.setdefault("codes", {})                  # asked for again and again
+    if column not in known:
+        code, names = pd.factorize(t.rows[column], sort=True)
+        known[column] = code, np.asarray(names, dtype=object)
+    return known[column]
+
+
+def from_grid(t, number, grid, late, average):
+    x, dates, things = t.table(number.column).to_numpy(), t.dates, t.things
+    if tuple(t.columns("thing")) != tuple(number.things):       # only some of the kinds of things, or in another order
+        if number.things:
+            names = list(map(t.names, number.things))
+            place, things = pd.factorize(names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names), sort=True)
+        else:
+            place, things = np.zeros(len(things), int), pd.Index(["all"])
+        x = put_together(x.T, place, len(things), average).T
+    if grid is not None:
+        at, inside = steps_of(dates, grid, late)
+        x, dates = put_together(x[inside], at[inside], len(grid), average), grid
+    return pd.DataFrame(x, dates, things, copy=False)
+
+
+def put_together(x, place, many, average=False):
+    """Adds up, or averages, the rows of x that have the same place. What is not known does not count, and where nothing is known there is no answer."""
+    order = np.argsort(place, kind="stable")
+    x, place = x if (order[1:] > order[:-1]).all() else x[order], place[order]
+    first, known = np.flatnonzero(np.diff(place, prepend=-1)), ~np.isnan(x)
+    out = np.full((many, x.shape[1]), np.nan)
+    if len(first) == len(place):                                # one of each, so there is nothing to add up
+        out[place] = x
+    elif len(first):
+        total, count = np.add.reduceat(np.where(known, x, 0.), first, axis=0), np.add.reduceat(known, first, axis=0, dtype=int)
+        out[place[first]] = np.where(count > 0, total / np.where(average, np.maximum(count, 1), 1), np.nan)
+    return out
 
 
 def name_of(column):
@@ -126,16 +193,24 @@ def explained(x, y):
     return 1 - ((y - x) ** 2).sum() / max((y ** 2).sum(), 1e-9)
 
 
-def a_slice(data, number, most=SLICE):
-    """The same data, with only some of the things that this number is about, spread evenly. That is enough to see how numbers hang together, and much quicker."""
-    have = data.wide(number).columns
-    if len(have) <= most:
-        return data
-    some = have[np.linspace(0, len(have) - 1, most).round().astype(int)]
+def a_slice(data, number, some=None):
+    """The same data, with only some of the things that this number is about. If it does not matter which, they are spread evenly: that is enough to see how numbers hang together, and much quicker."""
+    if some is None:
+        have = data.wide(number).columns
+        if len(have) <= SLICE:
+            return data
+        some = have[np.linspace(0, len(have) - 1, SLICE).round().astype(int)]
     part, families = object.__new__(Data), data.families(number.table, number.things)
     part.today, part.family, part.tables = data.today, data.family, {}
     for t in data.tables.values():
         places = [[c for c in t.columns("thing") if data.family[t.name, c][0] == f] for f in families]
+        if isinstance(t, Grid):
+            use = np.zeros(len(t.things), bool)
+            for things in product(*places):
+                names = list(map(t.names, things))
+                use |= (names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)).isin(some)
+            part.tables[t.name] = t if use.all() or not all(places) else t.only(use)
+            continue
         use = np.zeros(len(t.rows), bool)
         for things in product(*places):
             use |= (t.rows[things[0]] if len(things) == 1 else pd.MultiIndex.from_frame(t.rows[list(things)])).isin(some)

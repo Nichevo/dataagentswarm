@@ -1,0 +1,27 @@
+384 normal weeks in 48 companies and businesses: 3 were stopped or changed
+    business bike hire 13 | held: workshop: there are 12 lines for the days up to 14 Jun 2026, and usually about 22
+    business gym 13 | held: memberships: there are 24 lines for the days up to 31 May 2026, and usually about 32
+    business bike hire 15 | held: van_moves: there are 10 lines for the days up to 31 May 2026, and usually about 15
+
+                                                    times   held  put right  not well  let through
+some of the places are missing in the newest week      48     48          0         0            0
+the file of last week again                            48     48          0         0            0
+the newest week is in there twice                      48      5         43         0            0
+ten times as much in the newest week                   48     44          0         0            4
+ten times as much for one place                        20     20          0         0            0
+a column has another heading                           48      0         48         0            0
+two headings changed places                            32     17         15         0            0
+the past was rewritten                                 48     48          0         0            0
+the file is cut off                                    48     48          0         0            0
+the newest week is a copy of the one before            48     47          0         0            1
+a file is missing                                      48     48          0         0            0
+one column of a list was sorted                        48     48          0         0            0
+lines of a list are missing                            48     48          0         0            0
+all together                                          580    469        106         0            5
+    business farm 12 | ten times as much in the newest week | weather | 
+    business water 13 | ten times as much in the newest week | weather | 
+    business water 14 | ten times as much in the newest week | weather | 
+    business bike hire 14 | the newest week is a copy of the one before | van_moves | 
+    business farm 15 | ten times as much in the newest week | weather | 
+
+The record: 300 of 300 changes to it afterwards were noticed, at the right line

@@ -102,9 +102,9 @@ class Page:
     def chart(self, about, things=None, mark=None, title="", place="", miss=np.nan, long=364):
         """A number through time: what happened, and what is forecast. `things` says which parts of it, or everything."""
         teller = self.teller
-        real, ahead = (rows[(rows.about == about) & (rows.thing.isin(things) if things is not None else True)] for rows in (teller.history, teller.forecast[teller.forecast.made_on == teller.today]))
+        real, ahead = (lines[lines.index.isin(things)] if things is not None else lines for lines in (teller.happened(about), teller.ahead(about)))
         n = teller.numbers[teller.numbers.about == about].iloc[0]
-        real, ahead = real.groupby("date").real.sum(), ahead.groupby("date").forecast.sum()
+        real, ahead = real.sum(), ahead.sum()
         if n.every == "day":                                    # a day is too short to see anything in
             week = lambda s: s.groupby(teller.today - pd.to_timedelta((teller.today - s.index).days // 7 * 7, unit="D")).agg(["mean" if n.kind == "a level" else "sum", "size"])
             real, ahead = (w[w["size"] >= w["size"].max()].iloc[:, 0] for w in (week(real), week(ahead)))
@@ -138,7 +138,7 @@ class Page:
         elif line.kind == "out":
             out.append(self.chart(d["about"], [d["thing"]], title=line.text, place=d["thing"]))
             rows = d["rows"].head(8)
-            out.append(table(["", "Runs out"], [[r.thing, short(r.date)] for r in rows.itertuples()]) + ("<p class=quiet>The first 8. All of them are in forecast.csv.</p>" if len(d["rows"]) > 8 else ""))
+            out.append(table(["", "Runs out"], [[r.thing, short(r.date)] for r in rows.itertuples()]) + ("<p class=quiet>The first 8. All of them are in the folder forecast.</p>" if len(d["rows"]) > 8 else ""))
         elif line.kind == "change":
             rows = teller.totals[teller.totals.about == d["about"]]
             if d.get("level"):

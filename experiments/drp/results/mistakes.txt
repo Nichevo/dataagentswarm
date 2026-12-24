@@ -1,0 +1,60 @@
+                                      put in   found  right value
+in the list twice                         20      20           20
+twice, with another case size             20      20           20
+not in the list                           20      15           15
+wrong family                              20      20           20
+family misspelled                         20      20           20
+code typed wrong                          20      20           20
+case size ten times too large             20      20           20
+case size with its digits swapped         20      20           20
+words in a number column                  20      20           20
+supplier in the wrong country             20      20           20
+family left blank                         20      20           19
+cells moved one column                    20      20           19
+trip in weeks instead of days             20      18           17
+trip ten times too long                   20      17           16
+safety stock ten times too large          20      18           18
+safety stock left blank                   20      20            0
+all together                             320     308          284
+
+False alarms: 3 on the 20 companies with nothing wrong, 13 next to the mistakes that were put in, 0 on 32 other businesses
+
+How sure they said they were of a value, and how often it was right
+    blank       0.80    1.00    19 times
+    blank       0.90    0.00     9 times
+    label       0.95    1.00    40 times
+    missing     0.95    1.00    20 times
+    moved       0.95    1.00    19 times
+    name        0.90    1.00    20 times
+    name        0.99    1.00    15 times
+    number      0.52    0.00     1 times
+    number      0.57    1.00     1 times
+    number      0.63    1.00     1 times
+    number      0.68    1.00     1 times
+    number      0.70    1.00     2 times
+    number      0.73    1.00     1 times
+    number      0.78    1.00     1 times
+    number      0.80    1.00    12 times
+    number      0.81    1.00     1 times
+    number      0.82    1.00     1 times
+    number      0.87    1.00     1 times
+    number      0.91    1.00     4 times
+    number      0.92    1.00     1 times
+    number      0.93    1.00     2 times
+    number      0.94    1.00     3 times
+    number      0.95    0.98    60 times
+    text        0.95    1.00    20 times
+    twice       0.99    1.00     9 times
+
+    | damaged | items | 1245 | supplier | V08 | None | no other line says “V08” | name | 0.6
+    | damaged | items | 1231 | supplier | V06 | None | no other line says “V06” | name | 0.6
+    | clean | items | 1021 | case | 4 | 5.0 | for 98% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
+    | damaged | items | 1021 | case | 4 | 5.0 | for 95% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
+    | damaged | items | 1021 | case | 4.0 | 5.0 | for 97% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
+    | damaged | items | 1021 | case | 4 | 5.0 | for 98% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
+    | damaged | items | 1021 | case | 4 | 5.0 | for 95% of the lines this is the lowest “asked” in shipments. Here that is 5 | number | 0.95
+    | clean | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
+    | clean | items | 1042 | country | Chile | None | no other line says “Chile” | name | 0.6
+    | damaged | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
+    | damaged | items | 1042 | supplier | V08 | None | no other line says “V08” | name | 0.6
+    | damaged | items | 1042 | country | Chile | None | no other line says “Chile” | name | 0.6

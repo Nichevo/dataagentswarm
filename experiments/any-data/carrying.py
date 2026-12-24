@@ -10,6 +10,8 @@ average of a few simple ways is hard to beat. So four ways each give an answer, 
 
 Every table here has one row per step and one column per thing, with nothing in it before a thing began.
 """
+import warnings
+
 import numpy as np
 
 SPEEDS = np.array([.05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1])
@@ -18,71 +20,93 @@ LEAST = 6                                       # steps of history to be marked 
 PART = 256                                      # columns to work on at a time
 
 
-def in_parts(work):
-    """Columns have nothing to do with each other. So a large table is done in narrow parts, which fit in the fast memory next to a core. That is several times as quick."""
-    def do(y, *more):
-        parts = [work(y[:, k:k + PART], *more) for k in range(0, y.shape[1], PART)]
-        return tuple(map(np.concatenate, zip(*parts))) if isinstance(parts[0], tuple) else np.concatenate(parts, axis=-1)
-    return do
+def walk(y, cuts):
+    """Goes through the history once, and stops at each of the cuts: how things looked with only the steps before it.
+
+    Returns two tables for each stop, one row for each thing it knows and one column for each column of y: for a level that settles, where it is
+    and its speed, and for a trend that fades, where it is, the trend, and how much of the trend is left after each step. In both, the
+    speeds are the ones that would have been best one step ahead until then. Columns have nothing to do with each other, so a large table is done
+    in narrow parts, which fit in the fast memory next to a core.
+    """
+    parts = [[], []]
+    for k in range(0, y.shape[1], PART):
+        for out, stops in zip(parts, (settling, fading)):
+            out.append(stops(y[:, k:k + PART], cuts))
+    return [np.concatenate(p, axis=2) for p in parts]
 
 
-@in_parts
-def settled(y):
-    """The last level of each column, and the speed that would have been best one step ahead."""
+def first_steps(y):
     first, columns = np.argmax(~np.isnan(y), axis=0), np.arange(y.shape[1])
-    start = np.nanmean([y[np.minimum(first + k, len(y) - 1), columns] for k in range(3)], axis=0)
-    level, off = np.tile(start, (len(SPEEDS), 1)), np.zeros((len(SPEEDS), len(columns)))
-    for row in y:
-        gap = np.where(np.isnan(row), 0, row - level)
-        off += gap ** 2
-        level = level + SPEEDS[:, None] * gap
-    best = off.argmin(axis=0)
-    return level[best, columns], SPEEDS[best]
+    return first, lambda k: y[np.minimum(first + k, len(y) - 1), columns]
 
 
-@in_parts
-def slope(y):
+def settling(y, cuts):
+    first, at = first_steps(y)
+    known, columns, out = ~np.isnan(y), np.arange(y.shape[1]), []
+    level, off = np.tile(np.nanmean([at(k) for k in range(3)], axis=0), (len(SPEEDS), 1)), np.zeros((len(SPEEDS), len(columns)))
+    speeds, all_, y, gap = SPEEDS[:, None], known.all(axis=1), np.where(known, y, 0.), np.empty_like(off)
+    for i, row in enumerate(y):
+        np.subtract(row, level, out=gap)
+        if not all_[i]:
+            gap *= known[i]
+        level += speeds * gap
+        gap *= gap
+        off += gap
+        if i + 1 in cuts:
+            best = off.argmin(axis=0)
+            out.append((level[best, columns], SPEEDS[best]))
+    return np.array(out)
+
+
+def fading(y, cuts):
+    first, at = first_steps(y)
+    known, columns, out, (fast, turns, lasts) = ~np.isnan(y), np.arange(y.shape[1]), [], FADING
+    start = at(0)
+    level, trend, off = (np.tile(x, (len(fast), 1)) for x in (start, np.nan_to_num(at(3) - start) / 3, np.zeros(len(columns))))
+    all_, y, gap, turned = known.all(axis=1), np.where(known, y, 0.), np.empty_like(off), fast * turns
+    for i, row in enumerate(y):
+        if all_[i]:
+            trend *= lasts
+            level += trend
+            np.subtract(row, level, out=gap)
+        else:                                                   # a column that has not begun, or misses a step, stays as it was
+            on = known[i]
+            trend *= np.where(on, lasts, 1.)
+            level += on * trend
+            np.subtract(row, level, out=gap)
+            gap *= on
+        level += fast * gap
+        trend += turned * gap
+        gap *= gap
+        off += gap
+        if i + 1 in cuts:
+            best = off.argmin(axis=0)
+            out.append((level[best, columns], trend[best, columns], lasts[best, 0]))
+    return np.array(out)
+
+
+def slope(y, known):
     """The long trend: how much each column goes up in one step."""
-    on, t = ~np.isnan(y), np.arange(len(y))[:, None]
-    t = np.where(on, t - (t * on).sum(axis=0) / np.maximum(on.sum(axis=0), 1), 0.)
-    return (t * np.nan_to_num(y)).sum(axis=0) / np.maximum((t ** 2).sum(axis=0), 1e-9)
+    t = np.arange(len(y))[:, None]
+    t = np.where(known, t - (t * known).sum(axis=0) / np.maximum(known.sum(axis=0), 1), 0.)
+    return (t * np.where(known, y, 0.)).sum(axis=0) / np.maximum((t ** 2).sum(axis=0), 1e-9)
 
 
-@in_parts
-def faded(y, steps):
-    first, columns = np.argmax(~np.isnan(y), axis=0), np.arange(y.shape[1])
-    fast, turns, lasts = FADING
-    start = y[first, columns]
-    trend = np.nan_to_num(y[np.minimum(first + 3, len(y) - 1), columns] - start) / 3
-    level, trend, off = (np.tile(x, (len(fast), 1)) for x in (start, trend, np.zeros(len(columns))))
-    begun = np.arange(len(y))[:, None] >= first
-    for row, on in zip(np.nan_to_num(y), begun & ~np.isnan(y)):
-        trend = np.where(on, lasts * trend, trend)
-        gap = on * (row - level - trend)
-        off += gap * gap
-        level = level + on * trend + fast * gap
-        trend = trend + fast * turns * gap
-    best = off.argmin(axis=0)
-    return level[best, columns] + np.cumsum(lasts[best, 0] ** np.arange(1, steps + 1)[:, None], axis=0) * trend[best, columns]
-
-
-def ways(y, steps, last):
+def ways(y, steps, last, settles, fades):
     """What each way says, as ways x steps x columns."""
-    ahead, known = np.arange(steps)[:, None], (~np.isnan(y)).sum(axis=0)
-    level, speed = settled(y)
-    drift = slope(y) / 2 * (ahead + 1 / speed - (1 - speed) ** known / speed)
-    out = np.nan_to_num([np.nanmean(y[-last:], axis=0) + 0 * ahead, level + 0 * ahead, level + drift, faded(y, steps)])
+    known = ~np.isnan(y)
+    ahead, many, (level, speed), (high, trend, lasts) = np.arange(steps)[:, None], known.sum(axis=0), settles, fades
+    drift = slope(y, known) / 2 * (ahead + 1 / speed - (1 - speed) ** many / speed)
+    out = np.nan_to_num([np.nanmean(y[-last:], axis=0) + 0 * ahead, level + 0 * ahead, level + drift, high + np.cumsum(lasts ** (ahead + 1), axis=0) * trend])
     return np.maximum(out, 0) if np.nanmin(y) >= 0 else out
 
 
-def says(y, steps, last):
+def says(tried, y):
     """How large a say each way has for each column: the better it did on three earlier days, the larger. A short record leans on everyone's."""
     off, days = [], []
-    for back in sorted({steps + k * max(steps // 3, 1) for k in range(3)}):
-        if len(y) - back >= LEAST:
-            before = y[:len(y) - back]
-            days.append((~np.isnan(before)).sum(axis=0) >= LEAST)
-            off.append(np.where(days[-1], np.nanmean(np.abs(ways(before, steps, last) - y[len(before):][:steps]), axis=1), np.nan))
+    for before, said in tried:
+        days.append((~np.isnan(y[:before])).sum(axis=0) >= LEAST)
+        off.append(np.where(days[-1], np.nanmean(np.abs(said - y[before:][:said.shape[1]]), axis=1), np.nan))
     if not off or not np.any(days):
         return np.full((4, 1), .25)
     off, days = np.nanmean(off, axis=0), np.sum(days, axis=0)
@@ -94,7 +118,10 @@ def says(y, steps, last):
 
 def carry_on(y, steps, last=3):
     """The next steps of each column, as a vote."""
-    nothing = np.isnan(y).all(axis=0)
-    y = np.where(nothing, 0, y)
-    with np.errstate(all="ignore"):
-        return (ways(y, steps, last) * says(y, steps, last)[:, None]).sum(axis=0)
+    y = np.where(np.isnan(y).all(axis=0), 0, y)
+    cuts = sorted({len(y) - steps - k * max(steps // 3, 1) for k in range(3)})
+    cuts = [cut for cut in cuts if cut >= LEAST] + [len(y)]
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        said = [ways(y[:cut], steps, last, *stop) for cut, *stop in zip(cuts, *walk(y, cuts))]
+        return (said[-1] * says(list(zip(cuts[:-1], said)), y)[:, None]).sum(axis=0)

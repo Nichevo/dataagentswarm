@@ -27,14 +27,16 @@ class Surprise:
 
 def stretches(z):
     """Runs of dates that lean the same way, with at most one exception at a time."""
-    i = 0
-    while i < len(z):
-        k, z_ = i, z * np.sign(z[i])
-        if z_[i] > 1.5:
-            while (z_[k + 1:k + 2] > .75).any() or (z_[k + 1:k + 2] > -.5).any() and (z_[k + 2:k + 3] > .75).any():
-                k += 1
-            yield i, k
-        i = k + 1
+    todo, last = np.flatnonzero(np.abs(z) > 1.5).tolist(), -1
+    z = z.tolist() + [0., 0.]
+    for i in todo:
+        if i <= last:
+            continue
+        k, way = i, 1 if z[i] > 0 else -1
+        while z[k + 1] * way > .75 or z[k + 1] * way > -.5 and z[k + 2] * way > .75:
+            k += 1
+        yield i, k
+        last = k
 
 
 def surprises(y, around=(84, 364), unseen=0):
@@ -44,11 +46,11 @@ def surprises(y, around=(84, 364), unseen=0):
         want = expected(y, days, unseen)
         off = 2 * (np.sqrt(y.clip(lower=0) + 3 / 8) - np.sqrt(want.clip(lower=0) + 3 / 8))      # fair to small counts too
         off = (off / (1.4826 * (off - off.median()).abs().median()).replace(0, np.nan)).fillna(0)
+        off, real, want = off.to_numpy(), y.to_numpy(), want.to_numpy()
         for j, thing in enumerate(y.columns):
-            for i, k in stretches(off.iloc[:, j].to_numpy()):
-                score = abs(off.iloc[i:k + 1, j].sum()) / (k + 1 - i) ** .5
-                size = y.iloc[i:k + 1, j].sum() / max(want.iloc[i:k + 1, j].sum(), 1e-9) - 1
-                found.append(Surprise(y.index[i], y.index[k], thing, size, score))
+            for i, k in stretches(off[:, j]):
+                there = slice(i, k + 1), j
+                found.append(Surprise(y.index[i], y.index[k], thing, np.nansum(real[there]) / max(np.nansum(want[there]), 1e-9) - 1, abs(off[there].sum()) / (k + 1 - i) ** .5))
     return found
 
 

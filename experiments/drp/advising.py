@@ -42,6 +42,7 @@ class Advice:
     rows: np.ndarray                                    # what it is for
     size: object                                        # a function that says how much, from the weeks that it may look at and the settings so far
     cost: str = ""                                      # what it takes that the files cannot say
+    turn: float = 1.                                    # for safety stocks: how far they are all turned up or down to reach the goal
     gives: tuple = ()                                   # before and after, for its own rows, with nothing else changed
     worth: float = 0.                                   # weeks of stock less for the goal, if all the others are followed as well
     checks: list = field(default_factory=list)          # what the Reviewer tried: name, passed or not, in words
@@ -166,7 +167,8 @@ def review(learned, past, advice, labels, goal=.98):
         if any(b is not a and b.kind == a.kind and set(b.rows) & set(a.rows) and true[id(b)][1] < true[id(a)][1] for b in left):
             left.remove(a)
     for a in advice:
-        a.gives = now.summary(a.rows), replay(learned, past, **settings_of([a]) | (dict(safety=needs([a])[0]) if a.kind == "line" else {}), **normal).summary(a.rows)
+        a.turn = needs([a])[0] if a.kind == "line" else 1.
+        a.gives = now.summary(a.rows), replay(learned, past, **settings_of([a]) | (dict(safety=a.turn) if a.kind == "line" else {}), **normal).summary(a.rows)
     while left:                                                                     # what adds least goes first, until all that is left adds something
         for a in left:
             a.worth = saves(a, [b for b in left if b is not a])

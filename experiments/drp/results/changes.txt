@@ -1,0 +1,17 @@
+16 companies, looked at every week for 26 weeks, once with nothing changed and once with changes
+
+                                    noticed   weeks until then
+                                               middle  longest
+one item sells twice as much         16/16          1        2
+one item sells half as much          14/16          2        2
+a family sells 30% more              16/16          2        2
+a forecast is put right              16/16          3        3
+trucks to a store become late        16/16          3        5
+
+The same news a second time: 0
+The same change told at another place too: 16, of which 16 say that the forecast did not see it coming
+News about something that did not change: 8 times in 832 weekly looks, so one in 104 weeks
+run      what      state
+changes  forecast  new      2
+         sold      new      3
+quiet    sold      new      3

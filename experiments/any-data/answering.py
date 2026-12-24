@@ -12,9 +12,10 @@ import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
+import sharing
 from carrying import carry_on
-from connecting import Data, Named, learn_mix, moves
-from reading import AHEAD, stages
+from connecting import Data, Named, a_slice, learn_mix, moves
+from reading import AHEAD, Grid, ends, next_date, stages
 
 MONTH = 28                                      # days
 CLEARLY = .98                                   # a tool must score at least 2% better than a simpler one
@@ -22,41 +23,42 @@ PROVEN = .997                                   # for something that is already 
 MUCH = .9                                       # and at least 10% better than the one that already has the job
 EVERY_YEAR = "what comes back every year"
 VOTE = "a vote on where it is heading"
+TOGETHER = "what all of them teach"             # one model that learns from all things at once, see sharing.py
+LEFT = .15                                      # it only gets a turn if the best of the others misses by more than this
 IN_ADVANCE = "what is known in advance"         # such as promotions and holidays
 ALWAYS = ("recent average", "stays as it is", "pattern of everything", "pattern of each one")       # these fit any number
 STEPS = 240                                     # how far back the vote looks
 NOTHING = .02                                   # a level has run out below 2% of its average
 MOST = .01                                      # the largest share of the marks for one thing, or five times the average if there are few
+EARLIER = range(1, 11)                          # months back to try the ways to tell how long something takes
+CROWD = 1000                                    # things that are held against each other, one by one, to see which ones are alike
+QUICK = 1000                                    # things to look at for a quick look, if there are at least twice as many
+CLOSE = 1.03                                    # what is no more than 3% worse than the best in a quick look, is worth a detailed one
 
 
-def ends(dates, step):
-    """The day each step is complete."""
-    dates = pd.DatetimeIndex(np.sort(dates.unique()))
-    after = dates[1:].append(pd.DatetimeIndex([next_date(dates[-1], step)]))
-    return pd.Series(after - pd.Timedelta(days=1), dates)
-
-
-def next_date(date, step):
-    if step < 28:
-        return date + pd.Timedelta(days=max(round(step), 1))
-    after = date + pd.DateOffset(months=round(step / 30.44))            # a month, a quarter or a year
-    return after + pd.offsets.MonthEnd(0) if date.is_month_end else after
+def events_at(t, day):
+    """What was known at the end of an earlier day about things that start and end."""
+    kept = np.flatnonzero((t.rows[stages(t)[0]] <= day).to_numpy())
+    rows = t.rows.iloc[kept]
+    out = replace(t, rows=rows.assign(**{c: rows[c].where(rows[c] <= day) for c in t.columns("when")}))
+    out.later = t, kept
+    return out
 
 
 def as_at(data, day):
     """The data as it would have looked at the end of an earlier day. A plan is known no further ahead than it is today."""
     tables = []
     for t in data.tables.values():
+        if isinstance(t, Grid):
+            tables.append(t.until(day, day + (t.dates[-1] - data.today)))
+            continue
         rows, when = t.rows, t.columns("when")
         if t.shape == "series":
             done = rows[when[0]].map(ends(rows[when[0]], t.step)) <= day
             real = t.columns("amount", "level")
             rows = rows[done] if not t.columns("ahead") else rows.assign(**{c: rows[c].where(done) for c in real})
             rows = rows[rows[when[0]] <= day + (t.rows[when[0]].max() - data.today)] if t.columns("ahead") else rows
-        elif t.shape == "events":
-            rows = rows[rows[stages(t)[0]] <= day]
-            rows = rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when})
-        tables.append(replace(t, rows=rows))
+        tables.append(events_at(t, day) if t.shape == "events" else replace(t, rows=rows))
     past = object.__new__(Data)
     past.tables, past.today, past.family = {t.name: t for t in tables}, day, data.family
     return past
@@ -64,15 +66,40 @@ def as_at(data, day):
 
 # How long will it take?
 
-def left_to_run(past, so_far):
-    """The middle past duration, among those that lasted longer than this one already has."""
-    past = np.sort(past)
-    first = np.searchsorted(past, so_far, "right")
-    return np.where(first < len(past), past[np.minimum((first + len(past)) // 2, len(past) - 1)], so_far + 1)
+class Lasted:
+    """How long things took, for each group apart: sorted, so that the middle one of those that took longer than a number of days is quickly found."""
+
+    def __init__(self, days, group, many):
+        order = np.lexsort((days, group))
+        self.days, group = days[order], group[order]
+        self.many = np.bincount(group, minlength=many)
+        self.first, self.size = np.cumsum(self.many) - self.many, 1. + 2 * np.abs(days).max(initial=0)
+        self.key = group * self.size + self.days                # goes up all the way, through one group after the other
+        middle = lambda k: self.days[np.minimum(self.first + k, max(len(self.days) - 1, 0))] if len(self.days) else np.zeros(many)
+        self.median = (middle(np.maximum(self.many - 1, 0) // 2) + middle(self.many // 2)) / 2
+
+    def left_to_run(self, group, so_far):
+        """The middle one of those in the same group that lasted longer than this one already has."""
+        first, many = self.first[group], self.many[group]
+        longer = np.searchsorted(self.key, group * self.size + np.clip(so_far, -self.size / 2, self.size / 2), "right") - first
+        at = first + np.minimum((longer + many) // 2, many - 1)
+        return np.where(longer < many, self.days[np.minimum(at, len(self.days) - 1)], so_far + 1)
 
 
 def groups(t, by):
-    return t.rows.groupby(by).indices if by else {"all": np.arange(len(t.rows))}
+    """The number of the group of each row, and how many groups there are. Rows that do not say it are a group too."""
+    if not by:
+        return np.zeros(len(t.rows), int), 1
+    if hasattr(t, "later") and all(c in t.later[0].rows for c in by):
+        group, many = groups(t.later[0], by)
+        return group[t.later[1]], many
+    known = t.__dict__.setdefault("groups", {})
+    if tuple(by) not in known:
+        group = np.zeros(len(t.rows), int)
+        for code in (pd.factorize(t.rows[c])[0] for c in by):
+            group = pd.factorize(group * (code.max(initial=0) + 2) + code + 1)[0]
+        known[tuple(by)] = group, group.max(initial=0) + 1
+    return known[tuple(by)]
 
 
 def with_context(data, name):
@@ -81,25 +108,43 @@ def with_context(data, name):
     return replace(t, rows=t.rows.assign(**extra), kind=t.kind | {c: "context" for c in extra}), t.columns("thing") + list(extra)
 
 
+def days_from(t, dates, day):
+    """The days from this day to each date in these columns. Below zero is in the past."""
+    known = t.__dict__.setdefault("days from", {})              # every way to answer starts with this
+    for c in dates:
+        if (c, day) not in known:
+            x = t.rows[c].to_numpy(dtype="datetime64[D]")
+            known[c, day] = np.where(np.isnat(x), np.nan, (x - np.datetime64(day, "D")).astype(float))
+    return [known[c, day] for c in dates]
+
+
 def expected_end(t, day, dates, by, recent=182):
-    """When will each unfinished row reach the last of these dates? `dates` holds the stages to go through."""
-    x = (t.rows[dates].to_numpy(dtype="datetime64[D]") - np.datetime64(day, "D")).astype(float)
-    x[np.isnat(t.rows[dates].to_numpy(dtype="datetime64[D]"))] = np.nan
-    answer = np.full(len(x), np.nan)
-    for rows in groups(t, by).values():
-        part = x[rows]
-        at = part[:, 0].copy()
-        moving = np.zeros(len(rows), bool)              # past its latest known stage: from here on it is all guesswork
-        for a, b in zip(part.T[:-1], part.T[1:]):
-            known = b[~np.isnan(b) & (b > -recent)] - a[~np.isnan(b) & (b > -recent)]
-            known = known if len(known) >= 10 else (b - a)[~np.isnan(b)]
-            if not len(known):
-                return answer
-            waiting = np.isnan(b) & ~moving
-            guess = np.where(waiting, at + left_to_run(known, -at), at + np.median(known))
-            moving = moving | np.isnan(b)
-            at = np.where(np.isnan(b), guess, b)
-        answer[rows] = np.where(moving, at, np.nan)
+    """When will each unfinished row reach the last of these dates? `dates` holds the stages to go through. In a group where nothing has finished yet, things take as long as anywhere."""
+    x = days_from(t, dates, day)
+    group, many = groups(t, by)
+    open_ = np.flatnonzero(np.isnan(x[-1]) | np.any([np.isnan(b) for b in x], axis=0))
+    mine, at, moving = group[open_], x[0][open_].copy(), np.zeros(len(open_), bool)          # `moving` is past its latest known stage: from here on it is all guesswork
+    for a, b in zip(x[:-1], x[1:]):
+        done = ~np.isnan(b) & ~np.isnan(a)
+        if not done.any():
+            return np.full(len(x[0]), np.nan)
+        late = done & (b > -recent)
+        few = np.bincount(group[late], minlength=many) < 10     # then older ones count as well
+        use = late | done & few[group]
+        lasted, here = Lasted((b - a)[use], group[use], many), mine
+        if (lasted.many == 0).any():                            # and otherwise everything does
+            everything = Lasted((b - a)[done], np.zeros(done.sum(), int), 1)
+            none = lasted.many[mine] == 0
+        else:
+            none = np.zeros(len(open_), bool)
+        guess, b = np.empty(len(open_)), b[open_]
+        for which, past, g in ((~none, lasted, here), (none, everything if none.any() else None, np.zeros(len(open_), int))):
+            if which.any():
+                guess[which] = np.where(np.isnan(b[which]) & ~moving[which], at[which] + past.left_to_run(g[which], -at[which]), at[which] + past.median[g[which]])
+        moving |= np.isnan(b)
+        at = np.where(np.isnan(b), guess, b)
+    answer = np.full(len(x[0]), np.nan)
+    answer[open_] = np.where(moving, at, np.nan)
     return answer
 
 
@@ -122,23 +167,28 @@ def late_by(t, past, day, answer):
     return off[~np.isnan(off)]
 
 
-def how_long(data, name, locked=None, look=True):
+def tried_on(now, tools, day):
+    """How far off each tool was on an earlier day. Nothing if too few had finished by then to learn from."""
+    t = events_at(now, day)
+    if t.rows[stages(now)[-1]].notna().sum() < 20:
+        return {}
+    off = {tool: late_by(now, t, day, ask(t, day)) for tool, ask in tools.items()}
+    return {tool: (np.abs(x).mean(), x.mean()) for tool, x in off.items() if len(x)}
+
+
+def how_long(data, name, locked=None, look=True, tried=None):
     """Try every tool on ten earlier days, and keep the simplest good one, or the one that already had the job.
 
-    Returns its name, all the tools, the table they work on, and how many days off it expects to be.
+    Returns its name, all the tools, the table they work on, and how many days off it expects to be. `tried` holds what
+    `tried_on` says for each of those days, if that has been worked out already.
     """
     now, groupings = with_context(data, name)
     tools, marks = how_long_tools(now, groupings), {}
     if locked in tools and not look:
         return locked, tools, now, np.nan
-    for back in range(1, 11):
-        day = data.today - pd.Timedelta(days=MONTH * back)
-        t = with_context(as_at(data, day), name)[0]
-        if t.rows[stages(now)[-1]].notna().sum() < 20:
-            continue                                            # too few have finished to learn from
-        for tool, ask in tools.items():
-            if len(off := late_by(now, t, day, ask(t, day))):
-                marks.setdefault(tool, []).append((np.abs(off).mean(), off.mean()))
+    for day in tried or (tried_on(now, tools, data.today - pd.Timedelta(days=MONTH * back)) for back in EARLIER):
+        for tool, mark in day.items():
+            marks.setdefault(tool, []).append(mark)
     return pick(marks, locked) or locked or next(iter(tools)), tools, now, promise(marks) if marks else 0.
 
 
@@ -288,14 +338,30 @@ def expected(y, days=AHEAD, unseen=0):
 def alike(y, most=8):
     """Puts the columns of y that rise and fall together in one group. Returns the group of each, or None if there is nothing to gain.
 
-    More groups are only made for as long as each column is described clearly better by the rest of its own group than before.
+    More groups are only made for as long as each column is described clearly better by the rest of its own group than before. With very many
+    columns, the biggest ones make the groups, and each of the others joins the group that it looks most like.
     """
     size, things = max(round(MONTH / max(days_apart(y), 1)), 1), y.shape[1]
     if things < 4 or len(y) < 8 * size:
         return None
     months = y.iloc[len(y) % size:].groupby(np.arange(len(y) - len(y) % size) // size).sum()
     curve = np.sqrt((months / months.mean().replace(0, np.nan)).fillna(1).clip(lower=0)).to_numpy().T
-    same = np.nan_to_num(np.corrcoef(curve))
+    if things > CROWD:
+        big = np.sort(np.argsort(-months.sum().to_numpy(), kind="stable")[:CROWD])
+        found = in_groups(curve[big], most)
+        if found is None:
+            return None
+        middle = np.array([curve[big][found == g].mean(axis=0) for g in range(found.max() + 1)])
+        even = lambda x: (x - x.mean(axis=1, keepdims=True)) / np.maximum(x.std(axis=1, keepdims=True), 1e-9)
+        group = (even(curve) @ even(middle).T).argmax(axis=1)
+        group[big] = found
+        return pd.factorize(group)[0]
+    return in_groups(curve, most)
+
+
+def in_groups(curve, most):
+    """The group of each row, for rows that rise and fall together. None if one group for all does as well."""
+    things, same = len(curve), np.nan_to_num(np.corrcoef(curve))
     np.fill_diagonal(same, 1)
     tree, best, group = linkage(squareform(1 - same, checks=False), "average"), np.inf, None
     for k in range(1, min(most, things - 1) + 1):
@@ -305,7 +371,7 @@ def alike(y, most=8):
         off = ((curve - others / others.sum(axis=1, keepdims=True) @ curve) ** 2).sum(axis=1)
         off = (off / np.maximum(((curve - curve.mean(axis=1, keepdims=True)) ** 2).sum(axis=1), 1e-9)).mean()
         if off < .95 * best:
-            best, group = off, g - 1
+            best, group = off, pd.factorize(g)[0]               # numbered in the order in which they come, as the last digit of a sum may change the order in the tree
     return group if group is not None and group.max() > 0 else None
 
 
@@ -327,7 +393,7 @@ def filled_in(y, empty):
     shape = np.clip(pattern(total, total.index[-1:])[0], .05, None)
     size = max(round(MONTH / max(days_apart(y), 1)) | 1, 5)
     usual = (y / shape).where(~empty).rolling(2 * size - 1, center=True, min_periods=1).median().ffill().bfill() * shape
-    return y.where(~empty | ~(usual > y), usual)
+    return y.where(~empty | ~(usual > y), usual).copy()             # a copy, because the median leaves every column in a block of its own, and that slows down everything after it
 
 
 def comes_back(y, dates, spells=(), told=()):
@@ -350,12 +416,17 @@ def comes_back(y, dates, spells=(), told=()):
 
 def moved_by(data, n, driver, slope, y):
     """The effect of an outside influence, as a factor for each date and thing in y. `n` and `driver` name their things in the same way."""
+    x = lined_up(data, n, driver, y)
+    return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
+
+
+def lined_up(data, n, driver, y):
+    """An outside influence, such as a promotion, for each date and thing in y."""
     x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))), y.index, average=True)
     if (days := round(data.tables[driver.table].step / max((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1), 1))) > 1:
         x = x.ffill(limit=days - 1)                         # a number for a whole week holds on each day of it
     names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
-    x = x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
-    return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
+    return x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
 
 
 def label(known):
@@ -372,7 +443,7 @@ def skills(tool):
     base, *extra = tool.split(", with ")
     if base.startswith("pattern of each ") and base != "pattern of each one":
         base = "pattern of each group it found" if base.startswith("pattern of each group found in ") else "pattern of each group"
-    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, VOTE) else IN_ADVANCE for e in extra)]
+    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, VOTE, TOGETHER) else IN_ADVANCE for e in extra)]
 
 
 def recent(y, step):
@@ -422,53 +493,101 @@ def slopes(x, y):
 
 
 def decide(n):
-    """How a tool is chosen for a number. Start with the simple tools. Then take one more thing into account at a time, for as long as that clearly helps.
+    """How a tool is chosen for a number. With many things, first a quick look: every tool is tried on a small part of them. Then a detailed one: only
+    the tools that came out close to the best are tried on everything.
 
-    `n` holds what `Forecaster.before` knows. This is a plan and not a calculation: it yields what it wants to see tried, as a list of (what is
-    known, which shape only), and gets the marks of each. So the tries can be done one by one, or by many brains at the same time.
-    Returns the tool, what it takes into account, and all marks.
+    `n` holds what `Forecaster.before` knows. This is a plan and not a calculation: it yields what it wants to see tried, as a list of (tool, what
+    it takes into account, whether a quick look will do), and gets the marks of each. So the tries can be done one by one, or by many brains at the
+    same time. Returns the tool, what it takes into account, and all marks.
     """
-    locked, could, needs, known, going = n["locked"], n["could"], n["needs"], (), True
+    locked, needs = n["locked"], n["needs"]
     if not n["simple"]:
         return None, (), None                                   # nothing may be used for it, so it is not forecast
     if locked and not n["look"]:
         return locked, needs, None
-    marks, = yield [((), None)]
-    marks = dict(marks)
-    best = pick({tool: m[-3:] for tool, m in marks.items()}) or next(iter(n["simple"]))
-    could, shape = could if marks else [], pick({tool: m for tool, m in marks.items() if tool.startswith("pattern of ")})
-    while going and shape:
-        going, trials, more = False, {}, [k for k in could if k not in known]
-        for one_more, trial in zip(more, (yield [((*known, k), shape) for k in more])):
-            marks |= trial
-            trials |= {tool: (one_more, m) for tool, m in trial.items() if better(m, marks[best], CLEARLY if isinstance(one_more, str) else PROVEN)}
-        if trials:                                              # take the one that helps most, and see what else still helps after that
-            best = min(trials, key=lambda tool: score(trials[tool][1]))
-            going, known = True, (*known, trials[best][0])
-    if known:                                                   # shapes that were almost as good get another chance with all of this
-        close = [tool for tool, m in marks.items() if tool.startswith("pattern of ") and ", with " not in tool and tool != shape and score(m) < score(marks[shape]) / CLEARLY ** 2]
-        for trial in (yield [(known, other) for other in close]):
-            marks |= trial
-            best = min((best, *trial), key=lambda tool: score(marks[tool]))
+    best, known, marks = yield from search(n)
+    if n["quick"] and marks:
+        takes = {tool: taken_into_account(tool, n["could"]) for tool in worth_a_look(marks, best)} | {best: known}
+        first = {TOGETHER: ()} if any(TOGETHER in (tool, *k) for tool, k in takes.items()) else {}        # it takes long to learn, so that is done once, and the others use it
+        rest, marks = {tool: k for tool, k in takes.items() if tool not in first}, {}
+        for some in filter(None, (first, rest)):
+            marks |= dict(zip(some, (yield [(tool, k, False) for tool, k in some.items()])))
+        marks, takes = fair(marks), first | takes
+        ahead = min(marks, key=lambda tool: score(marks[tool]), default=best)
+        simpler = ahead.count(", with ") < best.count(", with ")
+        best = ahead if best not in marks or simpler or better(marks[ahead], marks[best]) else best
+        known = takes[best]
     if locked and locked != best and marks:
         if locked not in marks:
-            trial, = yield [(needs, locked.split(", with ")[0])]
-            marks |= trial
+            marks |= fair({locked: (yield [(locked, needs, False)])[0]})
         if locked in marks and pick({best: marks[best], locked: marks[locked]}, locked) == locked:
             best, known = locked, needs
+    return best, known, marks
+
+
+def worth_a_look(marks, best, most=3):
+    """After a quick look: the tools that deserve a detailed one. The best few, and the ones that did best for the things one by one, and for the totals of groups. A part of the things says less about those."""
+    different = {best: marks[best]}                             # one more thing to take into account that changed nothing makes no other tool
+    for tool, m in marks.items():
+        if tool != best and not any(np.allclose(m, other) for other in different.values()):
+            different[tool] = m
+    close = sorted((tool for tool, m in different.items() if score(m) <= CLOSE * score(marks[best])), key=lambda tool: score(marks[tool]))[:most]
+    if TOGETHER not in best:                                    # this one takes long, so it only gets a detailed look if it did best in the quick one
+        different = {tool: m for tool, m in different.items() if TOGETHER not in tool}
+        close = [tool for tool in close if tool in different]
+    parts = {tool: np.mean(m, axis=0) for tool, m in different.items()}
+    leaders = [min(parts, key=lambda tool: parts[tool][k] + (abs(parts[tool][1]) if k == 0 else 0)) for k in range(len(parts[best])) if k != 1]
+    return [tool for tool in marks if tool in {best, *close, *leaders}]
+
+
+def search(n):
+    """Starts with the simple tools. Then takes one more thing into account at a time, for as long as that clearly helps."""
+    could, quick, known, going = [k for k in n["could"] if k != TOGETHER], n["quick"], (), True
+    simple = [tool for tool in n["simple"] if tool != TOGETHER] or n["simple"]
+    marks = fair(dict(zip(simple, (yield [(tool, (), quick) for tool in simple]))))
+    best = pick({tool: m[-3:] for tool, m in marks.items()}) or simple[0]
+    could, shape = could if marks else [], pick({tool: m for tool, m in marks.items() if tool.startswith("pattern of ")})
+    named = lambda shape, known: ", with ".join([shape, *map(label, known)])
+    while going and shape:
+        going, trials, more = False, {}, [k for k in could if k not in known]
+        for one_more, m in zip(more, (yield [(named(shape, (*known, k)), (*known, k), quick) for k in more])):
+            if m:
+                tool = named(shape, (*known, one_more))
+                marks[tool] = m
+                if better(m, marks[best], CLEARLY if isinstance(one_more, str) else PROVEN):
+                    trials[tool] = one_more
+        if trials:                                              # take the one that helps most, and see what else still helps after that
+            best = min(trials, key=lambda tool: score(marks[tool]))
+            going, known = True, (*known, trials[best])
+    if known:                                                   # shapes that were almost as good get another chance with all of this
+        close = [tool for tool, m in marks.items() if tool.startswith("pattern of ") and ", with " not in tool and tool != shape and score(m) < score(marks[shape]) / CLEARLY ** 2]
+        tried = {named(other, known): m for other, m in zip(close, (yield [(named(other, known), known, quick) for other in close])) if m}
+        marks |= tried
+        best = min((best, *tried), key=lambda tool: score(marks[tool]))
+    if TOGETHER in n["could"] and marks and best != TOGETHER and np.mean(marks[best], axis=0)[0] > LEFT:
+        tries, start = {TOGETHER: ()}, marks[best]              # it takes long to learn, so it comes last, and only if there is much left to win
+        if best.startswith("pattern of "):
+            tries[named(best.split(", with ")[0], (*known, TOGETHER))] = (*known, TOGETHER)
+        for tool, takes in tries.items():                       # one after the other, because the second one uses what was learned for the first
+            m, = yield [(tool, takes, quick)]
+            if m:
+                marks[tool] = m
+                if better(m, start) and score(m) < score(marks[best]):
+                    best, known = tool, takes
     return best, known, marks
 
 
 class Forecaster:
     """Answers "what comes next?" for any number, using its own past, anything it is connected to, and what is remembered about it."""
 
-    def __init__(self, data, found, memory=None, look=True, ahead=AHEAD, allowed=None):
+    def __init__(self, data, found, memory=None, look=True, ahead=AHEAD, allowed=None, quick=None):
         """`memory` holds what is remembered about each number. Unless told to `look`, a tool that already has the job is not reviewed again.
 
-        `allowed` says whether a method may be used for a number. One that may not is never in the toolbox, whoever opens it.
+        `allowed` says whether a method may be used for a number. One that may not is never in the toolbox, whoever opens it. A `quick` look is at
+        about this many things. With 0 there are no quick looks, and everything is tried on everything.
         """
-        self.data, self.found, self.memory, self.look, self.ahead, self.allowed = data, found, memory or {}, look, ahead, allowed or (lambda skill, about: True)
-        self.picks, self.known, self.past, self.promised, self.marks, self.seen_as = {}, {}, {}, {}, {}, {}
+        self.data, self.found, self.memory, self.look, self.ahead, self.allowed, self.quick = data, found, memory or {}, look, ahead, allowed or (lambda skill, about: True), QUICK if quick is None else quick
+        self.picks, self.known, self.past, self.promised, self.marks, self.seen_as, self.parts, self.said = {}, {}, {}, {}, {}, {}, {}, {}
 
     def history(self, data, n, grid=None):
         level = data.tables[n.table].kind.get(n.column) == "level"
@@ -511,6 +630,8 @@ class Forecaster:
             tools = dict(reversed(tools.items()))
         for name, group in self.groupings(data, n, y).items():
             tools[", with ".join([f"pattern of {name}", *map(label, known)])] = lambda g=group: self.shaped(data, n, y, dates, g, known)
+        if TOGETHER in self.could_matter(n):
+            tools[TOGETHER] = lambda: self.from_all(data, n, y, dates)
         if n in self.found["plan"]:
             tools["the plan, corrected"] = lambda: self.from_plan(data, n, y, dates)
         if n in self.found["mix"] and self.can(self.found["mix"][n][0]):
@@ -529,6 +650,10 @@ class Forecaster:
         series = [f for f, _ in flows if self.data.tables[f.table].shape == "series"]
         waits = [f.table for f, _ in flows if f not in series and len(stages(self.data.tables[f.table])) > 1 and f.when != stages(self.data.tables[f.table])[0]]
         return ([source] if source else []) + series, waits
+
+    def steady(self, n, above=()):
+        """Is there no circle in what it leans on? In a circle, somebody goes first with a rough guess, so what was said then is not the last word, and is not kept."""
+        return n not in above and all(self.steady(m, (*above, n)) for m in self.leans_on(n)[0])
 
     def groupings(self, data, n, y):
         """Every way to share a pattern, from everything together to each one alone, with the group of each column of y."""
@@ -562,6 +687,17 @@ class Forecaster:
         out = pd.DatetimeIndex(out)
         return out[out.dayofweek.isin(past.dayofweek)] if step < 2 else out         # leave out the days it is always closed
 
+    def from_all(self, data, n, y, dates):
+        """One model that learned from everything together. It sees the groups in the files, and whatever is known in advance."""
+        said = self.said.get((n, TOGETHER, data.today))
+        if said is None:
+            groups = [group for name, group in self.groupings(data, n, y).items() if name != "each one" and "found" not in name][:6]
+            both = y.reindex(y.index.append(dates))
+            influences = [lined_up(data, n, replace(k[0], things=k[1].things), both) for k in self.could_matter(n) if isinstance(k, tuple) and not isinstance(k, Named)]
+            said = sharing.ahead(begun(y), dates, groups, influences)
+            self.said[n, TOGETHER, data.today] = said
+        return said
+
     def from_plan(self, data, n, y, dates):
         """The plan, times the usual ratio of real to planned. A monthly plan is shared out over the days or weeks in it."""
         name = self.found["plan"][n]
@@ -594,10 +730,13 @@ class Forecaster:
         found = [(driver, number) for number, drivers in self.found["driver"].items() for _, _, driver in drivers
                  if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things)
                  and self.data.tables[driver.table].kind[driver.column] == "ahead"]
-        return [EVERY_YEAR, VOTE, *self.data.named(), *found]
+        level = self.data.tables[n.table].kind[n.column] == "level"
+        return [EVERY_YEAR, VOTE, *self.data.named(), *found, *([] if level or not sharing.enough(self.history(self.data, n), self.data.tables[n.table].step) else [TOGETHER])]
 
     def shaped(self, data, n, y, dates, group, known=()):
         """The level, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
+        if TOGETHER in known:                                   # what one model learned from everything, and what the thing itself did, are both right about something
+            return (self.shaped(data, n, y, dates, group, tuple(k for k in known if k != TOGETHER)) + self.from_all(data, n, y, dates)) / 2
         y, about, step = begun(y), self.memory.get(n, {}), data.tables[n.table].step
         effect = pd.DataFrame(1., y.index.union(dates), y.columns)
         usual = lambda: (y / effect.loc[y.index]).where(effect.loc[y.index] > .2)       # a day it was as good as closed says nothing about other days
@@ -673,16 +812,23 @@ class Forecaster:
         return self.picks[name]
 
     def answer(self, data, n):
+        """What the chosen tool says. If it has said it before, it is not asked again."""
         tool = self.pick(n)
-        return self.tools(data, n, self.dates(data, n), self.known.get(n, ()))[tool]()
+        mine = (data is self.data or data is self.past.get(data.today)) and self.steady(n)
+        said = self.said.get((n, tool, data.today)) if mine else None
+        if said is None:
+            said = self.tools(data, n, self.dates(data, n), self.known.get(n, ()))[tool]()
+            if mine:
+                self.said[n, tool, data.today] = said
+        return said
 
     def pick(self, n):
         """The tool that has the job for this number. The first time, it is chosen by `decide`, and everything that has to be tried is tried here, one by one."""
         if n not in self.picks:
-            self.picks[n], steps, marks = "recent average", decide(self.before(n)), None        # until the review is done, so that two numbers never wait for each other
+            self.picks[n], steps, marks = "recent average", decide(self.before(n)), None        # until the choice is made, so that two numbers never wait for each other
             while True:
                 try:
-                    marks = [self.review(n, *ask) for ask in steps.send(marks)]
+                    marks = [self.try_out(n, *ask) for ask in steps.send(marks)]
                 except StopIteration as end:
                     self.settle(n, end.value)
                     break
@@ -700,33 +846,63 @@ class Forecaster:
         needs = taken_into_account(locked or "", could)
         if locked not in self.tools(self.data, n, self.dates(self.data, n), needs):
             locked = None                                       # something it was based on is gone, or it may not be used any more
-        return dict(simple=list(self.tools(self.data, n, self.dates(self.data, n))), could=could, locked=locked, needs=needs, look=self.look)
+        same, twins = [], set()                                 # things that turned out to move alike can be the very families that a file already lists
+        for name, group in self.groupings(self.data, n, self.history(self.data, n)).items():
+            group = pd.factorize(group)[0].tolist()
+            twins |= {f"pattern of {name}"} if "found" in name and group in same else set()
+            same.append(group)
+        return dict(simple=[tool for tool in self.tools(self.data, n, self.dates(self.data, n)) if tool not in twins], could=could, locked=locked, needs=needs, look=self.look, quick=self.many(n))
 
-    def earlier_days(self, n):
-        """This day a year ago and three later days, or as many of them as the history allows. Returns each day with everything after it hidden.
+    def many(self, n):
+        """The share of the things that is enough for a quick look. 0 if there are too few things for that to save any work."""
+        many = self.data.wide(n).shape[1]
+        return self.quick / many if 0 < 2 * self.quick <= many else 0
 
-        What only happens in August can only be tested in August. That is what the first day is for.
-        """
+    def part(self, n):
+        """This brain with only a part of the things in front of it. It is a part that looks like the whole: every tenth item, say, from the biggest to the smallest, with all of its stores."""
+        if n not in self.parts:
+            y = self.data.wide(n)
+            names = max((y.columns.get_level_values(i) for i in range(y.columns.nlevels)), key=lambda names: names.nunique())
+            size = y.abs().sum().groupby(names.to_numpy()).sum().sort_values(ascending=False, kind="stable")
+            some = y.columns[names.isin(size.index[::round(1 / self.many(n))])]
+            self.parts[n] = Forecaster(a_slice(self.data, n, some), self.found, None, False, self.ahead, self.allowed, 0)
+            self.parts[n].said = self.said.aside() if hasattr(self.said, "aside") else {}
+        part, (series, waits) = self.parts[n], self.leans_on(n)
+        for other in series:                                    # what this number leans on is decided with everything in front of it
+            self.pick(other)
+        part.picks, part.known = {m: tool for m, tool in self.picks.items() if isinstance(tool, str)}, self.known
+        part.memory = self.memory | {name: dict(method=self.wait(name)[0]) for name in waits}
+        return part
+
+    def days(self, n):
+        """This day a year ago and three later days, or as many of them as the history allows. What only happens in August can only be tested in August. That is what the first day is for."""
         dates = self.data.wide(n).dropna(how="all").index
         last = self.data.today - self.ahead * pd.Timedelta(days=1)
         backs = [k * self.ahead for k in (3, 2, 1)] if (dates <= last - pd.Timedelta(days=2 * self.ahead)).sum() >= 8 else [5 * self.ahead // 3, 4 * self.ahead // 3, self.ahead]
-        for back in [364] * (self.ahead < 364) + backs:
-            day = self.data.today - pd.Timedelta(days=back)
-            if (dates <= day).sum() < 8 or back == 364 and (day - dates[0]).days < 350:
-                continue                                        # too little history to go back this far
-            if day not in self.past:
-                self.past[day] = as_at(self.data, day)
-            yield self.past[day]
+        days = [(back, self.data.today - pd.Timedelta(days=back)) for back in [364] * (self.ahead < 364) + backs]
+        return [day for back, day in days if (dates <= day).sum() >= 8 and not (back == 364 and (day - dates[0]).days < 350)]          # otherwise there is too little history to go back this far
 
-    def review(self, n, known=(), only=None):
-        """The marks of every tool, on each of the earlier days. With something `known`, only of this one pattern."""
-        usable = [tool for tool in self.tools(self.data, n, self.dates(self.data, n), known) if not known or tool.split(", with ")[0] == only]
-        return fair({tool: self.try_out(n, tool, known) for tool in usable})
+    def earlier_days(self, n, only=None):
+        """The number of each earlier day, or of one of them, and the data with everything after it hidden."""
+        for i, day in enumerate(self.days(n)):
+            if only in (None, i):
+                if day not in self.past:
+                    self.past[day] = as_at(self.data, day)
+                yield i, self.past[day]
 
-    def try_out(self, n, tool, known=()):
-        """The marks of one tool on each of the earlier days."""
-        tried = [(past, self.tools(past, n, self.dates(past, n), known).get(tool)) for past in self.earlier_days(n)]
-        return [self.mark(self.data, n, ask()) for _, ask in tried if ask]
+    def try_out(self, n, tool, known=(), quick=False, only=None):
+        """The marks of one tool on each of the earlier days. What it said for everything is kept, because the one that gets the job is looked at again."""
+        if quick:
+            return self.part(n).try_out(n, tool, known, only=only)
+        marks = []
+        for i, past in self.earlier_days(n, only):
+            ask = self.tools(past, n, self.dates(past, n), known).get(tool)
+            if ask:
+                said = ask()
+                marks.append(self.mark(self.data, n, said))
+                if self.quick and self.steady(n):
+                    self.said[n, tool, past.today] = said
+        return marks
 
     def views(self, n, columns):
         """The groups that these columns belong to: everything together, and each grouping that a file knows of. None if no file says that they belong together."""

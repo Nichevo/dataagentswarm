@@ -1,0 +1,14 @@
+From coarse to fine, as found in the files:
+    class > item
+    family > item
+    region > place
+
+Which group moved?
+
+a corner       151 of 200 right, and 39 times no answer
+everything     120 of 120 right
+one name       400 of 480 right, and 72 times no answer
+
+A forecast that is wrong in one corner: found in 20 of 20
+The other wrong forecasts of these companies: 40 of 40 still found
+Said about someone else: [('Drinks in South', 0.7, ['S09'])]

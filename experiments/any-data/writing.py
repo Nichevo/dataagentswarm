@@ -2,8 +2,8 @@
 
     numbers.csv     every number, which method has the job, and how far off it is
     totals.csv      the last and the next 12 weeks, for everything, each group and each thing, and how far off the forecast is there
-    history.csv     what happened
-    forecast.csv    what is forecast, and what would have been forecast on earlier days
+    history         a file for each number, with what happened: one line for each thing, and one column for each date
+    forecast        the same for what is forecast, and for what would have been forecast on earlier days
     odd.csv         what was far from what was expected, and why, if anything in the files explains it
     waits.csv       everything that started in the last year, when it was promised and when it ended, or when it should
     questions.csv   what only a person can say
@@ -20,6 +20,7 @@ import pandas as pd
 from answering import AHEAD, picks_apart, taken_into_account
 from connecting import name_of
 from noticing import Reasons, unexplained, worth_asking
+from paper import on_paper, one_file, put_away, tidy_up
 from reading import stages
 from remembering import say
 
@@ -50,31 +51,31 @@ def levels(data, ask, n, y):
 def looking_back(ask, n, only=None):
     """For each earlier day: what would have been forecast, with a method chosen on the other days, and what the past of each thing alone would have said.
 
-    With `only`, it is about that day alone. So the days can be done side by side.
+    With `only`, it is about that day alone. So the days can be done side by side. What was said when the method was tried is not worked out again.
     """
     chosen = picks_apart(ask.marks[n]) if ask.marks.get(n) else []
-    for i, past in enumerate(ask.earlier_days(n)):
-        if only not in (None, i):
-            continue
+    for i, past in ask.earlier_days(n, only):
         tool = chosen[i] if chosen else ask.picks[n]
         extra = tool.split(", with ")[1:]
         tools = ask.tools(past, n, ask.dates(past, n), taken_into_account(tool, ask.could_matter(n)))
         alone = ", with ".join(["pattern of each one", *extra])
         if tool in tools and alone in tools:
-            made = {name: tools[name]().reindex(columns=ask.history(ask.data, n).columns).fillna(0) for name in dict.fromkeys((tool, alone))}       # nothing is forecast for what was not there yet
+            made = {}
+            for name in dict.fromkeys((tool, alone)):
+                said = ask.said.get((n, name, past.today))
+                made[name] = (tools[name]() if said is None else said).reindex(columns=ask.history(ask.data, n).columns).fillna(0)         # nothing is forecast for what was not there yet
             yield past.today, made[tool], made[alone]
 
 
-def in_rows(about, made_on, forecast, alone=None):
-    rows = forecast.set_axis(list(map(name_of, forecast.columns)), axis=1).rename_axis("date").melt(ignore_index=False, var_name="thing", value_name="forecast").reset_index()
-    return rows.assign(about=about, made_on=made_on, alone=np.nan if alone is None else alone.to_numpy().T.ravel())[["about", "made_on", "date", "thing", "forecast", "alone"]]
+def tables_of(data, ask, n, back):
+    """What happened to a number, and what is forecast for it, for each thing."""
+    y = ask.history(data, n)
+    said = [on_paper(x, made_on=f"{day:%Y-%m-%d}") for day, x in [(data.today, ask.answer(data, n))] + [(day, x) for day, x, _ in back]]
+    return dict(history=on_paper(y[y.index > data.today - pd.Timedelta(days=SHOWN)]), forecast=one_file(said))
 
 
-def about_number(data, found, ask, n, back=None):
-    """Everything that there is to write down about one number, as {name of the file: rows}. This is most of the work, and it can be done for each number apart.
-
-    `back` is what `looking_back` says, if that has been worked out already.
-    """
+def about_number(data, found, ask, n, back):
+    """What there is to say about one number, as {name of the file: rows}. This is most of the work, and it can be done for each number apart. `back` is what `looking_back` says."""
     today, t, about, totals, odd = data.today, data.tables[n.table], say(data, n), [], []
     level, y, ahead = t.kind[n.column] == "level", ask.history(data, n), ask.answer(data, n)
     add_up = lambda x: x.mean() if level else x.sum()
@@ -82,7 +83,6 @@ def about_number(data, found, ask, n, back=None):
     last = y.tail(len(ahead)) if months else y[y.index > today - pd.Timedelta(days=AHEAD)]
     year = ahead.index - (pd.DateOffset(years=1) if months else pd.Timedelta(days=364))
     year = y.reindex(year) if year.isin(y.index).all() else y.iloc[:0]
-    back = list(looking_back(ask, n)) if back is None else back
     for name, group in levels(data, ask, n, y).items():
         by = lambda x: add_up(x.T.groupby(group.to_numpy()).sum().T)
         rows = pd.DataFrame({"last": by(last), "year_before": by(year) if len(year) else np.nan, "next": by(ahead)}).sort_index(key=lambda i: i.astype(str))
@@ -93,24 +93,32 @@ def about_number(data, found, ask, n, back=None):
             rows.loc[g, "members"] = "; ".join(sorted({str(x) for x in y.columns[list(mine)].get_level_values(n.things.index(re.split(" of | in ", name)[-1]))}))
         totals.append(rows.rename_axis("group").reset_index().assign(about=about, level=name))
     number = dict(about=about, kind="a level" if level else "an amount", every="month" if months else "day" if t.step < 2 else "week", steps=len(ahead), things=", ".join(n.things),
-                  method=ask.picks[n], misses_by=totals[-1].one_by_one.mul(totals[-1]["last"].abs()).sum() / totals[-1]["last"].abs().sum() if back else np.nan)
-    seen = in_rows(about, today, y[y.index > today - pd.Timedelta(days=SHOWN)]).rename(columns=dict(forecast="real"))[["about", "date", "thing", "real"]]
+                  method=ask.picks[n], made_on=today, misses_by=totals[-1].one_by_one.mul(totals[-1]["last"].abs()).sum() / totals[-1]["last"].abs().sum() if back else np.nan)
     reasons = Reasons(data, found, n)
     for s in unexplained(data, found, n) if not level else []:
         why, other = reasons.why(s)
         odd.append(dict(about=about, first=s.first, last=s.last, thing=s.thing, size=s.size, score=s.score, why=why, other=say(data, other) if other else None))
-    return dict(numbers=pd.DataFrame([number]), totals=pd.concat(totals)[["about", "level", "group", "last", "year_before", "next", "misses_by", "one_by_one", "alone", "members"]], history=seen,
-                forecast=pd.concat([in_rows(about, today, ahead)] + [in_rows(about, day, *f) for day, *f in back]), odd=pd.DataFrame(odd, columns=["about", "first", "last", "thing", "size", "score", "why", "other"]))
+    return dict(numbers=pd.DataFrame([number]), totals=pd.concat(totals)[["about", "level", "group", "last", "year_before", "next", "misses_by", "one_by_one", "alone", "members"]],
+                odd=pd.DataFrame(odd, columns=["about", "first", "last", "thing", "size", "score", "why", "other"]))
 
 
 def write(folder, data, found, ask, parts=None, more=()):
-    """Writes everything except the memory, which writes itself down. `parts` holds what `about_number` said for each number, if that has been worked out already.
+    """Writes everything except the memory, which writes itself down. `parts` holds what `about_number` said for each number, if that has been worked out and put away already.
 
     `more` are questions of others, as (about, question). They come first.
     """
     folder, today = Path(folder), data.today
     folder.mkdir(parents=True, exist_ok=True)
-    parts = parts or [about_number(data, found, ask, n) for n in data.numbers("amount", "level") if ask.pick(n)]
+    if parts is None:
+        parts, papers = [], dict(history={}, forecast={})
+        for n in [n for n in data.numbers("amount", "level") if ask.pick(n)]:
+            back = list(looking_back(ask, n))
+            parts.append(about_number(data, found, ask, n, back))
+            for name, table in tables_of(data, ask, n, back).items():
+                papers[name][say(data, n)] = table
+        for name, tables in papers.items():
+            put_away(folder / name, tables)
+            tidy_up(folder / name, tables)
     waits = [pd.DataFrame(columns=["file", "row", "thing", "started", "promised", "ended", "expected"])]
     for t in [t for t in data.tables.values() if t.shape == "events" and len(stages(t)) > 1]:
         tool, tools, now, *_ = ask.wait(t.name)
@@ -127,6 +135,6 @@ def write(folder, data, found, ask, parts=None, more=()):
             for t, c in [(data.tables[n.table], n.column)] if c in t.unsure and worth_asking(data, found, n)]
     ask_ += [(f"{t.name}.{c}", f"Is {c} in {t.name} a promise, or did it really happen then?") for t in data.tables.values() for c in t.unsure if t.shape == "events"]
     ask_ += [(link, f"{link} says which {' and '.join(data.tables[link].columns('thing'))} belong together. What goes into what?") for link in found["ask"]]
-    together = {name: pd.concat([p[name] for p in parts]) for name in ("numbers", "totals", "history", "forecast", "odd")}
+    together = {name: pd.concat([p[name] for p in parts if len(p[name])] or [parts[0][name]]) for name in ("numbers", "totals", "odd")}
     for name, rows in dict(together, waits=pd.concat(waits), questions=pd.DataFrame(ask_, columns=["about", "question"])).items():
         rows.to_csv(folder / f"{name}.csv", index=False, float_format="%.6g", date_format="%Y-%m-%d")
