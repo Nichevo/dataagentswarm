@@ -15,8 +15,18 @@ import numpy as np
 SPEEDS = np.array([.05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1])
 FADING = np.array([(level, trend, lasts) for level in (.1, .3, .6, .9) for trend in (.05, .2, .4) for lasts in (.8, .9, .98)]).T[:, :, None]
 LEAST = 6                                       # steps of history to be marked on
+PART = 256                                      # columns to work on at a time
 
 
+def in_parts(work):
+    """Columns have nothing to do with each other. So a large table is done in narrow parts, which fit in the fast memory next to a core. That is several times as quick."""
+    def do(y, *more):
+        parts = [work(y[:, k:k + PART], *more) for k in range(0, y.shape[1], PART)]
+        return tuple(map(np.concatenate, zip(*parts))) if isinstance(parts[0], tuple) else np.concatenate(parts, axis=-1)
+    return do
+
+
+@in_parts
 def settled(y):
     """The last level of each column, and the speed that would have been best one step ahead."""
     first, columns = np.argmax(~np.isnan(y), axis=0), np.arange(y.shape[1])
@@ -30,6 +40,7 @@ def settled(y):
     return level[best, columns], SPEEDS[best]
 
 
+@in_parts
 def slope(y):
     """The long trend: how much each column goes up in one step."""
     on, t = ~np.isnan(y), np.arange(len(y))[:, None]
@@ -37,6 +48,7 @@ def slope(y):
     return (t * np.nan_to_num(y)).sum(axis=0) / np.maximum((t ** 2).sum(axis=0), 1e-9)
 
 
+@in_parts
 def faded(y, steps):
     first, columns = np.argmax(~np.isnan(y), axis=0), np.arange(y.shape[1])
     fast, turns, lasts = FADING

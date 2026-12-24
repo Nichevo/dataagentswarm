@@ -47,16 +47,22 @@ def levels(data, ask, n, y):
     return out
 
 
-def looking_back(ask, n):
-    """For each earlier day: what would have been forecast, with a method chosen on the other days, and what the past of each thing alone would have said."""
+def looking_back(ask, n, only=None):
+    """For each earlier day: what would have been forecast, with a method chosen on the other days, and what the past of each thing alone would have said.
+
+    With `only`, it is about that day alone. So the days can be done side by side.
+    """
     chosen = picks_apart(ask.marks[n]) if ask.marks.get(n) else []
     for i, past in enumerate(ask.earlier_days(n)):
+        if only not in (None, i):
+            continue
         tool = chosen[i] if chosen else ask.picks[n]
         extra = tool.split(", with ")[1:]
         tools = ask.tools(past, n, ask.dates(past, n), taken_into_account(tool, ask.could_matter(n)))
         alone = ", with ".join(["pattern of each one", *extra])
         if tool in tools and alone in tools:
-            yield past.today, *(tools[name]().reindex(columns=ask.history(ask.data, n).columns).fillna(0) for name in (tool, alone))     # nothing is forecast for what was not there yet
+            made = {name: tools[name]().reindex(columns=ask.history(ask.data, n).columns).fillna(0) for name in dict.fromkeys((tool, alone))}       # nothing is forecast for what was not there yet
+            yield past.today, made[tool], made[alone]
 
 
 def in_rows(about, made_on, forecast, alone=None):
@@ -64,8 +70,11 @@ def in_rows(about, made_on, forecast, alone=None):
     return rows.assign(about=about, made_on=made_on, alone=np.nan if alone is None else alone.to_numpy().T.ravel())[["about", "made_on", "date", "thing", "forecast", "alone"]]
 
 
-def about_number(data, found, ask, n):
-    """Everything that there is to write down about one number, as {name of the file: rows}. This is most of the work, and it can be done for each number apart."""
+def about_number(data, found, ask, n, back=None):
+    """Everything that there is to write down about one number, as {name of the file: rows}. This is most of the work, and it can be done for each number apart.
+
+    `back` is what `looking_back` says, if that has been worked out already.
+    """
     today, t, about, totals, odd = data.today, data.tables[n.table], say(data, n), [], []
     level, y, ahead = t.kind[n.column] == "level", ask.history(data, n), ask.answer(data, n)
     add_up = lambda x: x.mean() if level else x.sum()
@@ -73,7 +82,7 @@ def about_number(data, found, ask, n):
     last = y.tail(len(ahead)) if months else y[y.index > today - pd.Timedelta(days=AHEAD)]
     year = ahead.index - (pd.DateOffset(years=1) if months else pd.Timedelta(days=364))
     year = y.reindex(year) if year.isin(y.index).all() else y.iloc[:0]
-    back = list(looking_back(ask, n))
+    back = list(looking_back(ask, n)) if back is None else back
     for name, group in levels(data, ask, n, y).items():
         by = lambda x: add_up(x.T.groupby(group.to_numpy()).sum().T)
         rows = pd.DataFrame({"last": by(last), "year_before": by(year) if len(year) else np.nan, "next": by(ahead)}).sort_index(key=lambda i: i.astype(str))

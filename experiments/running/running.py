@@ -24,6 +24,7 @@ import importlib
 import itertools
 import multiprocessing as mp
 import sys
+import threading
 import time
 import traceback
 from collections import Counter, defaultdict
@@ -95,8 +96,15 @@ def pace():
     return time.perf_counter() - began
 
 
+def go_home(runner):
+    """If the runner is stopped from outside, nobody will ask for the answer any more."""
+    runner.join()
+    os._exit(0)
+
+
 def desk(pipe, folders):
     """What runs in another process: take a job, do it, send the answer."""
+    threading.Thread(target=go_home, args=(mp.parent_process(),), daemon=True).start()
     sys.path[:0] = [f for f in folders if f not in sys.path]
     known, speed, last = {}, pace(), time.perf_counter()
     pipe.send(None)

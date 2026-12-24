@@ -7,7 +7,7 @@ The brains are the ones of ../any-data. Nothing is added to what they can do. He
     Memory          tests what it knew, takes in what is new
     Maker           tries one method for one number, on earlier days
     Challenger      tries to beat the best of those with one more thing
-    Reviewer        works out what was chosen, and how far off it is for everything, each group and each thing
+    Reviewer        looks back at what the chosen method would have said on each earlier day, and works out how far off it is
     Storyteller     writes the lines for the page                       Story checker   works out every claim in them again
 
 Choosing between the tries is so little work that the runner does it itself. The answers are the same, to the last digit, as when one
@@ -34,7 +34,7 @@ from running import CannotGoOn, Job, Plan, Runner, Start, cores, measure        
 from telling import Storyteller                                                                          # noqa: E402
 from watching import Past, summary                                                                       # noqa: E402
 import doing                                                                                             # noqa: E402
-from writing import about_number, write                                                                  # noqa: E402
+from writing import about_number, looking_back, write                                                    # noqa: E402
 
 TRY = ("Maker", "Challenger")
 BRAINS = {"Reader": "reads your files, and works out what each column is",
@@ -65,6 +65,7 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            "check every claim": (["Story checker"], "always")}
 FEW = 4                                         # lines of the story to check in one job
 KEEP = 60                                       # runs of which every job is kept. Of the others, the line in runs.csv stays
+DAYS = 4                                        # earlier days that the reviewer looks back at, at most
 NOT_DONE = "not done"
 
 
@@ -160,11 +161,20 @@ def how_long(out, table):
     return tool, off
 
 
+def look_back(out, n, day, decided, waits):
+    """What the chosen method would have said on one of the earlier days. Each day is a job of its own, so that several brains can do them side by side."""
+    desk = at_desk(out, decided, waits)
+    desk.ask.look = False
+    keep(out, f"back-{n}-{day}", list(looking_back(desk.ask, n, day)))
+    return True
+
+
 def review(out, n, decided, waits):
     """Works out everything that there is to say about one number, and leaves it on paper."""
     desk = at_desk(out, decided, waits)
     desk.ask.look = False
-    part = about_number(desk.data, desk.found, desk.ask, n)
+    back = [said for day in range(DAYS) for said in pickle.loads((Path(out) / "desk" / f"back-{n}-{day}.pickle").read_bytes())]
+    part = about_number(desk.data, desk.found, desk.ask, n, back)
     keep(out, f"part-{n}", part)
     return part["numbers"].iloc[0].to_dict()
 
@@ -316,7 +326,9 @@ def one_review(out, n, rows, chosen):
     if isinstance(answer, str):
         return answer
     decision, decided, long = answer
-    said, = yield [job("Reviewer", "review", (out, n, {**decided, n: decision}, long), n, rows=rows)]
+    given = {**decided, n: decision}, long
+    done = yield [job("Reviewer", "look_back", (out, n, day, *given), n, rows=rows) for day in range(DAYS)]
+    said, = (yield [job("Reviewer", "review", (out, n, *given), n, rows=rows)]) if all(done) else [None]
     return (decision, said) if said else "a brain could not finish its work on it"
 
 
