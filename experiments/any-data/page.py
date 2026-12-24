@@ -188,7 +188,7 @@ class Page:
 {lines(top) or '<p>Nothing important has changed.</p>'}
 {'<h2>Questions for you</h2>' + ''.join(f'<p>{escape(q)}</p>' for q in teller.questions.question.head(3)) if len(teller.questions) else ''}
 <h2>If you want more</h2>
-{fold(f'{len(rest)} more things that stand out', lines(rest)) if rest else ''}{fold(f'{len(old)} things you were told last time and that are still true', lines(old)) if old else ''}
+{fold(f'{len(rest)} more things that stand out', lines(rest) + (f'<p class=quiet>{teller.more} smaller things of the same kinds were left out.</p>' if teller.more else '')) if rest else ''}{fold(f'{len(old)} things you were told last time and that are still true', lines(old)) if old else ''}
 {fold('How far off the forecasts usually are', table(['', 'Total', 'Groups', 'Each', 'Method'], off, [4]))}
 {fold(f'What the brains believe, and how sure they are ({len(beliefs)} lines)', table(['', 'Score'], [[b[0][0].upper() + b[0][1:], b[1]] for b in beliefs], [0]))}
 {fold(f'How this page was checked: {claims} claims agree with the files, {len(left_out)} {"line was" if len(left_out) == 1 else "lines were"} changed or left out', '<p>A separate checker worked out every number in these lines again from the files, with its own code. Only the forecasts themselves cannot be in the files. If the checker got another answer, the storyteller tried a simpler line. If that failed too, the line was left out.</p>' + (f'<ul>{why}</ul>' if why else ''))}"""

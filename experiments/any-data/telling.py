@@ -8,6 +8,7 @@ Only a few lines make it to the top of the page. The rest is there for whoever w
 and is still true, is not told again as if it was new.
 """
 import re
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -21,6 +22,7 @@ EMPTY = .02                                     # a level has run out below 2% o
 ROOT = {"planned": .1, "follows": .2, "every year": .5}             # what somebody planned, or what only follows from something else, is less of a surprise
 FIRST = dict(out=1, late=2, change=3, odd=4, news=5, group=6)       # what comes first on the page
 MOST = dict(out=1, late=1, change=2, odd=1, news=1, group=1)        # and how many lines of each kind go at the top
+ENOUGH = 20                                     # lines of one kind. Nobody reads more, and each of them has to be checked
 
 
 @dataclass(frozen=True)
@@ -134,7 +136,13 @@ class Storyteller:
     def lines(self):
         """Every line there is to tell, in the order of the page."""
         lines = [line for brain in (self.runs_out, self.late, self.changes, self.oddities, self.news, self.groups) for line in brain()]
-        return sorted(lines, key=lambda line: (FIRST[line.kind], -line.weight))
+        lines, count, kept = sorted(lines, key=lambda line: (FIRST[line.kind], -line.weight)), Counter(), []
+        for line in lines:
+            count[line.kind] += 1
+            if count[line.kind] <= ENOUGH:
+                kept.append(line)
+        self.more = len(lines) - len(kept)
+        return kept
 
     def tell(self, checker):
         """Takes every line past the checker. Returns the lines for the top of the page, the others, those already told last time, and what was left out and why."""

@@ -39,7 +39,7 @@ def on_paper(files, day, stores, folder):
 def main(folder, seed=81):
     files, _ = shops(np.random.default_rng(seed), MORE_STORES, 200)
     for week in range(1, WEEKS + 1):
-        day = TODAY + pd.Timedelta(days=7 * (week - 1))
+        day = TODAY + pd.Timedelta(days=7 * (week - 1 - WEEKS // 2))
         on_paper(files, day, STORES if week < GROWS else MORE_STORES, folder / "files")
         if week in RULES:
             name, line, column, value = RULES[week]

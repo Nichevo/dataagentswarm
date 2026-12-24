@@ -258,7 +258,10 @@ def run(folder, out, title="What stands out", at_once=None, memory=None, first=F
 def measure_pc(out, seconds=3, rounds=3, counts=None):
     """How much this PC gets done with more brains at once, with one of the jobs of the last run. Takes about a minute, and is only needed once for each PC."""
     jobs = books(out, "jobs")
-    tries = jobs[(jobs.run == jobs.run.max()) & jobs.brain.isin(TRY) & (jobs.how == "done") & jobs.skill.str.startswith("pattern")]
+    tries = jobs[jobs.brain.isin(TRY) & (jobs.how == "done") & jobs.skill.str.startswith("pattern")]
+    tries = tries[tries.run == tries.run.max()]                 # on a normal day nothing is tried, so this can be a while ago
+    if not len(tries):
+        raise CannotGoOn("There has to be one full run first")
     job = tries.iloc[(tries.took - .3).abs().argmin()]          # long enough to measure, and short enough to be done often
     n = next(n for n in take(str(out), "ready")[0].numbers("amount", "level") if str(n) == job.about)
     counts = counts or [k for k in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32) if k <= 2 * cores()]

@@ -163,7 +163,7 @@ class Doing:
             more, fit = grown(self.now, times), int(most_data(self.now, memory) >= times)
             count = min(self.brains, max(int(memory // max(more.memory.max(), 1)), 1))
             rows.append(["as now" if times == 1 else f"{times} times as much", much(more.memory.max()), count if fit else "it does not fit", seconds(replay(more, count, self.limits, memory, int(self.last.cores))[0]) if fit else ""])
-        return text, body + f"<p>With more data. This was worked out from the last run, and from how much longer a job took when it had more rows:</p>{table(['Data', 'Largest brain', 'Brains at once', 'A run takes'], rows, [0, 2, 3])}"
+        return text, body + f"<p>With more data. This was worked out from the last run, and from how much longer a job took when it had more rows:</p>{table(['Data', 'Largest brain', 'Brains at once', 'A run takes'], rows, [0])}"
 
     @staticmethod
     def together(jobs):

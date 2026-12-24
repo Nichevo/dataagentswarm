@@ -110,7 +110,7 @@ def what_if(jobs, at_once, limits=None, memory=None, on=None):
     now, out = replay(jobs, at_once, limits, memory, on)[0], []
     again = lambda **other: replay(jobs, **{**dict(at_once=at_once, limits=limits, memory=memory, on=on), **other})[0]
     for brain, most in limits.items():
-        for more in (most + 1, 2 * most, np.inf):
+        for more in sorted({most + 1, 2 * most, np.inf}):
             out.append(("limit", brain, more, again(limits={**limits, brain: more})))
     if limits:
         out.append(("limits", "", np.inf, again(limits={})))
@@ -227,26 +227,29 @@ def slower(jobs, run=None):
     per = jobs[jobs.run.isin([*before, run])].groupby(["run", "brain", "skill"]).agg(times=("took", "size"), took=("took", "sum"), cpu=("cpu", "sum"), rows=("rows", "mean")).reset_index()
     pace = jobs.groupby("run").pace.median()
     now, usual = per[per.run == run].set_index(["brain", "skill"]), per[per.run != run]
-    slow_pc = pace[run] / pace[before].median()
-    reasons, own = Counter(), []
+    reasons, own, known = Counter(), [], {}
     for key in sorted({*now.index, *map(tuple, usual[["brain", "skill"]].drop_duplicates().to_numpy())}):
         then = usual[(usual.brain == key[0]) & (usual.skill == key[1])].set_index("run").reindex(before)
-        times0, each0, wait0 = then.times.fillna(0).median(), (then.cpu / then.times).median(), (then.took / then.cpu.clip(lower=1e-6)).median()
-        if key not in now.index:
-            reasons["jobs"] -= times0 * each0 * wait0
+        times0 = then.times.fillna(0).median()
+        work0 = times0 * (then.cpu / then.times).median() * (then.took / then.cpu.clip(lower=1e-6)).median() if times0 else 0.
+        if key not in now.index or not work0 > 0:               # it is gone, or it was never there before
+            reasons["jobs"] += now.took.get(key, 0.) - work0
             continue
         n = now.loc[key]
-        if not times0 or each0 != each0:                        # it was never there before
-            reasons["jobs"] += n.took
-            continue
-        each, wait, data = n.cpu / n.times, n.took / max(n.cpu, 1e-6), (max(n.rows, 1) / max(then.rows.median(), 1)) ** grows.get(key[0], 1.)
-        reasons["jobs"] += (n.times - times0) * each0 * wait0
-        reasons["other programs"] += n.times * each * (wait - wait0)
-        reasons["the PC"] += n.times * each0 * wait0 * (slow_pc - 1)
-        reasons["data"] += n.times * each0 * wait0 * slow_pc * (data - 1)
-        rest = n.times * wait0 * (each - each0 * slow_pc * data)
-        reasons["brains"] += rest
-        own.append((*key, rest, each / max(each0 * slow_pc * data, 1e-9), n.times))
+        known[key] = n, times0, work0, (then.took / then.cpu.clip(lower=1e-6)).median(), (max(n.rows, 1) / max(then.rows.median(), 1)) ** grows.get(key[0], 1.)
+    # The PC itself is only slow if its own small test says so, and most of the brains feel it
+    felt = sorted((n.cpu / n.times * times0 * wait0 / (work0 * data), work0) for n, times0, work0, wait0, data in known.values())
+    half = np.cumsum([w for _, w in felt]) if felt else np.zeros(1)
+    test, most = pace[run] / pace[before].median(), felt[int(np.searchsorted(half, half[-1] / 2))][0] if felt else 1.
+    slow_pc = min(test, most) if min(test, most) > 1 else max(test, most) if max(test, most) < 1 else 1.
+    for key, (n, times0, work0, wait0, data) in known.items():
+        why = {"other programs": n.took - n.cpu * wait0, "the PC": work0 * (slow_pc - 1), "data": work0 * slow_pc * (data - 1)}
+        rest = n.took - work0 - sum(why.values())               # what is left is more jobs, as far as there are more, and then the brain itself
+        why["jobs"] = float(np.clip((n.times / times0 - 1) * work0 * slow_pc * data, min(rest, 0), max(rest, 0)))
+        why["brains"] = rest - why["jobs"]
+        for k, v in why.items():
+            reasons[k] += v
+        own.append((*key, why["brains"], 1 + why["brains"] / max(n.took - why["brains"], 1e-6), n.times))
     took0 = usual.groupby("run").took.sum().median()
     own = [o for o in own if o[2] > MATTERS * took0 and o[3] > SLOWER]
     return dict(work=now.took.sum(), usual=took0, reasons=dict(reasons.most_common()), own=sorted(own, key=lambda o: -o[2]), pc=slow_pc)
