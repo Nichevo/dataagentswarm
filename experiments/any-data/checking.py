@@ -30,6 +30,13 @@ class Checker:
         read = lambda name, *dates: pd.read_csv(Path(folder) / f"{name}.csv", parse_dates=list(dates), dtype=dict(thing=str, row=str))
         self.forecast, self.waits = read("forecast", "date", "made_on"), read("waits", "started", "promised", "ended", "expected")
         self.beliefs = pd.read_csv(Path(folder) / "memory.csv", dtype=str, keep_default_na=False)
+        self.ready = {}
+
+    def once(self, *name, make):
+        """Rows that are needed for many claims are only looked up once."""
+        if name not in self.ready:
+            self.ready[name] = make()
+        return self.ready[name]
 
     # Reading a line
 
@@ -77,11 +84,13 @@ class Checker:
     def who(self, about, place, members=()):
         """What a place such as "item 1001 in store S1" is about, as {column: things}."""
         t, number = self.number(about)
+        there = lambda x, c: self.once("things", x.name, c, make=lambda: x.rows[c].dropna().unique())
+        named = lambda x, c, part: {v for v in there(x, c) if part in (v, f"{c.replace('_', ' ')} {v}")}
         found = {}
         if group := re.match(r"the group of (\d+) (.*?) with (.*)", place):
             column = next(c for c in t.columns("thing") if plural(c) == group[2])
-            named = re.sub(r" and \d+ more$", "", group[3]).replace(" and ", ", ").split(", ")
-            if int(group[1]) != len(members) or not set(named) <= set(members):
+            few = re.sub(r" and \d+ more$", "", group[3]).replace(" and ", ", ").split(", ")
+            if int(group[1]) != len(members) or not set(few) <= set(members):
                 raise ValueError("not the same group")
             return {column: set(members)}
         if few := re.match(r"the (smallest|biggest) (\d+) (.*)$", place):
@@ -90,16 +99,15 @@ class Checker:
             size = t.rows[(t.rows[when] > self.today - pd.Timedelta(days=364)) & (t.rows[when] <= self.today)].groupby(column)[number].sum().sort_values()
             return {column: set(size.head(int(few[2])).index if few[1] == "smallest" else size.tail(int(few[2])).index)}
         for part in place.split(" in ") if place else []:
-            named = lambda c, rows: {v for v in rows[c].dropna().unique() if part in (v, f"{c.replace('_', ' ')} {v}")}
-            column = next((c for c in t.columns("thing") if named(c, t.rows)), None)
+            column = next((c for c in t.columns("thing") if named(t, c, part)), None)
             if column:
-                found[column] = named(column, t.rows)
+                found[column] = named(t, column, part)
                 continue
             for facts in [f for f in self.tables.values() if f.shape == "facts"]:       # a family, say: who is in it?
-                for c in [c for c in facts.columns("thing") if named(c, facts.rows)]:
-                    column = next(k for k in t.columns("thing") if set(t.rows[k]) & set(facts.rows[next(x for x in facts.columns("thing") if facts.rows[x].is_unique)]))
+                for c in [c for c in facts.columns("thing") if named(facts, c, part)]:
                     key = next(x for x in facts.columns("thing") if facts.rows[x].is_unique)
-                    found[column] = set(facts.rows.loc[facts.rows[c].isin(named(c, facts.rows)), key])
+                    column = next(k for k in t.columns("thing") if set(there(t, k)) & set(facts.rows[key]))
+                    found[column] = set(facts.rows.loc[facts.rows[c].isin(named(facts, c, part)), key])
         if len(found) != len(place.split(" in ")) * bool(place):
             raise ValueError("no such place")
         return found
@@ -108,20 +116,36 @@ class Checker:
         """What happened, in total for each date. With `by`, for each date and each combination of things.
         Where the file has no row for a place, nothing happened there, unless it is a level."""
         t, column = self.number(about)
-        when = t.columns("when")[0]
-        rows = t.rows[t.rows[column].notna() & (t.rows[when] <= self.today)]
-        dates = pd.DatetimeIndex(rows[when].unique()).sort_values()
-        for c, things in self.who(about, place, members).items():
-            rows = rows[rows[c].isin(things)]
-        total = rows.groupby([when] + (t.columns("thing") if by else []))[column].sum()
-        return total if by or self.is_level(about) else total.reindex(dates, fill_value=0)
+        when, things = t.columns("when")[0], t.columns("thing")
+
+        def rows():
+            some = t.rows[t.rows[column].notna() & (t.rows[when] <= self.today)]
+            return some, pd.DatetimeIndex(some[when].unique()).sort_values(), {c: pd.factorize(some[c]) for c in things}
+        rows, dates, codes = self.once("rows", about, make=rows)
+        who = self.who(about, place, members)
+        if by:                                                  # everything apart is a large table, so it is made once, and the right part of it is taken
+            total = self.once("each", about, make=lambda: rows.groupby([when] + things)[column].sum())
+            for c, some in who.items():
+                total = total[total.index.get_level_values(c).isin(some)]
+            return total
+        mine = np.ones(len(rows), bool)
+        for c, some in who.items():
+            code, names = codes[c]
+            mine &= np.append(names.isin(list(some)), False)[code]
+        total = (rows[mine] if who else rows).groupby(when)[column].sum()
+        return total if self.is_level(about) else total.reindex(dates, fill_value=0)
 
     def said(self, about, made_on, place="", members=(), by=False):
         """What was forecast on a day, in the same way."""
         t, column = self.number(about)
         things = t.columns("thing")
-        rows = self.forecast[(self.forecast.about == f"{t.name}.{column}") & (self.forecast.made_on == made_on)]
-        rows = rows.assign(**dict(zip(things, (rows.thing.str.split(", ").str[i] for i in range(len(things))))))
+
+        def rows():
+            some = self.forecast[(self.forecast.about == f"{t.name}.{column}") & (self.forecast.made_on == made_on)]
+            code, names = pd.factorize(some.thing)              # each name is only taken apart once
+            parts = pd.Series(names).str.split(", ")
+            return some.assign(**{c: parts.str[i].to_numpy()[code] for i, c in enumerate(things)})
+        rows = self.once("said", about, made_on, make=rows)
         for c, some in self.who(about, place, members).items():
             rows = rows[rows[c].isin(some)]
         return rows.groupby(["date"] + (things if by else [])).forecast.sum()

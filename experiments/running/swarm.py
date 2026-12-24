@@ -274,18 +274,19 @@ def one_run(folder, out, rules, title="What stands out", first=False):
     (numbers, tables), = yield [job("Memory", "take_in", (out, answers if looks_ else None, rules), "everything it knows", needed=True, rows=rows)]
 
     waits = {table: Plan(one_wait(out, table, many), table) for table, many in tables}
-    chosen, known = {}, {n for n, *_ in numbers}
-    for n, many, leans, needs in numbers:                       # one that leans on another waits for it, unless that one leans on this one too
-        chosen[n] = Plan(one_number(out, n, many, [m for m in leans if m in known], needs, chosen, waits, circle(n, numbers), rules), str(n))
-    yield [again, *chosen.values(), *waits.values()]
-    fine, long = {n: p.answer for n, p in chosen.items() if isinstance(p.answer, tuple)}, {table: p.answer for table, p in waits.items()}
+    chosen, reviews, known = {}, {}, {n for n, *_ in numbers}
+    for n, many, leans, needs in numbers:                       # one that leans on another waits until that one has its method, unless that one leans on this one too
+        chosen[n] = Plan(one_choice(out, n, many, [m for m in leans if m in known], needs, chosen, waits, circle(n, numbers), rules), f"the method for {n}")
+        reviews[n] = Plan(one_review(out, n, many, chosen[n]), f"the review of {n}")
+    yield [again, *reviews.values(), *waits.values()]
+    fine, long = {n: p.answer for n, p in reviews.items() if isinstance(p.answer, tuple)}, {table: p.answer for table, p in waits.items()}
     decided, tools = {n: answer[0] for n, answer in fine.items()}, {table: tool for table, (tool, _) in long.items()}
-    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in chosen.items() if n not in fine}), "all numbers", needed=True, rows=rows),
+    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in reviews.items() if n not in fine}), "all numbers", needed=True, rows=rows),
            job("Memory", "remember", (out, decided, long), "all numbers", needed=True, rows=rows)]
     many, = yield [job("Storyteller", "think_of_lines", (out,), "all lines", needed=True)]
     wrong = yield [job("Story checker", "check_lines", (out, k), f"lines {k + 1} to {min(k + FEW, many)}", "check every claim", rows=rows, otherwise={}) for k in range(0, many, FEW)]
     yield [job("Storyteller", "tell", (out, title, {text: problems for part in wrong for text, problems in part.items()}), "the page", needed=True)]
-    return {str(n): said for n, (_, said, *_) in fine.items()}
+    return {str(n): said for n, (_, said) in fine.items()}
 
 
 def one_job(job):
@@ -309,15 +310,25 @@ def one_wait(out, table, rows):
     return answer
 
 
-def one_number(out, n, rows, leans, needs, chosen, waits, circle, rules):
-    """Chooses the method for one number, and has it worked out and reviewed. Returns the decision and what the reviewer says, or in words why there is none."""
+def one_review(out, n, rows, chosen):
+    """Has everything worked out with the chosen method. Returns the decision and what the reviewer says, or in words why there is none."""
+    answer, = yield [chosen]
+    if isinstance(answer, str):
+        return answer
+    decision, decided, long = answer
+    said, = yield [job("Reviewer", "review", (out, n, {**decided, n: decision}, long), n, rows=rows)]
+    return (decision, said) if said else "a brain could not finish its work on it"
+
+
+def one_choice(out, n, rows, leans, needs, chosen, waits, circle, rules):
+    """Chooses the method for one number. Returns the decision and all others that it leans on, or in words why there is none."""
     first = [m for m in leans if m not in circle or str(m) < str(n)]                     # in a circle, the first by name goes first
     done = yield [chosen[m] for m in first] + [waits[t] for t in needs]
     decided, long = {}, {t: tool for t, (tool, _) in zip(needs, done[len(first):])}
     for m, answer in zip(first, done):
         if isinstance(answer, tuple):
-            decided |= {**answer[2], m: answer[0]}
-            long |= answer[3]
+            decided |= {**answer[1], m: answer[0]}
+            long |= answer[2]
     decided |= {m: ("recent average", (), None) for m in leans if m not in decided}
     now, = yield [job("Maker", "before", (out, n), n, rows=rows)]
     if now is None:
@@ -336,7 +347,4 @@ def one_number(out, n, rows, leans, needs, chosen, waits, circle, rules):
         answers = yield [job(brain, "try_out", (out, n, tool, asks[k][0], decided, long), n, skills(tool)[-1], uses=tuple(skills(tool)), rows=rows, otherwise=[], extra=True) for k, tool in tries]
         marks = [fair({tool: m for (j, tool), m in zip(tries, answers) if j == k}) for k in range(len(asks))]
         brain = "Challenger"
-    if decision[0] is None:
-        return "no method is allowed for it"
-    said, = yield [job("Reviewer", "review", (out, n, {**decided, n: decision}, long), n, rows=rows)]
-    return (decision, said, decided, long) if said else "a brain could not finish its work on it"
+    return (decision, decided, long) if decision[0] is not None else "no method is allowed for it"
