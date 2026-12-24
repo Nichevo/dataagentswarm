@@ -37,14 +37,14 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 | Question | Result |
 | --- | --- |
-| Can they read files they know nothing about? | 1,315 of 1,325 columns were right. Of the other 10, they were not sure about 9 |
+| Can they read files they know nothing about? | 1,313 of 1,325 columns were right. Of the other 12, they were not sure about 11 |
 | Do they see how the files fit together? | They found 168 of 175 connections and asked about 6. One was false |
 | Can they forecast? | They missed by 9.9% on average, a simple average by 17.7% |
 | Do they know how good they are? | They expected to miss by 10.9% |
 | Can they find groups by themselves? | In four of ten tries exactly, in three nearly, and in three they put two groups together that really were alike |
 | Can they break a target for a region or a year down to each item in each store? | Ten of ten kinds of target files were understood, and it always adds up. If the total is right, each item in each store is 10% to 11% off per four weeks, and 62% to 68% if it is shared out evenly |
 | Does the memory help? | A number changes method 0.5 times a year instead of 5, and a run takes 2 seconds instead of 8. That cost 0.2 points of accuracy |
-| Is the story true? | The checker caught 1,988 of 2,012 mistakes that were put in on purpose |
+| Is the story true? | The checker caught 1,958 of 1,985 mistakes that were put in on purpose |
 
 **Real data** ([competitions](experiments/competitions)): files on which many teams have tried their best. Lower is better
 

@@ -55,16 +55,16 @@ python test_brains.py --seeds 61 62 63 64 65 --ways plain messy "6 months"
 
 | | Columns right | Connections found | False | Miss of a simple average | Miss of the brains |
 | --- | --- | --- | --- | --- | --- |
-| Shops | 165 of 165 | 20 of 20 | 0 | 21.5% | **7.6%** |
-| Clinic | 148 of 150 | 24 of 25 | 1 | 15.4% | **7.7%** |
+| Shops | 165 of 165 | 20 of 20 | 0 | 21.5% | **7.7%** |
+| Clinic | 146 of 150 | 24 of 25 | 1 | 15.4% | **7.3%** |
 | Water | 154 of 155 | 20 of 20 | 0 | 19.9% | **12.9%** |
 | Help desk | 130 of 130 | 19 of 20 | 0 | 6.9% | **5.3%** |
 | Bike hire | 155 of 155 | 20 of 20 | 0 | 31.6% | **20.4%** |
-| Farm | 170 of 175 | 15 of 20 | 0 | 22.3% | **14.9%** |
-| Library | 198 of 200 | 25 of 25 | 0 | 10.2% | **3.0%** |
+| Farm | 170 of 175 | 15 of 20 | 0 | 22.3% | **14.8%** |
+| Library | 198 of 200 | 25 of 25 | 0 | 10.2% | **3.1%** |
 | Gym | 195 of 195 | 25 of 25 | 0 | 7.6% | **2.0%** |
 
-- **They mostly know what they do not know.** Of the 10 columns that are missing from the table they were not sure about 9, and got one wrong. Of the 7 connections they asked about 6, five of them on the farm.
+- **They mostly know what they do not know.** Of the 12 columns that are missing from the table they were not sure about 11, and got one wrong. Of the 7 connections they asked about 6, five of them on the farm.
 - **They are not tied to a topic.** Five of the eight businesses were new to them when they were first tried. That first try got 839 of 855 columns right and found 105 of 110 connections, with 6 false ones on the farm. What went wrong was fixed before the last round.
 - **The layout makes no difference.** A file per year, months across the top, total rows, dollar signs and other date styles gave the same answers.
 - **Short history is harder.** With six months of history the average miss over all forecasts went from 9.9% to 13.9%, and a simple average missed by 17.8%. They found 157 of the 175 connections and asked about 7, and 2 false ones appeared.
@@ -152,22 +152,22 @@ The brains ran once every four weeks for a year, in 16 made-up businesses. Each 
 python test_story.py --seeds 61 62 63 64 65
 ```
 
-Of 285 sentences, 258 passed the checker as they were, 19 were replaced by a simpler one, and 8 were left out. Then 2,012 mistakes were put in on purpose, one at a time:
+Of 279 sentences, 252 passed the checker as they were, 19 were replaced by a simpler one, and 8 were left out. Then 1,985 mistakes were put in on purpose, one at a time:
 
 | Mistake | Caught |
 | --- | --- |
-| Another size | 399 of 416 |
-| Another thing, such as the wrong item | 152 of 157 |
-| Up in place of down | 368 of 368 |
-| Other weeks | 201 of 203 |
+| Another size | 388 of 408 |
+| Another thing, such as the wrong item | 150 of 155 |
+| Up in place of down | 365 of 365 |
+| Other weeks | 205 of 207 |
 | Another reason | 32 of 32 |
-| A number that comes from nowhere | 258 of 258 |
-| A total that was counted twice | 136 of 136 |
-| Two groups mixed up | 25 of 25 |
-| A forecast that was changed later | 116 of 116 |
-| Results of four weeks ago | 301 of 301 |
+| A number that comes from nowhere | 252 of 252 |
+| A total that was counted twice | 135 of 135 |
+| Two groups mixed up | 24 of 24 |
+| A forecast that was changed later | 117 of 117 |
+| Results of four weeks ago | 290 of 290 |
 
-Most of the 24 that got through are about how far something was from what was expected. What to expect is partly a matter of opinion, so there the checker only asks for the same direction and about the same size.
+Most of the 27 that got through are about how far something was from what was expected. What to expect is partly a matter of opinion, so there the checker only asks for the same direction and about the same size.
 
 The checker also found a real mistake in the analysis. In the clinic it kept turning down surprises, and it was right: the weekly flu numbers were only used on Mondays.
 
