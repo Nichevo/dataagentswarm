@@ -135,13 +135,15 @@ To see it, run the example in [experiments/drp](../experiments/drp), open the pa
 
 **No peeking.** On each earlier day the brains learn everything again from the rows before that day. The hidden weeks are only used to mark them. The forecast for the weeks ahead is also written down before those weeks happen, and marked when the real numbers arrive.
 
-**Two things are marked.** One is the miss: how far off the forecast is, in either direction. The other is the lean: whether it is always too high or always too low. A forecast that is 5% too high every week does more harm than one that is 5% off in both directions, because the extra stock piles up. So the score is the miss plus the lean, and lower is better.
+**Two things are marked.** One is the miss: how far off the forecast is, in either direction. The other is the lean: whether it is always too high or always too low. A forecast that is 5% too high every week does more harm than one that is 5% off in both directions, because the extra stock piles up. So the score is the miss plus the lean, and lower is better. It also counts if the forecast has the right day, and the right totals for each group.
 
 **Simple first.** The brains start with the simplest method. They add one thing at a time, such as a yearly pattern or a promotion, and keep it only if it makes the score clearly better.
 
 **A group or one by one.** The same test decides how much things should share: one pattern for everything, one for each family, one for each group that the brains found to move alike, or one each. The page then tells you which numbers you can rely on for single items and which only for the group.
 
-**What all of them teach together.** The winners of forecasting competitions let one model learn from thousands of products at once. That is now one of the methods. It takes the most time, so it only gets a turn if there are at least 100 things with 70 weeks of history.
+**What all of them teach together.** The winners of forecasting competitions let one model learn from thousands of products at once. That is now one of the methods. It takes the most time, so it only gets a turn if there are at least 100 things with 40 weeks of history.
+
+**What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
 
 **A forecast that you already have.** If there is a forecast in your files, it takes part in the same test. The brains can use it as it is, put its lean right, or make their own. In 20 made-up companies the forecast in the files was 21% off, and 13% after it was put right. Their own was 15% off.
 
@@ -242,6 +244,8 @@ Twice as much data needs about twice the memory, and a little less than twice th
 | 20 stores, 500 items | 3.6 million | 1.3 minutes | 36 seconds | 23 seconds | 1.0 GB |
 | 20 stores, 1,000 items | 7.3 million | 2.2 minutes | 1 minute | 46 seconds | 1.9 GB |
 
+The newest methods came after these measurements. They cost another 5 to 10 seconds for each first run, whatever the size of the files. The test PC itself can also be much slower at one time than at another, so take these times as a rough guide.
+
 **How many brains your PC can run.** The swarm measures this by itself, so you do not have to guess.
 
 ![More brains than cores get hardly more done](images/how-many-brains.png)
@@ -290,6 +294,8 @@ Made-up data is tidier than real data. So the brains also played five forecastin
 *How far off each one was, compared with the winner of the competition*
 
 They are good at weekly orders and at series of all kinds, and still behind with large files of sales. In VN1 even a method that only repeats the last week did better, because my last step made the total too high. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
+
+**On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
 
 ## What to build first
 
