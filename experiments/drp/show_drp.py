@@ -392,7 +392,7 @@ class Page:
             return "No mistakes were found in the lists.", "", "<p>Every list was checked against itself, against the other files and against what really happened.</p>"
         say = lambda v: "" if v is None or v != v else f"{v:g}" if isinstance(v, float) else str(v)
         return f"{len(d)} mistake{'s' if len(d) > 1 else ''} in the lists {'were' if len(d) > 1 else 'was'} dealt with before anything used {'them' if len(d) > 1 else 'it'}.", "", "<p>Your files are not changed. The brains work with a copy, and use what is under “Should be” in there. Where that is a question mark, nothing uses the value. Please correct the list itself.</p>" + \
-            table(["List", "About", "Column", "It says", "Should be", "Why"], [[r.file, r.about, r.column, say(r.value) or "nothing", say(r.better) or "?", r.why[0].upper() + r.why[1:] + "."] for r in d.itertuples()], [5])
+            table(["List", "About", "Column", "It says", "Should be", "Why"], [[r.file, r.about, r.column, say(r.value) or "nothing", "once" if r.kind == "twice" else say(r.better) or "?", r.why[0].upper() + r.why[1:] + "."] for r in d.itertuples()], [5])
 
     def trust(self, truth):
         f, real = self.f, really(self.f.past, self.f.now)
