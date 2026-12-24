@@ -69,7 +69,7 @@ def looking_back(ask, n, only=None):
 
 def tables_of(data, ask, n, back):
     """What happened to a number, and what is forecast for it, for each thing."""
-    y = ask.history(data, n)
+    y = ask.history(data, n, wanted=False)
     said = [on_paper(x, made_on=f"{day:%Y-%m-%d}") for day, x in [(data.today, ask.answer(data, n))] + [(day, x) for day, x, _ in back]]
     return dict(history=on_paper(y[y.index > data.today - pd.Timedelta(days=SHOWN)]), forecast=one_file(said))
 
@@ -77,7 +77,7 @@ def tables_of(data, ask, n, back):
 def about_number(data, found, ask, n, back):
     """What there is to say about one number, as {name of the file: rows}. This is most of the work, and it can be done for each number apart. `back` is what `looking_back` says."""
     today, t, about, totals, odd = data.today, data.tables[n.table], say(data, n), [], []
-    level, y, ahead = t.kind[n.column] == "level", ask.history(data, n), ask.answer(data, n)
+    level, y, ahead = t.kind[n.column] == "level", ask.history(data, n, wanted=False), ask.answer(data, n)
     add_up = lambda x: x.mean() if level else x.sum()
     months = t.step >= 28
     last = y.tail(len(ahead)) if months else y[y.index > today - pd.Timedelta(days=AHEAD)]

@@ -57,6 +57,8 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 For VN1, VN2 and M5 a separate program does a part of the work. The page also says what went wrong in VN1.
 
+Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses.
+
 **A planning system** ([drp](experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
 
 | Question | Result |

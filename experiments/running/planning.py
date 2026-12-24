@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import EVERY_YEAR, IN_ADVANCE, TOGETHER, VOTE, score, skills
+from answering import EVERY_YEAR, YEAR_AGO, IN_ADVANCE, TOGETHER, TOTALS, VOTE, score, skills
 
 SAFE = "pattern of everything"                  # the one that every number gets first
 ALONE, ON_TOP = "by itself", "on top"
@@ -22,6 +22,7 @@ FIRST_ROUND = .3                                # of all the work
 LEANS = ("what comes in and goes out", "what it goes into or comes from")                # methods that use a connection, and start from the answer for another number
 STAGES = 2                                      # on average, this many more things are taken into account one after the other
 DETAILED = "a detailed look"                    # after a quick look at a part of the things: the best few methods, on everything
+SHARED = TOGETHER, TOTALS                      # one model for all things. It takes long, and is only tried after everything else
 START, LOADING = .05, 3000                      # seconds for each try, and rows that take as long as getting ready does
 WEIGHT, MOST = 50, 500                          # tries that the numbers below count for, and how many are remembered at most, so that new ones keep counting
 WORDS = {"first": "first", "not now": "not now", "later": "not now", "look again": "look again", "again": "look again"}
@@ -30,7 +31,7 @@ WORDS = {"first": "first", "not now": "not now", "later": "not now", "look again
 HELPS = {("recent average", ALONE): (.004, 2.5), ("stays as it is", ALONE): (.056, 1), (SAFE, ALONE): (.001, 1), ("pattern of each group", ALONE): (.001, 1),
          ("pattern of each group it found", ALONE): (.002, 2), ("pattern of each one", ALONE): (.001, 1.2), ("the plan, corrected", ALONE): (.297, 1),
          ("what it goes into or comes from", ALONE): (.144, 2), ("what comes in and goes out", ALONE): (.043, 6.5),
-         (EVERY_YEAR, ON_TOP): (.015, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (DETAILED, ON_TOP): (.005, 2)}
+         (EVERY_YEAR, ON_TOP): (.015, 2), (YEAR_AGO, ON_TOP): (.01, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (TOTALS, ON_TOP): (.02, 60), (DETAILED, ON_TOP): (.005, 2)}
 COLUMNS = ["order", "about", "what to do", "why", "tries in the first round", "tries that can wait", "seconds expected", "seconds taken", "tries left out", "what came of it", "yours"]
 
 
@@ -83,11 +84,11 @@ class Planner:
         self.lines[n] = {"about": str(n), "what to do": "look for the best method" if look or not locked else "keep its method, and forecast", "why": why, "yours": yours}
 
     def possible(self, n, before):
-        """The methods that could be tried for it. The one that learns from all things together takes long, and is only tried if much is left to win. So it always waits, and does not count here."""
+        """The methods that could be tried for it. The ones with a model for all things together take long, and are only tried after everything else. So they always wait, and do not count here."""
         it = self.numbers[n]
         it["quick"], it["job"] = before["quick"], before["locked"]
         it["tries"] = [kind(tool) for tool in before["simple"] if tool != TOGETHER]
-        it["tries"] += [(k if k in (EVERY_YEAR, VOTE) else IN_ADVANCE, ON_TOP) for k in before["could"] if k != TOGETHER] * STAGES
+        it["tries"] += [(k if k in (EVERY_YEAR, YEAR_AGO, VOTE) else IN_ADVANCE, ON_TOP) for k in before["could"] if k not in SHARED] * STAGES
         it["tries"] += [(DETAILED, ON_TOP)] * 3 if it["quick"] else []
 
     def seconds(self, n, method, how):
@@ -178,7 +179,7 @@ class Planner:
             self.lines[n] |= {"seconds taken": round(float(mine.took.sum()), 2) if len(mine) else 0., "tries left out": it["left"], "what came of it": f"{now['method']}, misses by {100 * now['misses_by']:.1f}%" if now else "nothing"}
         for (skill, brain), some in tried.groupby(["skill", "brain"]) if len(tried) else ():
             for how in (ALONE, ON_TOP):
-                if (skill, how) in self.helps and (how == ON_TOP) == (skill in (EVERY_YEAR, VOTE, IN_ADVANCE, TOGETHER)):
+                if (skill, how) in self.helps and (how == ON_TOP) == (skill in (EVERY_YEAR, YEAR_AGO, VOTE, IN_ADVANCE, *SHARED)):
                     known, now = self.helps[skill, how], 1e6 * max(some.took.sum() - START * len(some), 0) / (some.rows + LOADING).sum()
                     known[2] += (now - known[2]) * len(some) / (len(some) + WEIGHT)
         table = pd.DataFrame(self.lines.values())

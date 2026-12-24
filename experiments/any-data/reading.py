@@ -29,6 +29,7 @@ MOST = .98                                      # share of a column that must fi
 CLOSED = 3                                      # days in a row that a business may be shut
 AHEAD = 84                                      # days to look ahead
 ENOUGH = 1_000_000                              # rows. Of a longer table, some checks only look at a part
+RARE = 12                                       # different labels for special days, at most
 TASTE = 500                                     # values that are tried first, to see if a column could hold dates
 
 
@@ -40,6 +41,7 @@ class Table:
     shape: str = ""
     step: float = 0.                            # days between dates, in a series
     unsure: set = field(default_factory=set)    # columns a person should confirm
+    spelled: set = field(default_factory=set)   # yes or no, made out of a label. See `spell_out`
 
     @property
     def heads(self):
@@ -62,8 +64,8 @@ class Grid(Table):
     """
     heads = ()
 
-    def __init__(self, name, rows, kind, shape="series", step=0., unsure=None):
-        self.name, self.kind, self.shape, self.step, self.unsure, self.made = name, kind, shape, step, unsure if unsure is not None else set(), None
+    def __init__(self, name, rows, kind, shape="series", step=0., unsure=None, spelled=()):
+        self.name, self.kind, self.shape, self.step, self.unsure, self.spelled, self.made = name, kind, shape, step, unsure if unsure is not None else set(), set(spelled), None
         self.heads = list(rows)
         (self.when,), things = self.columns("when"), self.columns("thing")
         known = rows[[self.when, *things]].notna().all(axis=1)
@@ -136,7 +138,7 @@ class Grid(Table):
         """The same, as it was at the end of an earlier day. What is known in advance goes on until `last`."""
         done = int((ends(self.dates, self.step) <= day).sum())
         ahead = self.columns("ahead")
-        end = int((self.dates <= last).sum()) if ahead else done
+        end = int((self.dates <= last).sum()) if ahead or self.said else done
         out = object.__new__(Grid)
         out.__dict__ |= self.__dict__ | dict(made=None, dates=self.dates[:end], began=self.began, on=self.on[:end])
         out.said = {c: x[:end] for c, x in self.said.items()}
@@ -402,6 +404,25 @@ def find_codes(table, known):
             kind[c] = "ignore" if when or rows[c].min() <= 1 else "thing"      # row and order numbers never repeat. In a list of things, a code may not either
 
 
+def spell_out(table, known):
+    """A label that is nearly always the same, and now and then something else for a day, such as the kind of holiday, says something about that day.
+
+    It is no thing with numbers of its own. Each of the rare labels becomes a number: 1 on the days that have it, and 0 on all others.
+    """
+    when, rows = table.columns("when"), table.rows
+    for c in table.columns("thing") if len(when) == 1 else []:
+        others, label = [o for o in table.columns("thing") if o != c], rows[c].astype(object).fillna("").astype(str)
+        often = label.value_counts(normalize=True)
+        if len(often) < 2 or len(often) > RARE or often.iloc[0] < .8 or not others or any(same_things(names_in(rows[c]), other) for other in known) or rows.duplicated(when + others).any():
+            continue
+        if (rows[others].assign(label=label).groupby(others, observed=True).label.nunique() > 1).mean() < .5:
+            continue                                                        # it belongs to the thing, not to the day
+        rows = rows.drop(columns=c).assign(**{f"{c}: {name}": (label == name).astype(float) for name in often.index[1:]})
+        table.kind = {k: v for k, v in table.kind.items() if k != c} | {f"{c}: {name}": "number" for name in often.index[1:]}
+        table.spelled |= {f"{c}: {name}" for name in often.index[1:]}
+    table.rows = rows
+
+
 def drop_totals(table):
     """A row that equals the sum of the others is a total, not a thing."""
     when, things, numbers = table.columns("when"), table.columns("thing"), table.columns("number")
@@ -475,6 +496,24 @@ def periods(t, known, days):
             name = ": ".join([t.name, *map(str, label), *([str(c)] if c else [])])
             out.append(Grid(name, on.set_axis(["day", *things, "on"], axis=1), {"day": "when", "on": "ahead"} | {c: "thing" for c in things}, "series", 1.))
     return out
+
+
+def named_days(t, known, today):
+    """A list of days with a name, such as the holidays, with a row for every day. None if it is a list of something else.
+
+    It must go on after today, or have names that come back once a year. A day that is not in the list has no name, and that is known for as far as we look ahead.
+    """
+    when, says = t.columns("when"), [c for c in t.columns("thing", "ignore") if t.rows[c].nunique() > 1 and not pd.api.types.is_numeric_dtype(t.rows[c])]
+    if len(when) != 1 or not says or t.columns("number") or not t.rows[when[0]].is_unique:
+        return None
+    again = [t.rows.sort_values(when[0]).groupby(c, observed=True)[when[0]].diff().dropna().dt.days for c in says]
+    if t.rows[when[0]].max() <= today and not any(len(gaps) >= 3 and gaps.between(300, 430).mean() >= .8 for gaps in again):
+        return None
+    if any(same_things(names_in(t.rows[c]), other) for c in says for other in known):
+        return None
+    rows = t.rows[t.rows[when[0]].notna()].set_index(when[0])[says]
+    days = pd.date_range(rows.index.min(), max(rows.index.max(), today + pd.Timedelta(days=AHEAD)), name=when[0])
+    return Grid(t.name, rows.astype(object).reindex(days).reset_index(), {when[0]: "when"} | dict.fromkeys(says, "named"), "series", 1.)
 
 
 def last_day(t, column):
@@ -574,6 +613,7 @@ def read(files, clock=None, looks=None):
     for i, t in enumerate(tables):
         for c in t.columns("thing"):
             t.rows[c] = labels(t.rows[c])
+        spell_out(t, [names_in(o.rows[c]) for o in tables if o is not t for c in o.columns("thing") if o.columns("when") or o.rows[c].is_unique])
         drop_totals(t)
         when, things = t.columns("when"), t.columns("thing")
         if not when:
@@ -582,7 +622,7 @@ def read(files, clock=None, looks=None):
             t.shape = "series"
             days = np.sort(t.rows[when[0]].unique())
             t.step = float(np.median(np.diff(days)) / np.timedelta64(1, "D"))
-            tables[i] = Grid(t.name, t.rows, t.kind, t.shape, t.step, t.unsure)
+            tables[i] = Grid(t.name, t.rows, t.kind, t.shape, t.step, t.unsure, t.spelled)
             continue
         else:
             t.shape = "events"
@@ -600,6 +640,9 @@ def read(files, clock=None, looks=None):
 
     # Whatever goes further than today is a plan or a promise.
     today, fits = find_today(tables, clock)
+    if fits:
+        others = [known([o for o in tables if o is not t]) if t.shape == "events" else [] for t in tables]
+        tables = [t.shape == "events" and named_days(t, other, today) or t for t, other in zip(tables, others)]
     for t in tables:
         if t.shape == "events":
             first, *later = stages(t)
@@ -615,6 +658,8 @@ def read(files, clock=None, looks=None):
             for c in t.columns("number"):
                 if last_day(t, c) > today + pd.Timedelta(days=round(t.step) - 1):
                     t.kind[c] = "ahead"
+                elif c in t.spelled:
+                    t.kind[c] = "ignore"        # nobody asks how often a day is special
                 else:
                     like = level_or_amount(t, c)
                     t.kind[c] = "level" if like > .5 else "amount"

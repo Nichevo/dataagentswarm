@@ -239,6 +239,8 @@ def in_and_out(data, level):
         keep = [i for i in range(len(others)) if x[:, i].any()]
         cut = int(.7 * len(y))                                      # learn from the earlier part, and check on the rest
         fit = lambda k: explained(x[cut:, k] @ np.linalg.lstsq(x[:cut, k], y[:cut], rcond=None)[0], y[cut:]) if k else 0
+        if not y[cut:].any():                                       # it never changes, so nothing can explain why it does
+            continue
         score = fit(keep)
         while len(keep) > 1:                                        # drop whatever is not needed
             trials = [fit([i for i in keep if i != j]) for j in keep]
@@ -358,14 +360,19 @@ def moves(data, driver, number, sure=True):
         y.columns = x.columns
     x, y = unusual(x, max(steps)), unusual(y.reindex(columns=x.columns), max(steps))
 
-    x, y = x.to_numpy(), y.to_numpy()
+    x, y = (np.ascontiguousarray(z, float) for z in (x, y))
+    sides = {id(z): (np.nan_to_num(z), (~np.isnan(z)).astype(float), np.nan_to_num(z) ** 2) for z in (x, y)}      # for sums over what is known on both sides
 
     def link(late, y=y):
-        a, b = (x[late:], y[:len(y) - late]) if late > 0 else (x[:len(x) + late], y[-late:])
-        use = ~np.isnan(a) & ~np.isnan(b)
-        a, b = a[use], b[use]
-        spread = a.std() * b.std() if len(a) > 5 else 0
-        return ((a * b).mean() - a.mean() * b.mean()) / spread if spread else 0.
+        a, on_a, square_a = (z[late:] if late > 0 else z[:len(z) + late] for z in sides[id(x)])
+        b, on_b, square_b = (z[:len(z) - late] if late > 0 else z[-late:] for z in sides[id(y)])
+        total = lambda p, q: np.dot(p.ravel(), q.ravel())
+        many = total(on_a, on_b)
+        if many <= 5:
+            return 0.
+        mean_a, mean_b = total(a, on_b) / many, total(on_a, b) / many
+        spread = np.sqrt(max(total(square_a, on_b) / many - mean_a ** 2, 0) * max(total(on_a, square_b) / many - mean_b ** 2, 0))
+        return (total(a, b) / many - mean_a * mean_b) / spread if spread > 1e-12 else 0.
 
     strength = link(0)
     if sure:

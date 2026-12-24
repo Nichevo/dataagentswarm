@@ -14,7 +14,7 @@ try:
 except ImportError:
     lightgbm = None
 
-THINGS, WEEKS = 100, 70                         # with fewer things or a shorter history there is too little to learn from
+THINGS, WEEKS = 100, 40                         # with fewer things or a shorter history there is too little to learn from
 EXAMPLES, EACH = 200_000, 40                    # at most this many in all, and for each thing
 BACK = 110                                      # weeks back to take examples from
 WINDOWS = (1, 2, 4, 8, 13, 26, 52)              # weeks
@@ -32,7 +32,7 @@ class Seen:
     """Everything that could be seen at the end of any earlier step. y is steps x things, with NaN before a thing began."""
 
     def __init__(self, y, dates, groups, influences):
-        """`groups` holds ways to put the things together, as a code for each thing. `influences` are tables for all steps of y and `dates`, known in advance."""
+        """`groups` holds ways to put the things together, as a code for each thing. `influences` are tables for all steps of y and `dates`, known in advance, each with the column for each thing."""
         self.y, self.week = y.to_numpy(float), y.index.dayofweek.nunique() if (y.index[1:] - y.index[:-1]).days.to_numpy().min() < 7 else 1       # steps in a week
         self.steps, self.things = self.y.shape
         self.when = y.index.append(dates)
@@ -43,7 +43,7 @@ class Seen:
         self.first = np.where(on.any(axis=0), on.argmax(axis=0), self.steps)
         self.last = np.maximum.accumulate(np.where(real > 0, np.arange(self.steps)[:, None], -10 ** 4))
         self.groups = [(g, so_far(np.stack([np.bincount(g, row, g.max() + 1) for row in real]))) for g in groups]
-        self.influences = [(x := np.nan_to_num(table.reindex(self.when).to_numpy(float)), so_far(x)) for table in influences]
+        self.influences = [(x := np.nan_to_num(table).astype(np.float32), so_far(x).astype(np.float32), column) for table, column in influences]
 
     @staticmethod
     def so_far(x, every=1):
@@ -78,16 +78,17 @@ class Seen:
             lately = np.maximum(part(total, g, end - 13 * w, end), 1e-9)
             out += [part(total, g, end - w, end) / lately, part(total, g, end - 4 * w, end) / lately, lately / np.maximum(part(total, g, end - 52 * w, end), 1e-9)]
         for year in (52 * w, 104 * w):                          # what came next a year ago, for the thing itself and for its groups
-            a, b, was = t + h - year - w, t + h - year + w + 1, t + 1 - year
-            there, n, m = a >= 0, self.count[np.maximum(b, 0), i] - self.count[np.maximum(a, 0), i], self.count[np.maximum(was, 0), i] - self.count[np.maximum(was - 13 * w, 0), i]
+            a, b, was = t + h - year - w, np.minimum(t + h - year + w, t) + 1, t + 1 - year           # never past the end of step t
+            there, n, m = (a >= 0) & (b > a), self.count[np.maximum(b, 0), i] - self.count[np.maximum(a, 0), i], self.count[np.maximum(was, 0), i] - self.count[np.maximum(was - 13 * w, 0), i]
             then_, lately = part(self.total, i, a, b), part(self.total, i, was - 13 * w, was)
             out += [np.where(there & (n > 0), then_ / size, np.nan), np.where(there & (m > 0) & (lately > 0), then_ / np.maximum(lately, 1e-9), np.nan)]
             for group, total in self.groups:
                 g = group[i]
                 lately = part(total, g, was - 13 * w, was)
                 out.append(np.where(there & (was >= 4 * w) & (lately > 0), part(total, g, a, b) / np.maximum(lately, 1e-9), np.nan))
-        for x, total in self.influences:                        # a promotion then, and how much of it there was lately
-            out += [x[t + h, i], (total[t + 1, i] - total[np.maximum(t + 1 - 13 * w, 0), i]) / np.minimum(13 * w, t + 1)]
+        for x, total, column in self.influences:                # a promotion then, and how much of it there was lately
+            c = column[i]
+            out += [x[t + h, c], (total[t + 1, c] - total[np.maximum(t + 1 - 13 * w, 0), c]) / np.minimum(13 * w, t + 1)]
         return np.stack(np.broadcast_arrays(*out), axis=1).astype(np.float32), size
 
 
@@ -103,7 +104,7 @@ def ahead(y, dates, groups=(), influences=()):
     fine = np.flatnonzero((t - seen.last[t, i] < 52 * seen.week) & ~np.isnan(seen.y[t + h, i]))[:want]        # what has been asleep for a year is expected to sleep on
     t, i, h = t[fine], i[fine], h[fine]
     x, size = seen.look(t, i, h)
-    learn = lightgbm.Dataset(x, seen.y[t + h, i] / size, weight=size, params=dict(max_bin=MODEL["max_bin"], verbose=-1, num_threads=1), free_raw_data=False)
+    learn = lightgbm.Dataset(x, np.maximum(seen.y[t + h, i], 0) / size, weight=size, params=dict(max_bin=MODEL["max_bin"], verbose=-1, num_threads=1), free_raw_data=False)
     awake = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week)
     out = np.zeros((many, seen.things))
     if len(awake) and len(fine) > 10 * MODEL["min_data_in_leaf"]:

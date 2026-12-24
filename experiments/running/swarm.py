@@ -32,7 +32,7 @@ import pandas as pd
 
 CORE = Path(__file__).resolve().parent.parent / "any-data"
 sys.path[:0] = [str(p) for p in (CORE, Path(__file__).resolve().parent) if str(p) not in sys.path]
-from answering import EARLIER, EVERY_YEAR, IN_ADVANCE, MONTH, QUICK, TOGETHER, VOTE, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
+from answering import EARLIER, EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MONTH, QUICK, TOGETHER, TOTALS, VOTE, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
 from checking import Checker                                                                             # noqa: E402
 from connecting import LOOKS, Data, connect, looks                                                       # noqa: E402
 from page import Page                                                                                    # noqa: E402
@@ -72,8 +72,10 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            "what it goes into or comes from": (TRY, "worked out from another number, such as materials from production"),
            "what comes in and goes out": (TRY, "the level now, plus what comes in, minus what goes out"),
            EVERY_YEAR: (TRY, "a few days or weeks that are different every year"),
+           YEAR_AGO: (TRY, "how large the group was at the same time a year ago"),
            VOTE: (TRY, "four ways to go on, each with a say as large as its record"),
            TOGETHER: (TRY, "one model that learns from all things at once. It takes the most time, and needs LightGBM"),
+           TOTALS: (TRY, "a model for the totals of groups, such as a department in a shop. The things are put right so that they add up to it. It needs LightGBM"),
            IN_ADVANCE: (TRY, "promotions, holidays and other things that are known before they happen"),
            "how long it takes": (TRY, "for deliveries, repairs and other things that start and end"),
            "check every claim": (["Story checker"], "always")}
@@ -516,7 +518,7 @@ def one_choice(out, n, rows, leans, needs, chosen, waits, circle, rules, planner
                 continue
             brain, share = ("Scout", quick) if quick else ("Challenger" if ", with " in tool else "Maker", 1)
             pieces = []
-            for day in range(now["days"]) if tool == TOGETHER or not quick and rows >= CUT else [None]:
+            for day in range(now["days"]) if tool == TOGETHER or skills(tool)[-1] == TOTALS or not quick and rows >= CUT else [None]:
                 pieces.append(job(brain, "try_out", (out, n, tool, takes, quick, day, decided, long), n, skills(tool)[-1], uses=tuple(skills(tool)), rows=round(rows * share), otherwise=[], extra=True,
                                   piece_of=pieces[0] if pieces else None, rank=planner.rank(n, tool, quick, turn)))
             jobs.append(pieces)

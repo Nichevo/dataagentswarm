@@ -21,7 +21,8 @@ python show.py gym --runs 3     # three runs, four weeks apart, so that there is
 | `connecting.py` | Finds how the files connect: what goes in and out, what goes into what, which plan belongs to what, and which outside influences matter |
 | `answering.py` | Answers "what comes next?" and "how long will it take?", and picks the method on days in the past with the rest hidden. With many things, first a quick look at a part of them |
 | `carrying.py` | One of the methods: a vote on where a number is heading |
-| `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM, and is only tried if the others miss by more than 15% |
+| `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM, and is only tried if the others miss by more than 10% |
+| `totalling.py` | One of the methods: first the total of each group, for each day, and then the single things put right so that they add up to it. It needs LightGBM too, and is tried last |
 | `guarding.py` | The first gate. Puts each new file next to the last good one before anything else looks at it |
 | `doubting.py` | Finds mistakes in lists, such as a case size that is ten times too large |
 | `noticing.py` | Finds what was far from what was expected, and looks for the reason in the other files |
@@ -147,8 +148,8 @@ The checker also found a real mistake in the analysis. In the clinic it kept tur
 
 ## Limits
 
-- **The data is made up**, and tidier than real data. Nothing here has seen a real file yet.
+- **The data is made up**, and tidier than real data. The tables on this page were made before the changes of 24 December 2026. Most of those tests were done again after them, with other made-up businesses, and gave the same picture.
 - **The businesses are small**, with up to 100 pairs of store and item. [Running the brains](../running) has full-size runs, with 20 stores and 1,000 items.
-- **Real sales are harder.** [Competitions](../competitions) shows how the brains did on real files, next to the best forecasters.
+- **Real sales are harder.** [Competitions](../competitions) shows what happened on 13 sets of real files, next to the best forecasters.
 - **The checker cannot check a forecast.** It checks that the sentence matches the forecast, and that the forecast was made from today's files.
 - **Reasons are clues, not proof.** "Stock had run out" means that it was empty at the time, not that nothing else happened.

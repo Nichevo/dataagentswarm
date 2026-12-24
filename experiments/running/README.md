@@ -60,6 +60,8 @@ Made-up shops with three years of sales, stock and deliveries, on 4 cores and 16
 | 20 by 500 | 3.6 million | 36 seconds | 19 seconds | 1.3 minutes | 1.0 GB | 2.4 GB |
 | 20 by 1,000 | 7.3 million | 62 seconds | 52 seconds | 2.2 minutes | 1.9 GB | 3.5 GB |
 
+The newest methods came after these measurements. Old and new version were timed right after each other on the same PC, which was slower at that time: 14 and 24 seconds for the smallest of these files, 40 and 47 for the middle ones, and 101 and 107 for the largest. So they cost another 5 to 10 seconds.
+
 The very first full-size run took 12.4 minutes. Its own page showed what to do about that. For example, the brain that checks the story looked up the same rows again for every sentence, and the brain that looks back worked out each earlier day twice.
 
 Worked out from those runs, and not measured: with 7 brains on 8 cores the three sizes take 8, 24 and 47 seconds, and with 15 brains on 16 cores 8, 23 and 46. Some jobs have to wait for others, so more brains hardly make one run quicker. They do help with several sets of files.

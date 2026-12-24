@@ -17,6 +17,7 @@ import numpy as np
 SPEEDS = np.array([.05, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1])
 FADING = np.array([(level, trend, lasts) for level in (.1, .3, .6, .9) for trend in (.05, .2, .4) for lasts in (.8, .9, .98)]).T[:, :, None]
 LEAST = 6                                       # steps of history to be marked on
+TRUST = 6                                       # how much more say a better record gives. With 6, a way that was 10% further off has about half as large a say
 PART = 256                                      # columns to work on at a time
 
 
@@ -112,7 +113,7 @@ def says(tried, y):
     off, days = np.nanmean(off, axis=0), np.sum(days, axis=0)
     off = off / np.maximum(off.mean(axis=0), 1e-9)
     everyone = np.nanmean(off, axis=1)[:, None]
-    say = np.maximum((np.nan_to_num(off) * days + everyone) / (days + 1), .05) ** -3.
+    say = np.maximum((np.nan_to_num(off) * days + everyone) / (days + 1), .05) ** -float(TRUST)
     return say / say.sum(axis=0)
 
 

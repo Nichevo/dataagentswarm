@@ -13,6 +13,7 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
 import sharing
+import totalling
 from carrying import carry_on
 from connecting import Data, Named, a_slice, learn_mix, moves
 from reading import AHEAD, Grid, ends, next_date, stages
@@ -22,12 +23,16 @@ CLEARLY = .98                                   # a tool must score at least 2% 
 PROVEN = .997                                   # for something that is already known to matter, any real gain will do
 MUCH = .9                                       # and at least 10% better than the one that already has the job
 EVERY_YEAR = "what comes back every year"
+YEAR_AGO = "what came a year ago"               # for when there is too little to see a year twice
 VOTE = "a vote on where it is heading"
 TOGETHER = "what all of them teach"             # one model that learns from all things at once, see sharing.py
-LEFT = .15                                      # it only gets a turn if the best of the others misses by more than this
+TOTALS = "what the totals say"                  # a model for the totals of the groups. The things are put right so that they add up to it, see totalling.py
+LEFT = .10                                      # it only gets a turn if the best of the others misses by more than this
+SURE = .01                                      # and this one only if the totals of the groups are off by more than this
 IN_ADVANCE = "what is known in advance"         # such as promotions and holidays
 ALWAYS = ("recent average", "stays as it is", "pattern of everything", "pattern of each one")       # these fit any number
 STEPS = 240                                     # how far back the vote looks
+CLOSED = .2                                     # a day on which everything together does less than this, next to usual, is as good as closed
 NOTHING = .02                                   # a level has run out below 2% of its average
 MOST = .01                                      # the largest share of the marks for one thing, or five times the average if there are few
 EARLIER = range(1, 11)                          # months back to try the ways to tell how long something takes
@@ -192,6 +197,12 @@ def how_long(data, name, locked=None, look=True, tried=None):
     return pick(marks, locked) or locked or next(iter(tools)), tools, now, promise(marks) if marks else 0.
 
 
+def spread_as(forecast, real, promised, came, blocks):
+    """The forecast, with the total of each block put right. What is still wrong then is only on which day or in which week it comes."""
+    even, promised = 1 / np.bincount(blocks)[blocks, None], promised.to_numpy()[blocks]
+    return np.where(promised > 0, forecast.to_numpy() / np.where(promised > 0, promised, 1), even) * came.to_numpy()[blocks]
+
+
 def score(marks):
     """How far off, plus how far it leans the same way time after time. Misses that cancel out only count once. Lower is better.
 
@@ -313,6 +324,20 @@ def pattern(y, dates, year=None):
     return tuple(week[d.dayofweek] * np.clip(wave(d) @ year, .2, None) for d in (y.index, dates))
 
 
+def a_year_ago(y, dates):
+    """The shape of the week, times how large each column of y was a year earlier, for y itself and for the dates to come. Before there was a year to look back on, it is flat."""
+    step, week = days_apart(y), shape_of_week(y)
+    flat = (y / week[y.index.dayofweek].clip(.05)).rolling(max(round(7 / step), 1), center=True, min_periods=1).mean()
+    back = lambda d, years: d - pd.DateOffset(years=years) if step >= 28 else d - pd.Timedelta(days=364 * years)
+    was = [flat.reindex(pd.DatetimeIndex([back(d, max(-(-(d - y.index[-1]).days // 364), 1)) for d in days]), method="nearest", tolerance=pd.Timedelta(days=max(step / 2, 3))).to_numpy() for days in (y.index, dates)]
+    first = flat.iloc[:max(round(56 / step), 1)].mean().to_numpy()
+    size = np.maximum(np.nan_to_num(np.nanmean(flat.to_numpy(), axis=0)), 1e-9)
+    lately = y.index > y.index[-1] - pd.Timedelta(days=2 * MONTH)
+    grown = np.nan_to_num(flat[lately].mean().to_numpy() / np.nanmean(np.where(np.isnan(was[0][lately]), 0, was[0][lately]), axis=0).clip(1e-9))
+    alike = (grown > .5) & (grown < 2)                          # twice as large as a year ago is a thing that had just begun, or is ending. That says nothing about the time of year
+    return tuple(np.where(alike, np.clip(np.where(np.isnan(x), first, x) / size, .2, 5), 1) * week[d.dayofweek] for x, d in zip(was, (y.index, dates)))
+
+
 def shape_so_far(y, unseen=0):
     """The shape of the week and the year for each date of y. The last dates, if they are to be judged, may not help to work it out.
 
@@ -420,13 +445,63 @@ def moved_by(data, n, driver, slope, y):
     return (1 + slope * (x - x.mean())).clip(.1).set_axis(y.columns, axis=1).fillna(1)
 
 
+def adds(x, y):
+    """The effect of an outside influence that each thing has a number of its own for, such as a price or a promotion, as a factor for each date and column of x.
+
+    `y` has the shape of the week and the year taken out. Every thing compares its own days with the days around them. How much 1 more of x does
+    is learned from all things together, and a thing only goes its own way as far as that is clearly more than luck.
+    """
+    names, around, x, y = (x.index, x.columns), max(round(MONTH / max(days_apart(y), 1)) | 1, 5), x.to_numpy(float), y.to_numpy(float)
+    average = lambda z: np.nan_to_num(np.nansum(z, axis=0) / np.maximum((~np.isnan(z)).sum(axis=0), 1))
+    usual, size = average(x[:len(y)]), average(y)
+    if np.nanmin(x) > 0:
+        x, usual = x / np.where(usual > 0, usual, 1), np.where(usual > 0, 1., 0.)       # a price: what counts is how it differs from what is usual for this thing
+    x, known = np.where(np.isnan(x), usual, x), ~np.isnan(y)
+    many = surroundings(known.astype(float), around)
+    near = lambda z: surroundings(np.where(known, z, 0), around) / np.maximum(many, 1)
+    level = near(y)
+    use = known & (many >= around // 2) & (level > 0)
+    dx, off = np.where(use, x[:len(y)] - near(x[:len(y)]), 0), np.where(use, np.minimum(y / np.where(level > 0, level, 1) - 1, 4), 0)
+    both, much, square, days = (dx * off).sum(axis=0), (dx ** 2).sum(axis=0), (off ** 2).sum(axis=0), use.sum(axis=0)
+    slope = (size * both).sum() / max((size * much).sum(), 1e-9)
+    wrong = (square - 2 * slope * both + slope ** 2 * much) / np.maximum(days - 1, 1)
+    own, luck, on = both / np.maximum(much, 1e-9), 2 * wrong / np.maximum(much, 1e-9), (much > 1e-6) & (wrong > 0)
+    differ = max(np.average((own[on] - slope) ** 2 - luck[on], weights=1 / luck[on] ** 2), 0) if on.any() else 0
+    slope = slope + np.where(on, differ / np.maximum(differ + luck, 1e-12), 0) * (own - slope)
+    return pd.DataFrame(np.maximum(1 + slope * (x - usual), .1), *names)
+
+
+def surroundings(z, around):
+    """The sum of the steps around each step."""
+    total, half, last = np.concatenate([np.zeros((1, z.shape[1])), np.cumsum(z, axis=0)]), around // 2, len(z)
+    at = np.arange(last)
+    return total[np.minimum(at + half + 1, last)] - total[np.maximum(at - half, 0)]
+
+
+def closed(x, y):
+    """The value of x that says that nothing can happen on that day, such as 0 for a shop that is not open. None if x is not a yes or no, or does not say that."""
+    x, was = x.to_numpy(float), y.to_numpy(float)
+    past = x[:len(was)]
+    for value in np.nanmin(x), np.nanmax(x):
+        on, off = was[past == value], was[(past != value) & ~np.isnan(past)]
+        if np.sum(~np.isnan(on)) >= 10 and np.nansum(off) > 0 and np.nanmean(on) < NOTHING * np.nanmean(off):
+            return value
+    return None
+
+
 def lined_up(data, n, driver, y):
     """An outside influence, such as a promotion, for each date and thing in y."""
+    x, names = on_dates(data, n, driver, y)
+    return x.reindex(columns=names) if names is not None else x.iloc[:, [0] * y.shape[1]]
+
+
+def on_dates(data, n, driver, y):
+    """An outside influence for each date in y, and the name that each thing in y has there, or None if it is the same for all things."""
     x = data.wide(replace(driver, things=tuple(data.tables[driver.table].columns("thing"))), y.index, average=True)
     if (days := round(data.tables[driver.table].step / max((y.index[-1] - y.index[0]).days / max(len(y) - 1, 1), 1))) > 1:
         x = x.ffill(limit=days - 1)                         # a number for a whole week holds on each day of it
     names = [y.columns.get_level_values(n.things.index(c)) for c in driver.things]
-    return x.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else x.iloc[:, [0] * y.shape[1]]
+    return x, (names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else None
 
 
 def label(known):
@@ -443,28 +518,42 @@ def skills(tool):
     base, *extra = tool.split(", with ")
     if base.startswith("pattern of each ") and base != "pattern of each one":
         base = "pattern of each group it found" if base.startswith("pattern of each group found in ") else "pattern of each group"
-    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, VOTE, TOGETHER) else IN_ADVANCE for e in extra)]
+    return [base.split(", for each ")[0], *dict.fromkeys(e if e in (EVERY_YEAR, YEAR_AGO, VOTE, TOGETHER, TOTALS) else IN_ADVANCE for e in extra)]
 
 
 def recent(y, step):
     return y.tail(max(round(56 / step), 3)).mean()
 
 
+def added_up(y, group):
+    """The total of each group of columns, or nothing where none of them has a number. A group is a number from 0."""
+    x, out = y.to_numpy(float), np.full((len(y), group.max() + 1), np.nan)
+    if len(group) == out.shape[1] and (group == np.arange(len(group))).all():
+        return pd.DataFrame(x, y.index)
+    order = np.argsort(group, kind="stable")
+    starts = np.flatnonzero(np.diff(group[order], prepend=-1))
+    total, some = (np.add.reduceat(z[:, order], starts, axis=1) for z in (np.nan_to_num(x), ~np.isnan(x)))
+    out[:, group[order][starts]] = np.where(some > 0, total, np.nan)
+    return pd.DataFrame(out, y.index)
+
+
 def begun(y):
     """Nothing counts before the first number that is not zero."""
-    return y.where((y != 0).cumsum() > 0)
+    return y.where(((y != 0) & y.notna()).cumsum() > 0)
 
 
 def level_ahead(y, shape, dates, step, vote):
     """The level in each step to come: the recent average, or a vote between simple ways to go on. `shape` is the pattern y had."""
-    shape = pd.DataFrame(np.clip(shape, .05, None), y.index, y.columns).where(y.notna())
+    shape = pd.DataFrame(np.where(np.isnan(y.to_numpy()), np.nan, np.clip(shape, .05, None)), y.index, y.columns)
     if not vote:
         return (recent(y, step) / recent(shape, step)).fillna(0).to_numpy()[None]
     weeks = 7 if step < 2 else 1                                    # weekly numbers, if there is one for every day
     ago = (y.index[-1] - y.index).days.to_numpy() // 7 if weeks == 7 else np.arange(len(y))[::-1]
     ahead = ((dates - y.index[-1]).days.to_numpy() - 1) // 7 if weeks == 7 else np.arange(len(dates))
-    both = [x[ago < STEPS].groupby(-ago[ago < STEPS]).sum(min_count=1) for x in (y, shape)]
-    return carry_on((both[0] / both[1]).to_numpy(), ahead.max() + 1, max(round(56 / step / weeks), 3))[ahead]
+    old = len(ago) - (ago < STEPS).sum()
+    each = old + np.flatnonzero(np.diff(ago[old:], prepend=-1))     # where each week starts
+    came, usual = (np.add.reduceat(np.nan_to_num(x.to_numpy(float)), each, axis=0) for x in (y, shape))
+    return carry_on(np.where(usual > 0, came / np.where(usual > 0, usual, 1), np.nan), ahead.max() + 1, max(round(56 / step / weeks), 3))[ahead]
 
 
 def on_named_days(names, y, dates):
@@ -517,6 +606,12 @@ def decide(n):
         simpler = ahead.count(", with ") < best.count(", with ")
         best = ahead if best not in marks or simpler or better(marks[ahead], marks[best]) else best
         known = takes[best]
+    if TOTALS in n["could"] and marks and best.startswith("pattern of ") and np.mean(marks[best], axis=0)[3] > SURE:          # the last word, so that it is about everything that was taken into account. A part of the things says little about a total
+        tool, takes = f"{best}, with {TOTALS}", (*known, TOTALS)
+        if marks[best] and (m := (yield [(tool, takes, False)])[0]):
+            marks[tool] = m
+            if better(m, marks[best]):
+                best, known = tool, takes
     if locked and locked != best and marks:
         if locked not in marks:
             marks |= fair({locked: (yield [(locked, needs, False)])[0]})
@@ -542,7 +637,7 @@ def worth_a_look(marks, best, most=3):
 
 def search(n):
     """Starts with the simple tools. Then takes one more thing into account at a time, for as long as that clearly helps."""
-    could, quick, known, going = [k for k in n["could"] if k != TOGETHER], n["quick"], (), True
+    could, quick, known, going = [k for k in n["could"] if k not in (TOGETHER, TOTALS)], n["quick"], (), True
     simple = [tool for tool in n["simple"] if tool != TOGETHER] or n["simple"]
     marks = fair(dict(zip(simple, (yield [(tool, (), quick) for tool in simple]))))
     best = pick({tool: m[-3:] for tool, m in marks.items()}) or simple[0]
@@ -564,7 +659,7 @@ def search(n):
         tried = {named(other, known): m for other, m in zip(close, (yield [(named(other, known), known, quick) for other in close])) if m}
         marks |= tried
         best = min((best, *tried), key=lambda tool: score(marks[tool]))
-    if TOGETHER in n["could"] and marks and best != TOGETHER and np.mean(marks[best], axis=0)[0] > LEFT:
+    if TOGETHER in n["could"] and marks and best != TOGETHER and max(np.mean(marks[best], axis=0)[[0, -1]]) > LEFT:
         tries, start = {TOGETHER: ()}, marks[best]              # it takes long to learn, so it comes last, and only if there is much left to win
         if best.startswith("pattern of "):
             tries[named(best.split(", with ")[0], (*known, TOGETHER))] = (*known, TOGETHER)
@@ -587,21 +682,22 @@ class Forecaster:
         about this many things. With 0 there are no quick looks, and everything is tried on everything.
         """
         self.data, self.found, self.memory, self.look, self.ahead, self.allowed, self.quick = data, found, memory or {}, look, ahead, allowed or (lambda skill, about: True), QUICK if quick is None else quick
-        self.picks, self.known, self.past, self.promised, self.marks, self.seen_as, self.parts, self.said = {}, {}, {}, {}, {}, {}, {}, {}
+        self.picks, self.known, self.past, self.promised, self.marks, self.seen_as, self.parts, self.said, self.closing = {}, {}, {}, {}, {}, {}, {}, {}, {}
 
-    def history(self, data, n, grid=None):
+    def history(self, data, n, grid=None, wanted=True):
+        """A table of dates x things. What went out while a shelf was empty is filled in with what was probably wanted. With wanted=False it is what really happened."""
         level = data.tables[n.table].kind.get(n.column) == "level"
         known = data.__dict__.setdefault("histories", {})           # asked for by every tool
-        if grid is None and (n, level) in known:
-            return known[n, level]
+        if grid is None and (n, level, wanted) in known:
+            return known[n, level, wanted]
         y = data.wide(n, grid)
         if grid is None and data.tables[n.table].shape == "series":
             y = y[y.notna().any(axis=1)]
         y = y.ffill().fillna(0) if level else y.fillna(0)
-        if not level and (empty := self.nothing_left(data, n, y)) is not None:
+        if wanted and not level and (empty := self.nothing_left(data, n, y)) is not None:
             y = filled_in(y, empty)
         if grid is None:
-            known[n, level] = y
+            known[n, level, wanted] = y
         return y
 
     def nothing_left(self, data, n, y):
@@ -622,10 +718,12 @@ class Forecaster:
         `known` is what the patterns take into account besides the week and the year: see `could_matter`.
         """
         step = data.tables[n.table].step
-        y = self.history(data, n)
+        y, shut = self.history(data, n), self.shut(data, n, dates)
+        if shut is not None:                                        # a closed day says nothing about the others
+            y = y.mask(shut[:len(y)])
         still = lambda values: pd.DataFrame(np.tile(np.asarray(values, float), (len(dates), 1)), dates, y.columns)
 
-        tools = {"stays as it is": lambda: still(y.iloc[-1]), "recent average": lambda: still(recent(begun(y), step).fillna(0))}
+        tools = {"stays as it is": lambda: still(y.ffill().fillna(0).iloc[-1]), "recent average": lambda: still(recent(begun(y), step).fillna(0))}
         if data.tables[n.table].kind[n.column] != "level":
             tools = dict(reversed(tools.items()))
         for name, group in self.groupings(data, n, y).items():
@@ -638,7 +736,28 @@ class Forecaster:
             tools["what it goes into or comes from"] = lambda: self.from_mix(data, n, y, dates)
         if n in self.found["balance"] and all(self.can(flow) for flow, _ in self.found["balance"][n][0]):
             tools["what comes in and goes out"] = lambda: self.from_balance(data, n, y, dates)
+        if shut is not None:
+            tools = {tool: lambda ask=ask: ask().mask(shut[len(y):], 0.) for tool, ask in tools.items()}
         return {tool: ask for tool, ask in tools.items() if all(self.allowed(skill, str(n)) for skill in skills(tool))}
+
+    def says_closed(self, n):
+        """What says in advance that nothing can happen, such as a list of the days on which each shop is open, with the value that says so. That needs no test: nobody sells anything in a closed shop."""
+        if n not in self.closing:
+            self.closing[n], y = [], self.history(self.data, n)
+            for driver in self.told_ahead(n) if self.data.tables[n.table].kind.get(n.column) != "level" else []:
+                x = self.data.wide(replace(driver, things=tuple(self.data.tables[driver.table].columns("thing"))), y.index, average=True).to_numpy(float)
+                if not np.isnan(x).all() and ((x == np.nanmin(x)) | (x == np.nanmax(x)) | np.isnan(x)).all() and np.nanmin(x) < np.nanmax(x) \
+                        and (value := closed(lined_up(self.data, n, driver, y), begun(y))) is not None:
+                    self.closing[n].append((driver, value))
+        return self.closing[n]
+
+    def shut(self, data, n, dates):
+        """For each step until now and each one to come, and for each thing: is it known in advance that nothing can happen? None if nothing ever says so."""
+        if not (says := self.says_closed(n)):
+            return None
+        y = self.history(data, n)
+        both = y.reindex(y.index.append(dates))
+        return np.any([lined_up(data, n, driver, both).to_numpy(float) == value for driver, value in says], axis=0)
 
     def can(self, n):
         """Is there a method left that may be used for this number?"""
@@ -659,7 +778,7 @@ class Forecaster:
         """Every way to share a pattern, from everything together to each one alone, with the group of each column of y."""
         shared = {"everything": np.zeros(y.shape[1], int)}
         for (c, fact), facts in [f for f in data.context(n.table).items() if f[0][0] in n.things]:
-            shared[f"each {fact}"] = pd.factorize(y.columns.get_level_values(n.things.index(c)).map(facts))[0]
+            shared[f"each {fact}"] = pd.factorize(y.columns.get_level_values(n.things.index(c)).map(facts), use_na_sentinel=False)[0]      # those that the list does not have go together
         for c, members in self.found_groups(data, n, y).items():
             shared[f"each group found in {c}"] = members
         if len(n.things) > 1:
@@ -671,7 +790,7 @@ class Forecaster:
         """Things that move alike, whether or not any file says that they belong together. For each kind of thing, the group of each column."""
         known = data.__dict__.setdefault("groups", {})
         if n not in known:
-            known[n] = {}
+            known[n], y = {}, self.history(data, n)                 # always from the same numbers, whoever asks first
             for i, c in enumerate(n.things):
                 total = y.T.groupby(level=i).sum().T
                 if (group := alike(total)) is not None:
@@ -688,13 +807,24 @@ class Forecaster:
         return out[out.dayofweek.isin(past.dayofweek)] if step < 2 else out         # leave out the days it is always closed
 
     def from_all(self, data, n, y, dates):
-        """One model that learned from everything together. It sees the groups in the files, and whatever is known in advance."""
+        """One model that learned from everything together. It sees the groups in the files, and whatever is known in advance.
+
+        On some days with a name, such as the first of January, everybody is as good as closed. It does not learn from those. Otherwise two Sundays on which everybody was
+        closed would make it think that Sundays are quiet.
+        """
         said = self.said.get((n, TOGETHER, data.today))
         if said is None:
             groups = [group for name, group in self.groupings(data, n, y).items() if name != "each one" and "found" not in name][:6]
             both = y.reindex(y.index.append(dates))
-            influences = [lined_up(data, n, replace(k[0], things=k[1].things), both) for k in self.could_matter(n) if isinstance(k, tuple) and not isinstance(k, Named)]
-            said = sharing.ahead(begun(y), dates, groups, influences)
+            influences, everything, open_ = [], np.zeros(y.shape[1], int), np.ones(len(both))
+            for k in data.named():
+                effect = on_named_days(data.names(k, both.index), y.sum(axis=1).to_frame(), both.index)
+                open_ = np.where(effect[:, 0] < CLOSED, effect[:, 0], open_)
+                influences.append((effect, everything))
+            for driver in self.told_ahead(n):
+                x, names = on_dates(data, n, driver, both)
+                influences.append((np.column_stack([x, np.zeros(len(x))]), everything if names is None else x.columns.get_indexer(names)))        # the last column is for things that it says nothing about
+            said = sharing.ahead(begun(y).where(np.repeat(open_[:len(y), None] == 1, y.shape[1], axis=1)), dates, groups, influences).mul(open_[len(y):], axis=0)
             self.said[n, TOGETHER, data.today] = said
         return said
 
@@ -730,33 +860,77 @@ class Forecaster:
         found = [(driver, number) for number, drivers in self.found["driver"].items() for _, _, driver in drivers
                  if (number.table, number.column, number.when) == (n.table, n.column, n.when) and set(number.things) <= set(n.things)
                  and self.data.tables[driver.table].kind[driver.column] == "ahead"]
+        shut = {(driver.table, driver.column) for driver, _ in self.says_closed(n)}
+        found = [(driver, number) for driver, number in found if (driver.table, driver.column) not in shut]
         level = self.data.tables[n.table].kind[n.column] == "level"
-        return [EVERY_YEAR, VOTE, *self.data.named(), *found, *([] if level or not sharing.enough(self.history(self.data, n), self.data.tables[n.table].step) else [TOGETHER])]
+        y, step = self.history(self.data, n), self.data.tables[n.table].step
+        more = [] if level else [name for name, enough in ((TOGETHER, sharing.enough), (TOTALS, totalling.enough)) if enough(y, step)]
+        days = (y.index[-1] - y.index[0]).days                  # as long as some of the earlier days have less than two years before them, last year is all they can go by
+        seen_once = [YEAR_AGO] if not level and step < 300 and 364 + MONTH <= days < 2 * 364 + 3 * self.ahead else []
+        return [EVERY_YEAR, *seen_once, VOTE, *self.data.named(), *found, *more]
+
+    def told_ahead(self, n):
+        """Every number that is known in advance for the things of this one, or for some kind of them, such as a price, or the days a store is closed. Whether it matters is for the model to find out."""
+        out = []
+        for driver in self.data.numbers("ahead"):
+            fits = [next((mine for mine in n.things if self.data.family[n.table, mine][0] == self.data.family[driver.table, c][0]), None) for c in driver.things]
+            if None not in fits and len(set(fits)) == len(fits) and driver != self.found["plan"].get(n):
+                out.append(replace(driver, things=tuple(fits)))
+        return out
+
+    def from_totals(self, data, n, y, dates):
+        """The ways to add this number up, and what a model of its own says about the totals in the smallest groups."""
+        about = {f"each {fact}": c for (c, fact), _ in data.context(n.table).items() if c in n.things} | {f"each {c}": c for c in n.things}
+        groups = [(about[name], group) for name, group in self.groupings(data, n, y).items() if name in about]
+        ways = totalling.ways(groups, y.shape[1])
+        said = self.said.get((n, TOTALS, data.today))
+        if said is None:
+            both = y.reindex(y.index.append(dates))
+            names = [pd.factorize(data.names(k, both.index).fillna(""))[0] for k in self.could_matter(n) if isinstance(k, Named)]
+            moves = [np.nan_to_num(lined_up(data, n, replace(k[0], things=k[1].things), both).to_numpy(float)) for k in self.could_matter(n) if isinstance(k, tuple) and not isinstance(k, Named)]
+            said = pd.DataFrame(totalling.ahead(begun(y), dates, ways, names, moves)[-1], dates)
+            self.said[n, TOTALS, data.today] = said
+        return ways[-1], said.to_numpy()
 
     def shaped(self, data, n, y, dates, group, known=()):
         """The level, with the shape of the week and the year of its group, and the effect of everything else that is known to matter."""
+        if TOTALS in known:
+            return totalling.put_right(self.shaped(data, n, y, dates, group, tuple(k for k in known if k != TOTALS)), *self.from_totals(data, n, y, dates))
         if TOGETHER in known:                                   # what one model learned from everything, and what the thing itself did, are both right about something
             return (self.shaped(data, n, y, dates, group, tuple(k for k in known if k != TOGETHER)) + self.from_all(data, n, y, dates)) / 2
         y, about, step = begun(y), self.memory.get(n, {}), data.tables[n.table].step
-        effect = pd.DataFrame(1., y.index.union(dates), y.columns)
-        usual = lambda: (y / effect.loc[y.index]).where(effect.loc[y.index] > .2)       # a day it was as good as closed says nothing about other days
-        together = lambda y: y.T.groupby(group).sum(min_count=1).T
+        effect, group = pd.DataFrame(1., y.index.append(dates), y.columns), np.asarray(group)
+        size, there = np.nan_to_num(np.nanmean(y.to_numpy(float), axis=0)), np.maximum.accumulate(y.notna().to_numpy(), axis=0)
+
+        def together(z):
+            """The total of each group. If some of its things are closed, it is what the total would have been if they were as large as usual next to the others."""
+            total = added_up(z, group)
+            if (z.notna().to_numpy() == there).all():
+                return total
+            open_, everything = (added_up(pd.DataFrame(np.where(on, size, 0.), y.index), group).to_numpy() for on in (z.notna().to_numpy(), there))
+            share = open_ / np.maximum(everything, 1e-9)
+            return (total / np.where(share > .1, share, 1)).where(share > .1)
+
+        def usual():
+            """The numbers without the effects so far. A day it was as good as closed says nothing about other days."""
+            so_far = effect.to_numpy()[:len(y)]
+            return pd.DataFrame(np.where(so_far > CLOSED, y.to_numpy(float) / np.maximum(so_far, CLOSED), np.nan), y.index, y.columns)
         for k in known:
             if isinstance(k, Named):
                 effect = effect * on_named_days(data.names(k, effect.index), together(usual()), effect.index)[:, group]
             elif isinstance(k, tuple) and k[0].things:
                 driver, number = k
-                slope = moves(data, driver, number, sure=False)[1]          # learned again, from this data only
-                effect = effect * moved_by(data, n, replace(driver, things=number.things), slope, effect)
+                x, now = lined_up(data, n, replace(driver, things=number.things), effect).set_axis(y.columns, axis=1), usual()
+                effect = effect * adds(x, now / np.clip(pattern(together(now), dates)[0][:, group], .05, None))
             elif isinstance(k, tuple):
                 effect = effect * self.moves_groups(data, k[0], together(usual()), effect)[:, group]
-        past, future = pattern(together(usual()), dates, about.get("year"))
+        past, future = a_year_ago(together(usual()), dates) if YEAR_AGO in known else pattern(together(usual()), dates, about.get("year"))
         past, future = past[:, group], future[:, group]
         if EVERY_YEAR in known:
             clean = usual()
             back = comes_back(clean.fillna(clean.rolling(29, center=True, min_periods=1).mean()), dates, about.get("spells", ()), about.get("told", ()))
             past, future = (shape * size[:, None] for shape, size in zip((past, future), back))
-        return pd.DataFrame(level_ahead(y, past * effect.loc[y.index].to_numpy(), dates, step, VOTE in known) * future, dates, y.columns) * effect.loc[dates]
+        return pd.DataFrame(level_ahead(y, past * effect.to_numpy()[:len(y)], dates, step, VOTE in known) * future * effect.to_numpy()[len(y):], dates, y.columns)
 
     def moves_groups(self, data, driver, total, effect):
         """The effect of something that is the same for all things, but may move one group more than another."""
@@ -970,7 +1144,8 @@ class Forecaster:
         totals = [np.mean([np.abs(wrong @ np.eye(v.max() + 1)[v]).sum() for v in views]) / all_] if views else []
         if data.tables[n.table].kind[n.column] != "level" and step < MONTH:
             blocks = np.arange(len(forecast)) // size
-            forecast, real = forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
+            steps, forecast, real = (forecast, real), forecast.groupby(blocks).sum(), real.fillna(0).groupby(blocks).sum()
+            totals.append(np.nansum(np.abs(spread_as(*steps, forecast, real, blocks) - steps[1].to_numpy())) / all_)
         off, both = (forecast - real).to_numpy(), (forecast.abs() + real.abs()).sum().to_numpy()
         typical = (np.nansum(np.abs(off), axis=0)[both > 0] / both[both > 0]).mean() if (both > 0).any() else 0.      # between 0 and 1, so that tiny things cannot run away with it
         return np.nansum(np.abs(off)) / all_, np.nansum(off) / all_, 2 * typical, *totals
