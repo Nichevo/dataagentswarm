@@ -108,6 +108,12 @@ Of 320 mistakes they found 308, and knew the right value for 284. There were 3 f
 
 The record of all decisions was changed 300 times afterwards, and that was noticed 300 times.
 
+### Is a forecast stopped that goes wrong while the files are fine?
+
+`python test_guard.py --second --seeds 12 13`. A method was made to go wrong for one family or region, 178 times. In 176 of them the old number stayed until a person has looked. If there was real news about that group in the same week, nothing waited, 14 out of 14 times.
+
+In 12 of 48 normal weeks something had to wait too. Five of them were looked into, and it was right each time: somebody had just put a forecast in the files right, and the brains still took off their own correction as well. Their new number was 26 to 31% too low, and the one that was used in its place at most 6% off.
+
 ### Do they see what changed since last week?
 
 `python test_tracker.py --seeds 16 17 18 19`, 16 companies that plan by the week, for half a year.

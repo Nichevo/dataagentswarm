@@ -85,6 +85,22 @@ Nobody can work out a safety stock that is blank, because it is a decision and n
 
 On the same 20 companies without any mistakes there were 3 false alarms, and there were none on 32 businesses that have nothing to do with supply.
 
+## The second gate: what is worked out
+
+The files can be fine, and a method can still go wrong, for example for one family only. So what is expected now is put next to what was expected last time for the same weeks. If a group moved by more than 25% and there is no news that explains it, the old number stays until you have looked.
+
+The test had 8 made-up companies that were looked at every week:
+
+| What happened | Times | Had to wait |
+| --- | --- | --- |
+| A method was made to go wrong for one family or region | 178 | 176 |
+| The same, for a group that there was real news about | 14 | 0 |
+| A normal week | 48 | 12 |
+
+**The 12 normal weeks looked like false alarms.** We looked into five of them, and each time it was right to wait. Somebody had just put a forecast in the files right, and the brains still took off their own correction as well. So their new number was 26 to 31% too low. The old one, which was used in its place, was at most 6% off.
+
+**What this gate cannot see.** If there is news about a group and a method goes wrong for it in the same week, the news explains the jump and nothing waits.
+
 ## The last gate: what leaves this PC, and what is written down
 
 Nothing leaves this PC by itself. The brains do not place orders, change your planning system or write to anybody. Their advice is a line on the page, and you follow it or you don’t.

@@ -25,3 +25,21 @@ all together                                          580    469        106     
     business farm 15 | ten times as much in the newest week | weather | 
 
 The record: 300 of 300 changes to it afterwards were noticed, at the right line
+
+The second gate, python test_guard.py --second --seeds 12 13
+
+48 normal weeks: something had to wait in 12
+    ('cases', 12, [('Soap', -0.25)])
+    ('cases', 12, [('Soap', -0.25)])
+    ('cover', 12, [('Snacks', -0.31)])
+    ('cover', 12, [('Snacks', -0.3)])
+    ('min max', 12, [('Paper', -0.31)])
+    ('min max', 12, [('Paper', -0.31)])
+    ('orders', 12, [('Snacks', -0.31)])
+    ('orders', 12, [('Snacks', -0.3)])
+    ('cases', 13, [('Snacks', -0.28)])
+    ('cover', 13, [('Drinks', -0.26)])
+    ('min max', 13, [('Drinks', -0.25)])
+    ('min max', 13, [('Drinks', -0.25)])
+A method that goes wrong for one group: stopped 176 of 178 times
+A method that goes wrong for one group about which there is news: stopped 0 of 14 times
