@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from paper import Papers
+from paper import Papers, by_date, file_name
 from remembering import Belief
 from telling import days, in_words, plural
 
@@ -28,6 +28,7 @@ class Checker:
     def __init__(self, tables, today, folder):
         """`tables` are the files as they were read, with nothing worked out yet."""
         self.tables, self.today = {t.name: t for t in tables}, today
+        self.folder = Path(folder)
         self.forecast = Papers(Path(folder) / "forecast", "made_on")
         self.made_on = pd.Timestamp(pd.read_csv(Path(folder) / "numbers.csv").made_on.max())
         self.waits = pd.read_csv(Path(folder) / "waits.csv", parse_dates=["started", "promised", "ended", "expected"], dtype=dict(thing=str, row=str))
@@ -229,6 +230,66 @@ class Checker:
         if abs(size - percent(claim.says)) > ROUND:
             return f'it is {100 * size:+.0f}%, not "{claim.says}"'
         return f"{100 * size:+.0f}% is too small to be sure of, as this is usually off by {100 * sure:.0f}%" if abs(size) < sure - ROUND else None
+
+    def from_above(self, source):
+        """The numbers from above in a file that end after today, as periods x groups, with the first and the last day of each period, and which list says what is in each group."""
+        name, column = source.split(".", 1)
+        t = self.tables[name]
+        x = t.table(column).dropna(how="all")
+        months = round(t.step / 30.44)
+        if months and x.index.is_month_end.all():
+            x.index = x.index - pd.offsets.MonthBegin(1) - pd.DateOffset(months=months - 1)
+        last = x.index + (pd.DateOffset(months=months) if months else pd.Timedelta(days=round(t.step))) - pd.Timedelta(days=1)
+        return x[last > self.today], x.index[last > self.today], last[last > self.today], t
+
+    def each_day(self, about, first, last):
+        """What happened to each thing from one day to another. A week that is only partly in between counts for that part."""
+        x = self.known(about)
+        step = pd.Series(x.index).diff().median().days
+        long = pd.Series(x.index).diff().shift(-1).dt.days.fillna(step).clip(upper=max(step, 31)).to_numpy()
+        ends = x.index + pd.to_timedelta(long - 1, unit="D")
+        inside = (ends.where(ends < last, last) - x.index.where(x.index > first, first)).days.to_numpy() + 1
+        return np.clip(inside, 0, None) / long @ np.nan_to_num(x.to_numpy(float))
+
+    def asked_for(self, claim):
+        x, first, last, _ = self.from_above(claim.members[0])
+        day = r"\d{1,2} \w{3} \d{4}"
+        a, b = (pd.Timestamp(d) for d in claim.when.split(" to ")) if re.fullmatch(f"{day} to {day}", claim.when) else (pd.Timestamp(int(y), m, d) for y, (m, d) in zip((claim.when[:4], claim.when[-4:]), ((1, 1), (12, 31))))
+        use = (first >= a) & (last <= b)
+        year = pd.DateOffset(years=1)
+        if claim.than == "the last 12 months":
+            before = self.each_day(claim.about, self.today - pd.Timedelta(days=363), self.today).sum() / 364 * ((last - first).days.to_numpy() + 1)[use].sum()
+        elif (last[use] - year).max() <= self.today:
+            before = sum(self.each_day(claim.about, c - year, d - year).sum() for c, d in zip(first[use], last[use]))
+        else:
+            return f"{claim.than} is not over yet"
+        size = x[use].sum().sum() / before - 1
+        if claim.says == "about the same":
+            return None if abs(size) <= SAME + ROUND else f"it is {100 * size:+.0f}%, not about the same"
+        return None if abs(size - percent(claim.says)) <= ROUND else f"it is {100 * size:+.0f}%"
+
+    def shared_out(self, claim):
+        """Do all shares together make the number from above, for each group? What came already since the first day of it counts too."""
+        x, first, last, t = self.from_above(claim.members[0])
+        t_, column = self.number(claim.about)
+        shares = by_date(self.folder / "shared" / file_name(f"{t_.name}.{column}"))
+        if len(shares) != int(claim.says.split()[0]):
+            return f"it is shared out over {len(shares)}"
+        wide, groups = self.known(claim.about), []
+        for c in t.columns("thing"):
+            asked = set(self.names(t, c))
+            found = next((dict(zip(o.rows[key], o.rows[fact])) for o in self.tables.values() if o.shape == "facts" for key in o.columns("thing") for fact in o.columns("thing")
+                          if fact != key and o.rows[key].is_unique and len(asked & set(o.rows[fact])) >= .8 * len(asked) and any(len(set(self.names(t_, k)) & set(o.rows[key])) > 1 for k in t_.columns("thing"))), None)
+            here = [wide.columns.get_level_values(k) for k in range(wide.columns.nlevels)]
+            names = next((h for h in here if len(asked & set(h)) >= .8 * len(asked)), None)
+            groups.append(names if names is not None else next(h for h in here if len(set(h) & set(found)) > 1).map(found))
+        came = sum(self.each_day(claim.about, a, min(b, self.today)) for a, b in zip(first, last))
+        did = shares.reindex([", ".join(map(str, c)) if isinstance(c, tuple) else str(c) for c in wide.columns]).sum(axis=1).to_numpy() + came
+        by = list(zip(*groups)) if groups else ["all"] * len(did)
+        did = pd.Series(did).groupby(pd.Series(by)).sum()
+        asked = x.sum().set_axis([c if isinstance(c, tuple) else (c,) for c in x.columns] if groups else ["all"])
+        off = (did.reindex(asked.index).fillna(0) - asked).abs()
+        return f"the shares of {off.idxmax()} do not add up" if (off > 1.5 + .001 * asked.abs()).any() else None
 
     def biggest_change(self, claim):
         t, _ = self.number(claim.about)

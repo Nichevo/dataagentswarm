@@ -9,6 +9,7 @@ The brains are the ones of ../any-data. Nothing is added to what they can do. He
     Scout           with many things: a quick look with every method, at a small part of them
     Maker           tries one method for one number, on earlier days
     Challenger      tries to beat the best of those with one more thing
+    Splitter        shares a number from above, such as a target for a region or for next year, out over everything below it
     Reviewer        looks back at what the chosen method would have said on each earlier day, and works out how far off it is
     Storyteller     writes the lines for the page
     Story checker   works out every claim in them again, from the tables as they were read, with its own code
@@ -32,6 +33,7 @@ import pandas as pd
 
 CORE = Path(__file__).resolve().parent.parent / "any-data"
 sys.path[:0] = [str(p) for p in (CORE, Path(__file__).resolve().parent) if str(p) not in sys.path]
+from allocating import Allocator, numbers_from_above                                                      # noqa: E402
 from answering import EARLIER, EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MONTH, QUICK, TOGETHER, TOTALS, VOTE, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
 from checking import Checker                                                                             # noqa: E402
 from connecting import LOOKS, Data, connect, looks                                                       # noqa: E402
@@ -45,7 +47,7 @@ from running import CannotGoOn, Job, Plan, Runner, cores, measure               
 from telling import Storyteller                                                                          # noqa: E402
 from watching import Past, summary                                                                       # noqa: E402
 import doing                                                                                             # noqa: E402
-from writing import about_number, looking_back, tables_of, write                                         # noqa: E402
+from writing import about_number, looking_back, tables_of, ways_of, write                                # noqa: E402
 
 TRY = ("Scout", "Maker", "Challenger")
 BRAINS = {"Reader": "reads your files, and works out what each column is",
@@ -54,9 +56,11 @@ BRAINS = {"Reader": "reads your files, and works out what each column is",
           "Scout": "takes a quick look at a small part of your items with every method, so that the detailed work is only done where it is close",
           "Maker": "makes an answer for one number, for everything, with one method",
           "Challenger": "tries to beat that answer, by taking more into account",
+          "Splitter": "shares a number from above, such as a target for a region or a whole year, out over everything below it",
           "Reviewer": "works out how far off the chosen answer is, for everything, each group and each thing",
           "Storyteller": "picks what a person should see first, and writes it down",
           "Story checker": "works every claim in the story out again from your files"}
+SPLIT = "share out numbers from above"
 THINGS = {"Scout": QUICK}                       # how many things are enough for a quick look. With 0, every method is tried on everything
 METHODS = {"in and out": (["Connector"], "a level changes by what comes in and what goes out"),
            "goes into": (["Connector"], "one thing is made of another"),
@@ -78,7 +82,8 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            TOTALS: (TRY, "a model for the totals of groups, such as a department in a shop. The things are put right so that they add up to it. It needs LightGBM"),
            IN_ADVANCE: (TRY, "promotions, holidays and other things that are known before they happen"),
            "how long it takes": (TRY, "for deliveries, repairs and other things that start and end"),
-           "check every claim": (["Story checker"], "always")}
+           "check every claim": (["Story checker"], "always"),
+           SPLIT: (["Splitter"], "a target for a region, a family or a year becomes a number for each thing in each week")}
 FEW = 4                                         # lines of the story to check in one job
 LINE = 25                                       # letters in a line of a file, to guess how many lines there are
 CUT = 200_000                                   # rows. A detailed look at a larger number than this is cut into jobs of one earlier day
@@ -190,7 +195,8 @@ def take_in(out, answers, rules):
     numbers = [(n, data.tables[n.table].size, *ask.leans_on(n)) for n in data.numbers("amount", "level")]
     has = {n: bool(hints.get(n, {}).get("method")) for n, *_ in numbers}
     why = {n: look if look else "its method does what it promised" if has[n] else "its method missed by much more than it promised" for n, *_ in numbers}
-    return numbers, has, why, bool(look), [(t.name, t.size, look or "method" not in hints.get(t.name, {})) for t in data.tables.values() if t.shape == "events" and len(stages(t)) > 1]
+    return numbers, has, why, bool(look), [(t.name, t.size, look or "method" not in hints.get(t.name, {})) for t in data.tables.values() if t.shape == "events" and len(stages(t)) > 1], \
+        list(dict.fromkeys(g.about for g in numbers_from_above(data, set(found["plan"].values())) if rules.allowed(SPLIT, str(g.about))))
 
 
 def at_desk(out, decided=(), waits=()):
@@ -291,6 +297,15 @@ def put_on_paper(out, n, decided, waits):
     return True
 
 
+def share_out(out, n, decided, waits):
+    """Shares out the numbers from above that are about one number, such as the target of each region for next year."""
+    desk = at_desk(out, decided, waits)
+    desk.ask.look = False
+    above = [g for g in numbers_from_above(desk.data, set(desk.found["plan"].values())) if g.about == n]
+    keep(out, f"shared-{n}", Allocator(desk.data, desk.ask, ways_of(out)).share(above))
+    return True
+
+
 def remember(out, decided, waits):
     desk = at_desk(out, decided, {table: tool for table, (tool, _) in waits.items()})
     desk.ask.look = False
@@ -300,14 +315,15 @@ def remember(out, decided, waits):
     desk.memory.save(out)
 
 
-def write_down(out, numbers, decided, waits, left_out):
+def write_down(out, numbers, decided, waits, left_out, shares=()):
     """Puts the parts of all numbers together, in the files that the storyteller starts from. A number that is missing is not passed over in silence."""
     desk = at_desk(out, decided, waits)
     desk.ask.look = False
     for name in ("history", "forecast"):
         tidy_up(Path(out) / name, [say(desk.data, n) for n in numbers])
     write(out, desk.data, desk.found, desk.ask, [fetch(out, f"part-{n}") for n in numbers],
-          [(str(n), f"There is nothing about {n} on this page, because {why}.") for n, why in left_out.items()])
+          [(str(n), f"There is nothing about {n} on this page, because {why}.") for n, why in left_out.items()],
+          [s for n in shares if (Path(out) / "desk" / f"shared-{n}.pickle").exists() for s in fetch(out, f"shared-{n}")])
 
 
 def think_of_lines(out):
@@ -406,7 +422,7 @@ def one_run(folder, out, rules, planner, spent, title="What stands out", first=F
     rules.look_up(names)
     answers = yield [job("Connector", "look_for", (out, what, where), where, what, rows=many, otherwise=NOT_DONE, extra=True) for what, where, many in looks_]
     answers = {(what, where): answer for (what, where, _), answer in zip(looks_, answers) if answer != NOT_DONE}
-    (numbers, has, why, look, tables), = yield [job("Memory", "take_in", (out, answers if looks_ else None, rules), "everything it knows", needed=True, rows=rows)]
+    (numbers, has, why, look, tables, above), = yield [job("Memory", "take_in", (out, answers if looks_ else None, rules), "everything it knows", needed=True, rows=rows)]
     known, before = [n for n, *_ in numbers], {}
     for n, many, leans, _ in numbers:
         planner.take_in(n, many, [m for m in leans if m in known], has[n], look, why[n])
@@ -428,7 +444,9 @@ def one_run(folder, out, rules, planner, spent, title="What stands out", first=F
     yield [*reviews.values(), *waits.values()]
     fine, long = {n: p.answer for n, p in reviews.items() if isinstance(p.answer, tuple)}, {table: p.answer for table, p in waits.items()}
     decided, tools = {n: answer[0] for n, answer in fine.items()}, {table: tool for table, (tool, _) in long.items()}
-    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in reviews.items() if n not in fine}), "all numbers", needed=True, rows=rows),
+    shares = [n for n in above if n in decided]
+    yield [job("Splitter", "share_out", (out, n, decided, tools), n, SPLIT, rows=dict((m, many) for m, many, *_ in numbers)[n], extra=True) for n in shares]
+    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in reviews.items() if n not in fine}, shares), "all numbers", needed=True, rows=rows),
            job("Memory", "remember", (out, decided, long), "all numbers", needed=True, rows=rows)]
     many, = yield [job("Storyteller", "think_of_lines", (out,), "all lines", needed=True)]
     wrong = yield [job("Story checker", "check_lines", (out, k), f"lines {k + 1} to {min(k + FEW, many)}", "check every claim", rows=rows, otherwise={}) for k in range(0, many, FEW)]

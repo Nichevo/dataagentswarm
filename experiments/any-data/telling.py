@@ -15,14 +15,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from paper import Papers
+from paper import Papers, by_date, file_name
 from remembering import Belief
 
 SAME = .03                                      # a change of less than 3% is not worth a sentence
 EMPTY = .02                                     # a level has run out below 2% of its average
 ROOT = {"planned": .1, "follows": .2, "every year": .5}             # what somebody planned, or what only follows from something else, is less of a surprise
-FIRST = dict(out=1, late=2, change=3, odd=4, news=5, group=6)       # what comes first on the page
-MOST = dict(out=1, late=1, change=2, odd=1, news=1, group=1)        # and how many lines of each kind go at the top
+FIRST = dict(out=1, late=2, target=3, change=4, odd=5, news=6, group=7)       # what comes first on the page
+MOST = dict(out=1, late=1, target=1, change=2, odd=1, news=1, group=1)        # and how many lines of each kind go at the top
 ENOUGH = 20                                     # lines of one kind. Nobody reads more, and each of them has to be checked
 
 
@@ -74,6 +74,17 @@ def spell(first, last, every):
     """ "the week of 20 Apr 2026", or "the 3 weeks from 20 Apr 2026"."""
     many = round((last - first).days / dict(day=1, week=7, month=30.4)[every]) + 1
     return f"the {every} of {date(first)}" if many == 1 and every != "day" else date(first) if many == 1 else f"the {many} {every}s from {date(first)}"
+
+
+def source_of(source):
+    """ "targets.target" becomes "targets (target)". A file with years as headings has no name for its numbers."""
+    return source.split(".(")[0] if ".(" in source else named(source)
+
+
+def time_of(first, last):
+    """ "2027", or "1 Jul 2026 to 30 Sep 2026"."""
+    whole = (first.month, first.day, last.month, last.day) == (1, 1, 12, 31)
+    return str(first.year) if whole and first.year == last.year else f"{first.year} and {last.year}" if whole and last.year == first.year + 1 else f"{date(first)} to {date(last)}"
 
 
 def change(size):
@@ -130,6 +141,8 @@ class Storyteller:
         self.numbers, self.totals = read("numbers"), read("totals")
         self.history, self.forecast, self.real, self.said = Papers(Path(folder) / "history"), Papers(Path(folder) / "forecast", "made_on"), {}, {}
         self.odd, self.waits = read("odd", "first", "last"), read("waits", "started", "promised", "ended", "expected")
+        self.folder, self.split = Path(folder), {}
+        self.shared = read("shared", "first", "last")
         self.memory, self.questions = pd.read_csv(Path(folder) / "memory.csv", dtype=str, keep_default_na=False), read("questions")
         self.beliefs = [Belief(*row) for row in self.memory.drop(columns="score").itertuples(index=False) if row.about != "the files"]
         self.today, self.told_before = pd.Timestamp(self.numbers.made_on.max()), Path(folder) / "told.csv"
@@ -148,7 +161,7 @@ class Storyteller:
 
     def lines(self):
         """Every line there is to tell, in the order of the page."""
-        lines = [line for brain in (self.runs_out, self.late, self.changes, self.oddities, self.news, self.groups) for line in brain()]
+        lines = [line for brain in (self.runs_out, self.late, self.targets, self.changes, self.oddities, self.news, self.groups) for line in brain()]
         lines, count, kept = sorted(lines, key=lambda line: (FIRST[line.kind], -line.weight)), Counter(), []
         for line in lines:
             count[line.kind] += 1
@@ -301,6 +314,28 @@ class Storyteller:
                     says = f"{days(abs(usual))} {'late' if usual > 0 else 'early'} on average"
                     line = replace(line, text=f"{text} Over the last year they were {says}.", claims=(*claims, Claim("usually late", says, file)), instead=line)
                 yield line
+
+    def targets(self):
+        """What a number from above asks for, such as the target for next year, and that it is shared out over everything below it."""
+        for source, rows in self.shared.groupby("source", sort=False):
+            to_come = rows[rows["first"] > self.today] if (rows["first"] > self.today).any() else rows
+            rows = to_come[to_come.than == to_come.than.iloc[0]]                # what is held against the same thing
+            n, about, given, first, last = self.numbers[self.numbers.about == rows.about.iloc[0]].iloc[0], named(rows.about.iloc[0]), source_of(source), rows["first"].min(), rows["last"].max()
+            if rows.before.sum() <= 0:
+                continue
+            says, when, than = change(rows.given.sum() / rows.before.sum() - 1), time_of(first, last), rows.than.iloc[0]
+            during = f"from {when}" if " to " in when else f"in {when}"
+            columns, many = n.things.split(", "), len(self.shares(rows.about.iloc[0]))
+            over = f"{many} {plural(columns[0]) if len(columns) == 1 else ('pairs' if len(columns) == 2 else 'combinations') + ' of ' + ' and '.join(columns)}"
+            text = f"{start(given)} asks for {about} to be {says} {during} {'as' if says == 'about the same' else 'than'} in {than}."
+            simple = Line("target", text, (Claim("asked for", says, about, given, when, than, (source,)),), abs(rows.given.sum() / rows.before.sum() - 1), dict(source=source, about=rows.about.iloc[0]))
+            yield replace(simple, text=f"{text} It has been shared out over {over}, and adds up.", claims=(*simple.claims, Claim("shared out", over, about, given, when, members=(source,))), instead=simple)
+
+    def shares(self, about):
+        """What each thing has to do to make the numbers from above come true: things x dates."""
+        if about not in self.split:
+            self.split[about] = by_date(self.folder / "shared" / file_name(about))
+        return self.split[about]
 
     def oddities(self):
         """What was at least a tenth away from what was expected, in the last 12 weeks. What made the biggest difference to the total comes first."""

@@ -6,6 +6,8 @@
     forecast        the same for what is forecast, and for what would have been forecast on earlier days
     odd.csv         what was far from what was expected, and why, if anything in the files explains it
     waits.csv       everything that started in the last year, when it was promised and when it ended, or when it should
+    shared.csv      numbers from above, such as a target for each region or for a year, and how they were shared out: see allocating.py
+    shared          for each store and item, say, what its share of them is
     questions.csv   what only a person can say
     memory.csv      what the brains believe: see remembering.py
 
@@ -17,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from allocating import Allocator, as_files
 from answering import AHEAD, picks_apart, taken_into_account
 from connecting import name_of
 from noticing import Reasons, unexplained, worth_asking
@@ -102,10 +105,10 @@ def about_number(data, found, ask, n, back):
                 odd=pd.DataFrame(odd, columns=["about", "first", "last", "thing", "size", "score", "why", "other"]))
 
 
-def write(folder, data, found, ask, parts=None, more=()):
+def write(folder, data, found, ask, parts=None, more=(), shared=None):
     """Writes everything except the memory, which writes itself down. `parts` holds what `about_number` said for each number, if that has been worked out and put away already.
 
-    `more` are questions of others, as (about, question). They come first.
+    `more` are questions of others, as (about, question). They come first. `shared` holds the numbers from above that are shared out already.
     """
     folder, today = Path(folder), data.today
     folder.mkdir(parents=True, exist_ok=True)
@@ -119,6 +122,10 @@ def write(folder, data, found, ask, parts=None, more=()):
         for name, tables in papers.items():
             put_away(folder / name, tables)
             tidy_up(folder / name, tables)
+    lines, tables, about_them = as_files(data, Allocator(data, ask, ways_of(folder)).everything() if shared is None else shared)
+    put_away(folder / "shared", {about: on_paper(table) for about, table in tables.items()})
+    tidy_up(folder / "shared", tables)
+
     waits = [pd.DataFrame(columns=["file", "row", "thing", "started", "promised", "ended", "expected"])]
     for t in [t for t in data.tables.values() if t.shape == "events" and len(stages(t)) > 1]:
         tool, tools, now, *_ = ask.wait(t.name)
@@ -130,11 +137,18 @@ def write(folder, data, found, ask, parts=None, more=()):
                                        started=t.rows[first], promised=t.rows[promise[0]] if promise else pd.NaT, ended=t.rows[last],
                                        expected=(today + pd.to_timedelta(np.round(days), unit="D")).where(open_)))[t.rows[first] > today - pd.Timedelta(days=364)])
 
-    ask_ = [*more]
+    ask_ = [*more, *about_them]
     ask_ += [(f"{t.name}.{c}", f"Does {c} in {t.name} add up over time, or is it a reading at one moment?") for n in data.numbers("amount", "level")
             for t, c in [(data.tables[n.table], n.column)] if c in t.unsure and worth_asking(data, found, n)]
     ask_ += [(f"{t.name}.{c}", f"Is {c} in {t.name} a promise, or did it really happen then?") for t in data.tables.values() for c in t.unsure if t.shape == "events"]
     ask_ += [(link, f"{link} says which {' and '.join(data.tables[link].columns('thing'))} belong together. What goes into what?") for link in found["ask"]]
     together = {name: pd.concat([p[name] for p in parts if len(p[name])] or [parts[0][name]]) for name in ("numbers", "totals", "odd")}
-    for name, rows in dict(together, waits=pd.concat(waits), questions=pd.DataFrame(ask_, columns=["about", "question"])).items():
+    for name, rows in dict(together, waits=pd.concat(waits), shared=lines, questions=pd.DataFrame(ask_, columns=["about", "question"])).items():
         rows.to_csv(folder / f"{name}.csv", index=False, float_format="%.6g", date_format="%Y-%m-%d")
+
+
+def ways_of(folder):
+    """How each number from above was shared out the last time. That way keeps the job, unless another one does much better."""
+    file = Path(folder) / "shared.csv"
+    before = pd.read_csv(file, dtype=str, keep_default_na=False) if file.exists() else pd.DataFrame(columns=["source", "way"])
+    return before.groupby("source").way.agg(lambda ways: ways.mode().iloc[0]).to_dict()
