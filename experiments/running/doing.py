@@ -88,6 +88,8 @@ class Doing:
         self.before = self.runs[(self.runs.run < self.last.run) & (self.runs.stopped == "")].tail(USUAL)
         self.limits = {b: self.rules.at_once(b) for b in self.rules.known[0] if self.rules.at_once(b)}
         self.brains = int(self.last.brains)
+        self.seen = self.now.memory.max() > 0 and self.last.memory_limit > 0           # without the library psutil, nobody knows how much memory a brain takes
+        self.memory = self.last.memory_limit if self.seen else np.inf
 
     # The lines. Each is (what a person should know, what is behind it)
 
@@ -156,7 +158,7 @@ class Doing:
     def stuck(self):
         """What held the run up, and what would make it shorter."""
         jobs, spent = self.now, where(self.now, self.brains, self.limits)
-        now, options = what_if(jobs, self.brains, self.limits, self.last.memory_limit, int(self.last.cores))
+        now, options = what_if(jobs, self.brains, self.limits, self.memory, int(self.last.cores))
         all_ = sum(s for _, s in spent)
         best = next((o for o in options.itertuples() if o.what in ("limit", "brains", "memory", "limits")), None)
         waits = next(((brain, s) for (why, brain), s in spent if why == "waits for"), None)
@@ -176,12 +178,12 @@ class Doing:
 
     def room(self):
         """How many brains this PC can run, and how many the work can keep busy."""
-        r = room(self.now, self.last.memory_limit, int(self.last.cores))
+        r = room(self.now, self.memory, int(self.last.cores))
         speed = self.speed()
         cores = int(next(p["brains"] for p in speed if p["speed"] >= .9 * max(q["speed"] for q in speed))) if speed else r["cores"]
         most, useful = min(cores, r["memory"]), max(1, round(r["useful"]))
         text = f"This PC can run {most} {'brain' if most == 1 else 'brains'} at once. " + (f"The work of the last run can keep only {useful} of them busy." if useful < most else "The work of the last run can keep all of them busy." if useful < 2 * most else f"The work of the last run could keep about {useful} busy, so a larger PC would help.")
-        body = table(["What sets the limit", "Brains"], [["the cores of this PC" + (", measured" if speed else ""), cores], [f"its memory, if each brain takes as much as the largest one ({much(r['largest'])})", r["memory"]], ["how much of the work can be done side by side", f"{r['useful']:.1f}"]], [0])
+        body = table(["What sets the limit", "Brains"], [["the cores of this PC" + (", measured" if speed else ""), cores], *([[f"its memory, if each brain takes as much as the largest one ({much(r['largest'])})", r["memory"]]] if self.seen else []), ["how much of the work can be done side by side", f"{r['useful']:.1f}"]], [0])
         if speed:
             mine = next(p for p in speed if p["brains"] == cores)
             body += f"<p>{cores} brains at once get {mine['speed']:.1f} times as much done as one{', and more brains hardly add to that' if speed[-1]['brains'] > cores else ''}. The dotted line is what it would be if every brain had a PC to itself.</p><div class='chart pc'></div>"
@@ -191,15 +193,17 @@ class Doing:
         """How much processor time and memory each kind of brain needs, and each method, and what that would be with more data."""
         brains, methods, jobs = needs(self.now), needs(self.now, "skill"), final(self.now)
         busy, large = brains.index[0], brains.memory.idxmax()
-        text = f"The {busy} needs the most processor time, {100 * brains.work.iloc[0] / brains.work.sum():.0f}% of all. The {large} needs the most memory, {much(brains.memory.max())}."
+        text = f"The {busy} needs the most processor time, {100 * brains.work.iloc[0] / brains.work.sum():.0f}% of all." + (f" The {large} needs the most memory, {much(brains.memory.max())}." if self.seen else " Nobody could see how much memory they take, because the library psutil is not used. So this run had few brains at work at once.")
         first = self.runs.iloc[0]
-        if len(self.runs) > 1 and self.last.memory > 1.1 * first.memory:
+        if len(self.runs) > 1 and self.seen and self.last.memory > 1.1 * first.memory > 0:
             text += f" In the first run that was {much(first.memory)}, with {first.rows / self.last.rows:.0%} of the rows of now."
-        line = lambda name, r: [name, int(r.jobs), f"{r.work:.1f}", f"{r.longest:.1f}", much(r.memory)]
+        line = lambda name, r: [name, int(r.jobs), f"{r.work:.1f}", f"{r.longest:.1f}", much(r.memory) if self.seen else "?"]
         body = "<p>Each kind of brain in the last run. The seconds are processor time, and the memory is that of the largest one, with the data that it holds:</p>"
         body += table(["", "Jobs", "Seconds", "Longest", "Memory", "At once"] + ["Your limit"] * bool(self.limits), [[*line(b, r), self.together(jobs[(jobs.brain == b) & (jobs.took > 0)])] + ([f"{self.limits[b]:.0f}" if b in self.limits else ""] if self.limits else []) for b, r in brains.iterrows()])
         body += f"<p>Each method:</p>{table(['', 'Jobs', 'Seconds', 'Longest', 'Memory'], [line(method(m), r) for m, r in methods.iterrows()])}" if len(methods) else ""
-        rows, memory = [], self.last.memory_limit
+        if not self.seen:
+            return text, body
+        rows, memory = [], self.memory
         for times in (1, 2, 5, 10):
             more, fit = grown(self.now, times), int(most_data(self.now, memory) >= times)
             count = min(self.brains, max(int(memory // max(more.memory.max(), 1)), 1))
@@ -304,7 +308,7 @@ class Doing:
         usual = [float(self.before.took.quantile(q)) for q in (.25, .75)] if len(self.before) >= 3 else None
         data = json.dumps(dict(took=round(float(self.last.took), 3), runs=self.history(), usual=usual, lanes=self.lanes(), pc=self.speed())).replace("</", "<\\/")
         opened = "".join(f"<details><summary>{escape(text)}</summary><div class=more>{body}</div></details>" if body else f"<div class=line>{escape(text)}</div>" for text, body in lines)
-        questions = "<h2>About your rules</h2>" + "".join(f"<p>{escape(q)}</p>" for q in self.rules.questions) if self.rules.questions else ""
+        questions = "<h2>About your rules and this PC</h2>" + "".join(f"<p>{escape(q)}</p>" for q in self.rules.questions) if self.rules.questions else ""
         body = f"""<h1>{escape(title)}</h1><p class=quiet>Run {int(self.last.run)}, {when(self.last.when)}. {int(self.last.jobs)} jobs for {len(self.lanes())} kinds of brain, on a PC with {int(self.last.cores)} cores. Tap a line to see what is behind it.</p>
 {opened}{questions}
 <h2>The last run</h2><p class=quiet>Each bar is one job. <span class=key style="background:var(--blue)"></span>the chain that the run had to wait for <span class=key style="background:var(--bar)"></span>jobs that were done next to it</p><div class="chart lanes"></div>

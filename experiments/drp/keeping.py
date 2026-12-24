@@ -99,19 +99,19 @@ def look_back(v, f, goal=.98):
     for s in [*main, *(v.find(name) for name in v.proposals())]:
         said = v.said(s)
         if said["did"] == "turned down":
-            s = v.repo.object_store[s].parents[0]
+            s = v.parents(s)[0]
             said = v.said(s)
         if said["who"] == "Planning system":
             continue
         got = v.outcome(s, wanted, "weeks", "forecast") or played(v, f, s, said["when"], goal)
         if got and got["weeks"] >= EARLY and got != said["came"]:
-            v.write_outcome(s, got, when=f.date)
+            v.write_outcome(s, got)
 
 
 def played(v, f, s, since, goal):
     """The weeks since a change of the settings, as they would have gone with it and without it. The measure is the stock that it takes to serve the goal."""
     start = int(np.searchsorted(f.past.dates, since))
-    weeks, before = f.count - start, v.repo.object_store[s].parents
+    weeks, before = f.count - start, v.parents(s)
     if weeks < EARLY or not before:
         return None
     order = pd.MultiIndex.from_arrays([f.past.things[c].astype(str) for c in f.past.things])

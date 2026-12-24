@@ -1,7 +1,5 @@
 numpy
 pandas<3
-scipy
-psutil
-# not needed, but one method uses the first, and the history of your plans the second
+# not needed. The first is for the methods that learn from everything together, the second sees how much memory each brain takes
 lightgbm
-dulwich
+psutil

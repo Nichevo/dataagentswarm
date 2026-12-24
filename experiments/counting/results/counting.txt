@@ -1,0 +1,30 @@
+python test_counting.py --seeds 21 22 23   and so on up to 32. Twelve companies, each at four moments, that nobody had looked at while this was made
+
+Counts and sums that are exactly right: 1092 of 1092 []
+m3 in stock: 0.9% off on average, 1.9% at most. 9% of it had to be guessed, and a guessed size is 24% off
+Piece or carton: 12 of 12. Room or weight: 11 of 12. Exactly the sizes with a mistake: 12 of 12. A size that was read is at most 1.4% off
+Made of the plan: 1.5 points off. Whoever says 100% is 12.7 off. A share for each {'line': 10, 'item': 2}
+TEU, eight weeks ahead: 6.4% off. The sum alone 6.4%, if all of the plan were made 19.2%, with containers filled to the last corner too 13.5%, as it is now 18.3%. Leans +2.4%. Between low and high: 10 of 12, and the range is 26% wide. Used {'the sum': 12}. Matters most: {'made of the plan': 12}
+open orders, eight weeks ahead: 13.4% off. The sum alone 17.4%, if all of the plan were made 14.2%, as it is now 10.0%. Leans +6.1%. Between low and high: 11 of 12, and the range is 100% wide. Used {'the sum': 7, 'as it is now': 5}. Matters most: {'new orders': 12}
+m3 in stock, eight weeks ahead: 9.8% off. The sum alone 9.8%, if all of the plan were made 10.7%, as it is now 19.2%. Leans +0.6%. Between low and high: 10 of 12, and the range is 50% wide. Used {'the sum': 12}. Matters most: {'sales': 12}
+Counts and sums that are exactly right: 1056 of 1056 []
+m3 in stock: 0.8% off on average, 1.5% at most. 8% of it had to be guessed, and a guessed size is 21% off
+Piece or carton: 12 of 12. Room or weight: 12 of 12. Exactly the sizes with a mistake: 12 of 12. A size that was read is at most 0.0% off
+Made of the plan: 1.9 points off. Whoever says 100% is 9.3 off. A share for each {'item': 6, 'line': 6}
+TEU, eight weeks ahead: 5.4% off. The sum alone 5.4%, if all of the plan were made 13.1%, with containers filled to the last corner too 10.2%, as it is now 10.9%. Leans +1.5%. Between low and high: 11 of 12, and the range is 26% wide. Used {'the sum': 12}. Matters most: {'made of the plan': 12}
+open orders, eight weeks ahead: 14.3% off. The sum alone 14.3%, if all of the plan were made 16.6%, as it is now 14.4%. Leans +5.8%. Between low and high: 11 of 12, and the range is 119% wide. Used {'the sum': 7, 'as it is now': 5}. Matters most: {'new orders': 12}
+m3 in stock, eight weeks ahead: 8.4% off. The sum alone 8.4%, if all of the plan were made 9.9%, as it is now 16.5%. Leans +1.8%. Between low and high: 11 of 12, and the range is 40% wide. Used {'the sum': 12}. Matters most: {'sales': 12}
+Counts and sums that are exactly right: 1120 of 1120 []
+m3 in stock: 0.8% off on average, 2.4% at most. 10% of it had to be guessed, and a guessed size is 18% off
+Piece or carton: 12 of 12. Room or weight: 12 of 12. Exactly the sizes with a mistake: 12 of 12. A size that was read is at most 0.0% off
+Made of the plan: 2.6 points off. Whoever says 100% is 12.9 off. A share for each {'line': 7, 'item': 5}
+TEU, eight weeks ahead: 7.0% off. The sum alone 7.0%, if all of the plan were made 13.3%, with containers filled to the last corner too 7.5%, as it is now 21.2%. Leans +1.6%. Between low and high: 12 of 12, and the range is 47% wide. Used {'the sum': 12}. Matters most: {'made of the plan': 7, 'm3 in a container': 5}
+open orders, eight weeks ahead: 14.9% off. The sum alone 14.6%, if all of the plan were made 14.9%, as it is now 19.7%. Leans +1.4%. Between low and high: 11 of 12, and the range is 132% wide. Used {'as it is now': 7, 'the sum': 5}. Matters most: {'new orders': 12}
+m3 in stock, eight weeks ahead: 8.4% off. The sum alone 8.4%, if all of the plan were made 10.4%, as it is now 21.5%. Leans +6.4%. Between low and high: 11 of 12, and the range is 50% wide. Used {'the sum': 12}. Matters most: {'sales': 12}
+Counts and sums that are exactly right: 1094 of 1094 []
+m3 in stock: 1.5% off on average, 4.3% at most. 9% of it had to be guessed, and a guessed size is 23% off
+Piece or carton: 12 of 12. Room or weight: 12 of 12. Exactly the sizes with a mistake: 12 of 12. A size that was read is at most 0.0% off
+Made of the plan: 2.4 points off. Whoever says 100% is 9.4 off. A share for each {'line': 10, 'item': 2}
+TEU, eight weeks ahead: 8.8% off. The sum alone 8.8%, if all of the plan were made 11.0%, with containers filled to the last corner too 18.4%, as it is now 9.0%. Leans -0.8%. Between low and high: 9 of 12, and the range is 27% wide. Used {'the sum': 12}. Matters most: {'made of the plan': 11, 'size of the goods': 1}
+open orders, eight weeks ahead: 11.2% off. The sum alone 13.2%, if all of the plan were made 11.9%, as it is now 11.3%. Leans -1.0%. Between low and high: 12 of 12, and the range is 151% wide. Used {'as it is now': 10, 'the sum': 2}. Matters most: {'new orders': 12}
+m3 in stock, eight weeks ahead: 9.8% off. The sum alone 9.8%, if all of the plan were made 9.5%, as it is now 15.5%. Leans -0.5%. Between low and high: 12 of 12, and the range is 49% wide. Used {'the sum': 12}. Matters most: {'sales': 12}

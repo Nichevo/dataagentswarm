@@ -13,8 +13,9 @@ Nobody tells them what the data is about, so they are not tied to any topic. Sup
 - **Simple, but adaptable.** The brains know a handful of basic kinds of data, such as "adds up over time" and "a reading at one moment". They work out the rest from the numbers.
 - **They build their own understanding.** They guess how files fit together, test the guess, and keep it only if it holds up. When something surprises them, they look for the reason in the other files.
 - **They remember, and mark themselves.** What they learned is in one small table. Every new file puts each line to the test. You can correct or delete any line, but you never have to.
-- **Small agents with one job each.** They read plain tables from a shared folder and write to it, and never call each other. So any of them can fail, and there is still a page at the end. [The first version](docs/plan.md#small-agents-tied-together) will have sixteen.
+- **Small agents with one job each.** They read plain tables from a shared folder and write to it, and never call each other. So any of them can fail, and there is still a page at the end. [The first version](docs/plan.md#small-agents-tied-together) will have eighteen.
 - **They ask, and carry on.** What is too hard becomes a question for you, and the rest of the run goes on.
+- **Few libraries.** Only numpy and pandas are needed. If another one is missing or does not start, the brains go around it and say so.
 - **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
 - **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
 - **People decide.** The swarm explains and recommends. It never places an order. You can also say which methods the brains may use, how many may work at once, and for how long.
@@ -30,7 +31,7 @@ cd experiments/any-data
 python show.py shops
 ```
 
-The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 300 MB. The last one makes the files of a chain of shops up, and turns them into a page in about 20 seconds. Open `out/shops/page.html`.
+The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 85 MB on Windows, 90 MB on a Mac and 130 MB on Linux. The last one makes the files of a chain of shops up, and turns them into a page in about 20 seconds. Open `out/shops/page.html`.
 
 ## Read more
 
@@ -55,6 +56,7 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 | Do they see how the files fit together? | They found 168 of 175 connections and asked about 6. One was false |
 | And if one file writes its codes in its own way? | The Linker finds SKU-1001, “1001 blue 500 ml” or a supplier’s own code in 228 of 230 cases. Before it, nearly all of those links were lost. It made no false links |
 | And if a file is empty, broken or not a table at all? | All 12 runs with a strange file ended with a page. What the brains cannot work out is a question on it, and until you answer they use the file of last time, or go on without it |
+| And if a library is missing or damaged? | All 8 runs without one ended with a page that says what is missing. Before, 4 of them had no page |
 | And if a new file or column comes in later? | They look at everything they concluded again. In 38 cases they learned just as much from it on the first run as brains that had it from the start |
 | Can they forecast? | They missed by 9.9% on average, a simple average by 17.7% |
 | Do they know how good they are? | They expected to miss by 10.9% |
@@ -62,6 +64,15 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 | Can they break a target for a region or a year down to each item in each store? | Ten of ten kinds of target files were understood, and it always adds up. If the total is right, each item in each store is 10% to 11% off per four weeks, and 62% to 68% if it is shared out evenly |
 | Does the memory help? | A number changes method 0.5 times a year instead of 5, and a run takes 2 seconds instead of 8. That cost 0.2 points of accuracy |
 | Is the story true? | The checker caught 1,958 of 1,985 mistakes that were put in on purpose |
+
+**Counting, m³ and containers** ([counting](experiments/counting)): twelve made-up companies. This is not a part of the brains yet
+
+| Question | Result |
+| --- | --- |
+| How many items, how much stock, now, a year ago and five years ago? | 4,362 of 4,362 numbers were right |
+| How many m³ is that? | 1.0% off on average, although a part of the sizes was missing or wrong |
+| How many containers (TEU) in the next eight weeks, if not all of the plan is made? | 6.8% off, and 14.1% off if you count on all of the plan |
+| How large will the backlog be? | 13.5% off. That is hardly better than saying that it stays as it is |
 
 **Real data** ([competitions](experiments/competitions)): files on which many teams have tried their best. Lower is better
 
@@ -76,6 +87,8 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 For VN1, VN2 and M5 a separate program does a part of the work. The page also says what went wrong in VN1.
 
 A number from above is harder to share out there than in made-up data. If the total of a region is right, each item in each shop is 8% to 39% off in six real files, and 32% to 134% if it is shared out evenly.
+
+The model that learns from everything together got two new kinds of clues, such as how long it is until the next promotion ([features](experiments/features)). On weeks that nothing was chosen on, its miss got 12% smaller for drug stores, 4% for an online grocer and 1.5% for supermarkets. Three other files stayed the same.
 
 They can also learn over time which methods work ([evolving](experiments/evolving)). In six real sales files a simple method got 10% better by starting with what worked on other files, and by swapping its worst versions for small changes of its best ones. This is not a part of the brains yet.
 

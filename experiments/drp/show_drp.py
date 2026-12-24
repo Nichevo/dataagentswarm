@@ -271,7 +271,7 @@ class Page:
                 text = f"{text} came in."
                 inside.append(f"<p>{self.moved_between(before[0]['full'], r['full'])}</p>" if before else "<p>The first plan that the brains saw.</p>")
             else:
-                changes = v.changes(v.repo.object_store[r["full"]].parents[0], r["full"])
+                changes = v.changes(v.parents(r["full"])[0], r["full"])
                 if came:
                     tag = {"helped": "it helped" if r["state"] == "change" else "it would have helped", "made it worse": "it made things worse" if r["state"] == "change" else "it would have made things worse"}.get(came["says"], "no clear difference")
                     score.append((r["who"], r["state"], came["says"]))

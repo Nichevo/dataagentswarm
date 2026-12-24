@@ -463,7 +463,9 @@ def level_or_amount(table, column):
         key = pd.util.hash_pandas_object(max(map(table.names, table.columns("thing")), key=lambda names: names.nunique()), index=False).to_numpy()
         wide = wide.loc[:, key % (many // ENOUGH + 1) == 0]
     wide = wide.dropna(how="all").dropna(how="all", axis=1)     # a plan in the same file may go on after today
-    if wide.isna().mean().mean() > .5:
+    there = wide.notna().to_numpy()
+    between = np.logical_or.accumulate(there) & np.logical_or.accumulate(there[::-1])[::-1]     # things come and go. Only the holes in between count
+    if there.sum() < between.sum() / 2:
         return 0.                               # rows that only appear when something happens are amounts
     if table.step < 2:
         wide = wide - wide.groupby(wide.index.dayofweek).transform("mean")

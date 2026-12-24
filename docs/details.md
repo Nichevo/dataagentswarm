@@ -120,7 +120,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has sixteen agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has eighteen agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -130,6 +130,8 @@ Version 1 has sixteen agents in two swarms. Each has one job and is named after 
 | **List checker** | Finds mistakes in lists, such as a case size that is ten times too large | One wrong line does not spoil the rest |
 | **Linker** | Finds which codes in different files are the same thing, also if they are written differently | No link lost, and no false one |
 | **Join checker** | Lists the rows that still match nothing in the other files | No row drops out unseen |
+| **Measurer** | Turns pieces into m³, kilos and containers, and works out sizes that are missing or cannot be right | The right unit, and what really fits |
+| **Counter** | Adds up and counts, for everything and for each group: now, a year ago and five years ago. Also what is still open, and what is late | Exactly right, or no number at all |
 | **Connector** | Finds what moves with what, between files and columns | Links that really hold, not coincidences |
 | **Forecaster** | Makes one forecast with one method. It has a quick setting for a part of the things, and a detailed one for all of them | Being close, without always being too high or too low |
 | **Timer** | Works out how long things take | When it really comes, not when it was promised |
@@ -307,10 +309,10 @@ Start with one PC and one folder of CSV files. Decisions come next, once the pic
 
 ### How it would be built
 
-- **Python** for the agents, with LightGBM for the heavier forecasting. The simpler methods are a few lines of our own code each.
+- **Python** for the agents, with LightGBM for the heavier forecasting. The simpler methods are a few lines of our own code each. Only numpy and pandas are really needed, and there is a way around every other library.
 - **Plain tables in one folder**, instead of a database. That is enough for 20 stores by 1,000 items, and you can open every one of them. If your files ever get too big for that, DuckDB can [work with data larger than memory](https://duckdb.org/docs/1.4/guides/performance/how_to_tune_workloads) by using the disk.
 - **Small shared tools** that decide nothing, such as reading a table or working out a score. [The plan](plan.md) says how a mistake in one of them can’t take everything down.
-- **conda** to set it up, with two commands. It was tried on Linux. For Windows and the Mac, we checked that all parts are there and fit together.
+- **conda** to set it up, with two commands. On Windows that takes 83 MB. It was tried on Linux. For Windows and the Mac, we checked that all parts are there and fit together.
 - **A web page on your own PC** for the living picture. It is one file that needs no internet, and the test version already makes it.
 - **Its own public repo for the code.** Your real data stays on your PC and is never uploaded. The code is built and tested with made-up and public files only, and nobody has to see yours.
 

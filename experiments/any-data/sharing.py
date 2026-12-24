@@ -4,20 +4,18 @@ A single item has too little history to learn much from. Thousands of them toget
 happened to another one before. So here every earlier week of every thing is one example: what could be seen in that week, and what came after it.
 That is how the best teams in forecasting competitions work.
 
-It needs LightGBM. Without it nothing is missing, except that the brains cannot choose this method.
+It needs LightGBM or scikit-learn. Without both nothing is missing, except that the brains cannot choose this method.
 """
 import numpy as np
 import pandas as pd
 
-try:
-    import lightgbm
-except ImportError:
-    lightgbm = None
+import libraries
 
 THINGS, WEEKS = 100, 40                         # with fewer things or a shorter history there is too little to learn from
 EXAMPLES, EACH = 200_000, 40                    # at most this many in all, and for each thing
 BACK = 110                                      # weeks back to take examples from
 WINDOWS = (1, 2, 4, 8, 13, 26, 52)              # weeks
+FAR = 60                                        # steps. A promotion that is further away than that does not matter
 KINDS = {"the middle": dict(objective="quantile", alpha=.55), "the average": dict(objective="tweedie", tweedie_variance_power=1.5)}        # one model for each. What they say is averaged
 MODEL = dict(learning_rate=.08, num_leaves=31, min_data_in_leaf=100, feature_fraction=.6, bagging_fraction=.7, bagging_freq=1, lambda_l2=1., max_bin=127, num_threads=1, seed=0, deterministic=True, force_row_wise=True, verbose=-1)
 ROUNDS = 150
@@ -25,7 +23,7 @@ ROUNDS = 150
 
 def enough(y, step):
     """Is there enough to learn from? Months are too few and too far apart."""
-    return lightgbm is not None and step < 28 and y.shape[1] >= THINGS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS
+    return step < 28 and y.shape[1] >= THINGS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS and libraries.can_learn()
 
 
 class Seen:
@@ -43,7 +41,7 @@ class Seen:
         self.first = np.where(on.any(axis=0), on.argmax(axis=0), self.steps)
         self.last = np.maximum.accumulate(np.where(real > 0, np.arange(self.steps)[:, None], -10 ** 4))
         self.groups = [(g, so_far(np.stack([np.bincount(g, row, g.max() + 1) for row in real]))) for g in groups]
-        self.influences = [(x := np.nan_to_num(table).astype(np.float32), so_far(x).astype(np.float32), column) for table, column in influences]
+        self.influences = [(x := np.nan_to_num(table).astype(np.float32), so_far(x).astype(np.float32), column, *self.nearest(x > 0), self.answer(x > 0, column, real, on)) for table, column in influences]
 
     @staticmethod
     def so_far(x, every=1):
@@ -51,6 +49,25 @@ class Seen:
         out = np.zeros((len(x) + every, x.shape[1]))
         for k in range(len(x)):
             out[k + every] = out[k] + x[k]
+        return out
+
+    @staticmethod
+    def nearest(there):
+        """For every step, the last one up to then with a promotion or whatever it is, and the first one from then on."""
+        at = np.arange(len(there), dtype=np.int32)[:, None]
+        return np.maximum.accumulate(np.where(there, at, -FAR)), np.minimum.accumulate(np.where(there, at, len(there) + FAR)[::-1])[::-1]
+
+    def answer(self, there, column, real, on):
+        """How many times as much each thing sold until then on days with a promotion or whatever it is, against days without. The first days count for little: it starts from no difference."""
+        out, level = np.ones((self.steps + 1, self.things), np.float32), np.zeros(self.things)
+        share = .25 / self.week if self.week > 1 else .1       # how much the newest step counts in the level that a day is compared with
+        with_, without = np.full((2, self.things), 3.), np.full((2, self.things), 3.)                # how much of its level it sold in all, and on how many days
+        for k in range(self.steps):
+            level += np.maximum(share, 1 / (self.count[k] + 1)) * on[k] * (real[k] - level)
+            apart, yes = np.clip(real[k] / np.maximum(level, 1e-9), 0, 10), there[k, column]
+            with_ += np.where(on[k] & yes, (apart, np.ones(self.things)), 0)
+            without += np.where(on[k] & ~yes, (apart, np.ones(self.things)), 0)
+            out[k + 1] = with_[0] / with_[1] / (without[0] / without[1])
         return out
 
     def usual(self, t, i, weeks, what=None):
@@ -86,9 +103,11 @@ class Seen:
                 g = group[i]
                 lately = part(total, g, was - 13 * w, was)
                 out.append(np.where(there & (was >= 4 * w) & (lately > 0), part(total, g, a, b) / np.maximum(lately, 1e-9), np.nan))
-        for x, total, column in self.influences:                # a promotion then, and how much of it there was lately
-            c = column[i]
-            out += [x[t + h, c], (total[t + 1, c] - total[np.maximum(t + 1 - 13 * w, 0), c]) / np.minimum(13 * w, t + 1)]
+        for x, total, column, since, until, answer in self.influences:       # a promotion then, how much of it there was lately, what is near that day, and what this thing does with it
+            c, on, end, next_ = column[i], t + h, t + len(x) - self.steps, until[t + h, column[i]]                                 # at the end of step t, nobody knows more than what is before `end`
+            out += [x[on, c], (total[t + 1, c] - total[np.maximum(t + 1 - 13 * w, 0), c]) / np.minimum(13 * w, t + 1)]
+            out += [x[on - 1, c], np.where(on < end, x[np.minimum(on + 1, len(x) - 1), c], np.nan), np.minimum(on - since[on, c], FAR), np.where(next_ <= end, np.minimum(next_ - on, FAR), FAR), (total[on + 1, c] - total[t + 1, c]) / h, x[t, c]]
+            out += [np.where(x[on, c] > 0, answer[t + 1, i], 1), answer[t + 1, i]]
         return np.stack(np.broadcast_arrays(*out), axis=1).astype(np.float32), size
 
 
@@ -104,12 +123,12 @@ def ahead(y, dates, groups=(), influences=()):
     fine = np.flatnonzero((t - seen.last[t, i] < 52 * seen.week) & ~np.isnan(seen.y[t + h, i]))[:want]        # what has been asleep for a year is expected to sleep on
     t, i, h = t[fine], i[fine], h[fine]
     x, size = seen.look(t, i, h)
-    learn = lightgbm.Dataset(x, np.maximum(seen.y[t + h, i], 0) / size, weight=size, params=dict(max_bin=MODEL["max_bin"], verbose=-1, num_threads=1), free_raw_data=False)
+    came = np.maximum(seen.y[t + h, i], 0) / size
     awake = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week)
     out = np.zeros((many, seen.things))
     if len(awake) and len(fine) > 10 * MODEL["min_data_in_leaf"]:
-        models = [lightgbm.train({**MODEL, **kind}, learn, ROUNDS) for kind in KINDS.values()]
+        models = [libraries.learn(x, came, size, {**MODEL, **kind}, ROUNDS) for kind in KINDS.values()]
         for k in range(many):
             x, size = seen.look(np.full(len(awake), seen.steps - 1), awake, np.full(len(awake), k + 1))
-            out[k, awake] = np.mean([np.maximum(m.predict(x, num_threads=1), 0) for m in models], axis=0) * size
+            out[k, awake] = np.mean([np.maximum(says(x), 0) for says in models], axis=0) * size
     return pd.DataFrame(out, dates, y.columns)

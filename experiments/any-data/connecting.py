@@ -10,9 +10,9 @@ from itertools import product
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import nnls
 
 from reading import Grid, same_things, yearly
+from sums import recipe
 
 LUCK = 5                                        # how many times further than usual something must be before it is not luck
 SLICE = 300                                     # things to look at when there are many more. What holds for these holds for the others
@@ -270,7 +270,7 @@ def learn_mix(source, target, linked):
     for j in range(target.shape[1]):
         use = linked[:, j] & (source.sum() > 0)
         if use.any():
-            mix[use, j] = nnls(source[:, use], target[:, j], maxiter=10000)[0]
+            mix[use, j] = recipe(source[:, use], target[:, j])
     return mix
 
 

@@ -4,6 +4,8 @@
 #     conda activate dataagentswarm
 #
 # After a change in this file: conda env update --prune
+#
+# Only numpy and pandas are really needed. If another one is missing or does not start, the brains go around it and say so.
 name: dataagentswarm
 channels:
   - conda-forge
@@ -12,8 +14,6 @@ dependencies:
   - python=3.13
   - numpy
   - pandas=2.3
-  - scipy
-  - psutil          # how much memory a brain takes
-  - lightgbm        # one of the forecast methods
-  - dulwich         # the history of your plans
-  - pyarrow         # only for the sales files of the competitions
+  - libblas=*=*openblas     # numpy needs one library for its sums. This is the small one: 5 MB instead of 116 MB on Windows
+  - lightgbm                # the forecast methods that learn from everything together
+  - psutil                  # how much memory each brain takes

@@ -177,7 +177,8 @@ def room(jobs, memory, on=None):
     on, rest = on or cores(), still_to_go(jobs)
     work, longest = jobs.took.sum(), max(rest.values())
     most = jobs.groupby("brain").memory.max()
-    return dict(cores=on, memory=int(memory // max(most.max(), 1)), by_brain={b: int(memory // max(m, 1)) for b, m in most.items()}, largest=float(most.max()), useful=work / longest, work=work, longest=longest)
+    fit = lambda m: int(memory // m) if m > 0 and np.isfinite(memory) else np.inf         # if nobody saw how much memory they take, that sets no limit here
+    return dict(cores=on, memory=fit(most.max()), by_brain={b: fit(m) for b, m in most.items()}, largest=float(most.max()), useful=work / longest, work=work, longest=longest)
 
 
 # What does each brain need?
@@ -260,6 +261,6 @@ def summary(jobs, took, at_once, limits=None, memory=None, peak=0., on=None):
     """One line about a run, for runs.csv."""
     done, spent = jobs[jobs.took > 0], where(jobs, at_once, limits)
     held = next(((why, brain) for (why, brain), _ in spent if why not in (BUSY, STARTING)), ("", ""))
-    return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), peak=peak, memory_limit=memory, cores=on or cores(), pace=jobs.pace.median(),
+    return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), peak=peak, memory_limit=memory if memory and np.isfinite(memory) else None, cores=on or cores(), pace=jobs.pace.median(),
                 share=done.cpu.sum() / max(done[done.cpu.notna()].took.sum(), 1e-9), problems=int((~jobs.how.isin(["done", *LEFT_OUT])).sum()), not_done=int(jobs.how.isin(LEFT_OUT).sum()),
                 held_up_by=" ".join(filter(None, held)), held_up=sum(s for (why, brain), s in spent if (why, brain) == held))
