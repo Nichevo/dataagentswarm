@@ -13,40 +13,73 @@ Nobody tells them what the data is about, so they are not tied to any topic. Sup
 - **Simple, but adaptable.** The brains know a handful of basic kinds of data, such as "adds up over time" and "a reading at one moment". They work out the rest from the numbers.
 - **They build their own understanding.** They guess how files fit together, test the guess, and keep it only if it holds up. When something surprises them, they look for the reason in the other files.
 - **They remember, and mark themselves.** What they learned is in one small table. Every new file puts each line to the test. You can correct or delete any line, but you never have to.
+- **A Planner hands out the work.** It decides what gets done and in which order, and never what is true.
 - **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
 - **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
-- **People decide.** The swarm explains and recommends. It never places an order.
+- **People decide.** The swarm explains and recommends. It never places an order. You can also say which methods the brains may use, how many may work at once, and for how long.
 
 ## Read more
 
 | | |
 | --- | --- |
-| [The plan](docs/plan.md) | Start here. Short, with seven pictures of how the parts work together |
+| [The plan](docs/plan.md) | Start here. Short, with a picture for each part |
 | [Details](docs/details.md) | The reasons behind it, longer lists, and what could go wrong |
+| [Controls](docs/controls.md) | Who decides, what is checked at each gate, and what is written down |
+| [Competitions and lessons](docs/competitions.md) | How the brains do against the best forecasters, and what holds them back |
 | [Supply chain example](docs/supply-chain.md) | How much to order, make, ship and hold, and what lead time to plan with |
 | [An example of the page](docs/images/example-page.png) | What you would get to read |
 
 ## What the tests showed
 
-Everything below is on made-up data. It is tidier than real data, so treat it as a check that the idea works, not as a promise.
+Everything below is on made-up data, except for the competitions. Made-up data is tidier than real data, so treat it as a check that the idea works, not as a promise.
 
 **Any data** ([any-data](experiments/any-data)): eight made-up businesses, from shops to a farm and a gym, with every file and column name hidden
 
 | Question | Result |
 | --- | --- |
-| Can they read files they know nothing about? | 1,317 of 1,325 columns were right. Of the other 8, they were not sure about 7 |
-| Do they see how the files fit together? | They found 167 of 175 connections and asked about 6. Two were false |
-| Can they forecast? | They missed by 10.3% on average, a simple average by 16.1% |
-| Do they know how good they are? | They expected to miss by 10.4% |
-| Can they find groups by themselves? | Yes. The forecast was as good as with the real product families |
-| Does the memory help? | A number changes method 0.5 times a year instead of 4, and a run takes 1 second instead of 5. That cost 0.3 points of accuracy |
-| Is the story true? | The checker caught 2,036 of 2,055 mistakes that were put in on purpose |
+| Can they read files they know nothing about? | 1,315 of 1,325 columns were right. Of the other 10, they were not sure about 9 |
+| Do they see how the files fit together? | They found 168 of 175 connections and asked about 6. One was false |
+| Can they forecast? | They missed by 9.9% on average, a simple average by 17.7% |
+| Do they know how good they are? | They expected to miss by 10.9% |
+| Can they find groups by themselves? | In four of ten tries exactly, in three nearly, and in three they put two groups together that really were alike |
+| Does the memory help? | A number changes method 0.5 times a year instead of 5, and a run takes 2 seconds instead of 8. That cost 0.2 points of accuracy |
+| Is the story true? | The checker caught 1,988 of 2,012 mistakes that were put in on purpose |
+
+**Real data** ([competitions](experiments/competitions)): files on which many teams have tried their best. Lower is better
+
+| Competition | A simple method | The brains | The winner |
+| --- | --- | --- | --- |
+| VN2, weekly orders | 4,334 | **3,633** | 3,763 |
+| M3, series of all kinds | 15.83 | **13.34** | 13.35 |
+| M4, series of all kinds | 14.00 | **12.37** | 11.76 |
+| M5, daily sales of Walmart | 0.671 | **0.605** | 0.520 |
+| VN1, weekly sales of 15,000 products | 50.7% | **54.0%** | 46.4% |
+
+For VN1, VN2 and M5 a separate program does a part of the work. The page also says what went wrong in VN1.
+
+**A planning system** ([drp](experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
+
+| Question | Result |
+| --- | --- |
+| Do they understand how the company plans? | Their rules give the same shipments in 98% to 100% of all cases, on weeks that they had not learned from |
+| Can they say what another setting would bring? | Yes. With half the safety stock, 1.9 points more shelves would be empty, and it was really 1.9 |
+| Do they see what is really happening? | 112 of 112 troubles were found, such as a forecast that is always too high, or trucks that are late. Nothing was found that was not there |
+| Is their advice any good? | The stock went the promised way 80 out of 80 times. Bad advice that was mixed in was turned down 116 of 116 times |
+| Do they catch mistakes in lists and files? | 308 of 320 mistakes in lists, and 575 of 580 damaged files |
+
+**Running the brains** ([running](experiments/running)): on one PC with 4 cores
+
+| Question | Result |
+| --- | --- |
+| How long does it take? | About a minute for 20 stores by 1,000 items with three years of history, with 3 brains at the same time |
+| Do many brains say the same as one? | Yes, to the last letter |
+| Do they keep to your rules? | No rule was broken in 1,610 jobs with rules drawn at random |
+| Does a plan help when there is little time? | Yes, unless there is hardly any time. With half of the time for tries, larger files were forecast as well as with all of it: 7.5% off, and 12.6% in the usual order |
 
 **Supply chain, finding and forecasting** ([first-test](experiments/first-test), 60 items in 20 stores)
 
 | Question | Result |
 | --- | --- |
-| Is it quick enough for one PC? | 20 stores by 1,000 items took 71 seconds on 4 CPU cores with the quick methods |
 | Can it find bad data? | It found 802 of 808 hidden stockouts and the store with the unit mix-up every time |
 | Can it forecast? | 33.7% error after cleaning, against 49.9% for "same week last year". The best possible was 32.1% |
 | Can it explain? | It found all 10 stores with a lasting drop and sized it at 34% to 36%. The truth was 35% |
