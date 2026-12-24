@@ -1,0 +1,19 @@
+# Everything that the brains need, for conda:
+#
+#     conda env create
+#     conda activate dataagentswarm
+#
+# After a change in this file: conda env update --prune
+name: dataagentswarm
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13
+  - numpy
+  - pandas=2.3
+  - scipy
+  - psutil          # how much memory a brain takes
+  - lightgbm        # one of the forecast methods
+  - dulwich         # the history of your plans
+  - pyarrow         # only for the sales files of the competitions

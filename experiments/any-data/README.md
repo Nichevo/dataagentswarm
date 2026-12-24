@@ -5,8 +5,8 @@ Two small swarms that are told nothing about the files they get. The first works
 They were tried on eight made-up businesses, from a chain of shops to a farm and a gym. No file name, heading or topic is built in.
 
 ```
-pip install -r requirements.txt
-pip install lightgbm dulwich    # not needed, but one method uses the first, and the history of your plans the second
+conda env create -f ../../environment.yml       # once. Or without conda: pip install -r requirements.txt
+conda activate dataagentswarm
 python show.py shops            # from files to page in about 20 seconds. Open out/shops/page.html
 python show.py gym --runs 3     # three runs, four weeks apart, so that there is something to remember
 ```
@@ -17,6 +17,10 @@ python show.py gym --runs 3     # three runs, four weeks apart, so that there is
 
 | File | What it does |
 | --- | --- |
+| `opening.py` | Opens a file, also if it is not quite a table. If that is too hard, it makes a question for you out of it |
+| `linking.py` | The Linker: finds the columns in different files that hold the same things, also if the codes are written differently |
+| `joining.py` | The Join checker: finds rows that match nothing, and things that are in a list twice |
+| `codes.py` | Ways to write a code. The Linker and the Join checker share it |
 | `reading.py` | Works out what each column is: a date, a thing, an amount that adds up, a level that is read at one moment, or something known ahead |
 | `connecting.py` | Finds how the files connect: what goes in and out, what goes into what, which plan belongs to what, and which outside influences matter |
 | `answering.py` | Answers "what comes next?" and "how long will it take?", and picks the method on days in the past with the rest hidden. With many things, first a quick look at a part of them |
@@ -68,6 +72,38 @@ python test_brains.py --seeds 61 62 63 64 65 --ways plain messy "6 months"
 - **They are not tied to a topic.** Five of the eight businesses were new to them when they were first tried. That first try got 839 of 855 columns right and found 105 of 110 connections, with 6 false ones on the farm. What went wrong was fixed before the last round.
 - **The layout makes no difference.** A file per year, months across the top, total rows, dollar signs and other date styles gave the same answers.
 - **Short history is harder.** With six months of history the average miss over all forecasts went from 9.9% to 13.9%, and a simple average missed by 17.8%. They found 157 of the 175 connections and asked about 7, and 2 false ones appeared.
+
+### What if one file writes its codes in its own way?
+
+The brains match files by what is in the columns. That only works if a code is written in the same way everywhere: with SKU-1001 in one file and 1001 in the others, every link of that column is lost, and nobody notices. The Linker (`linking.py`) comes before the reader. It tries a few simple ways to tidy up a code, and uses the simplest one that makes the files fit.
+
+```
+python test_linking.py --seeds 146 147 148 149 150       # about four minutes
+python test_linking.py --brains --seeds 146 147          # what it does to everything that comes after, about a minute
+```
+
+Five new versions of the eight businesses, with all headings hidden, and one thing wrong each time:
+
+| What was wrong in one file | Cases | Linked before | With the Linker |
+| --- | --- | --- | --- |
+| A word in front of the code, such as SKU-1001 | 40 | 0% | **100%** |
+| A name behind the code, such as 1001 blue 500 ml | 40 | 0% | **100%** |
+| Both, in two different files | 35 | 16% | **100%** |
+| Spaces, dots and dashes in the code | 40 | 5% | **95%** |
+| Two codes in one column, such as S1-1001 | 40 | 0% | **100%** |
+| Other codes, and a list that translates them | 35 | 0% | **100%** |
+| Zeros in front | 10 | 100% | 100% |
+| Nothing | 40 | 100% | 100%, and nothing was changed |
+
+- **No false links**, and no amount or date was changed. In a round before this one, on other versions, it twice took an amount for a code. That was repaired, and these are the results after that.
+- **Small numbers prove nothing.** Stores 1 to 20 and shelves 1 to 20 look the same. It goes by the headings, and asks if they do not help. Until somebody answers, the two are kept apart.
+- **The files are checked before they are joined.** The Join checker counts the rows that match nothing, and finds things that are in a list twice, so that everything about them would count twice. It saw all 20 cases.
+- **What comes after profits.** With other codes in one file, the brains found 51 of 70 connections. After the Linker it was 68, as many as with the files as they should be.
+- **What it missed**: two files with codes such as 100.1, which look like a number with a decimal.
+
+- **They are two small agents.** The Linker finds the columns that belong together. The Join checker comes after it, and is the one that finds what matches nothing and what is in a list twice.
+
+Both are separate steps so far. `put_right` in the test shows how they go before `read`.
 
 ### Are the backtests honest?
 
@@ -124,6 +160,24 @@ python test_brains.py --seeds 61 62 --ways plain "one less" "one only"
 Every file was taken away in turn, 156 times in all. No false connection appeared, and 945 of 986 answers stayed the same.
 
 Every file was also tried on its own. Of 530 columns, 509 were still right, 17 were marked as not sure, and 4 were wrong.
+
+### Do they change their mind when a new file or column comes in?
+
+```
+python test_new_fields.py --seeds 72
+```
+
+In 38 cases something that matters was hidden for three runs, such as the plan, the promotions or the weather. The brains drew their conclusions without it. Then it came in, with its past.
+
+| On the first run with it | What it does was found | Miss of the numbers that hang on it |
+| --- | --- | --- |
+| Brains with a past without it | 48 | 5% |
+| Brains that had it from the start | 48 | 5% |
+| Brains without a memory | 48 | 5% |
+
+Without it, they missed by 7%. So what they had learned before did not get in the way. That was not so at first: a new column with a plan was not seen as something new, and nobody looked at it. This test found that.
+
+What you wrote in the memory yourself always counts. But if the new rows say otherwise three times in a row, you get a question about it.
 
 ### Does the memory help, and does it look after itself?
 

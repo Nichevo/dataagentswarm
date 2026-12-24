@@ -5,8 +5,8 @@ How a few workers do the jobs of many brains on one PC, by rules that you set. A
 The brains are the ones of [any-data](../any-data). Nothing is added to what they can do.
 
 ```
-pip install -r ../any-data/requirements.txt
-pip install lightgbm dulwich    # not needed, but one method uses the first, and the history of your plans the second
+conda env create -f ../../environment.yml       # once. Or without conda: pip install -r ../any-data/requirements.txt
+conda activate dataagentswarm
 python diary.py out/diary       # fourteen weekly runs of made-up shops, in which things go wrong on purpose. About two minutes. Open out/diary/out/swarm.html
 ```
 
@@ -28,7 +28,7 @@ python diary.py out/diary       # fourteen weekly runs of made-up shops, in whic
 | `watching.py` | Works out where the time went, what would be quicker, what each brain and method needs, and what is slower than usual |
 | `doing.py` | Puts that on one page |
 | `diary.py` | The fourteen weekly runs |
-| `test_running.py` | The tests below |
+| `test_running.py`, `test_strange.py` | The tests below |
 
 ## What the tests showed
 
@@ -37,6 +37,7 @@ python diary.py out/diary       # fourteen weekly runs of made-up shops, in whic
 | Do many brains give the same answers as one? | Yes. The files were the same to the last letter, for all eight made-up businesses |
 | Do they keep to the rules? | In 22 runs with rules drawn at random there were 1,610 jobs. 355 were held back by a rule, and none got through that should not have |
 | What if a brain hangs, crashes, fails or eats all the memory? | It is stopped, and the job is tried once more. In 24 runs 95 things went wrong on purpose, and each was seen as what it was. The page was always made, no other number changed, and it says which numbers are missing |
+| What if a file is too strange? | It works out what it can, such as semicolons or a title above the table. The rest is put aside with a question, and everything else goes on. All 12 runs with a strange file ended with a page (`test_strange.py`). If a file was fine last time and is broken today, the one of last time is used until you answer |
 | Can it say what a change would bring? | In 84 checks against real runs with that change it was 9% off in the middle, and 22% or less in nine of ten. It was right about quicker or slower 70 out of 70 times |
 | Can it say what made a run slower? | It named the right reason in 12 of 12 staged cases, and said "as usual" when nothing had changed |
 | Does the Planner help when there is little time? | Yes, unless there is hardly any time. With half of the time for tries, larger files were forecast as well as with all of it: 7.5% off, and 12.6% in the usual order |

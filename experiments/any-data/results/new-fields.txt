@@ -1,0 +1,73 @@
+Two sets of made-up businesses (seeds 72 and 73): python test_new_fields.py --seeds 72, and the same with 73
+
+19 times something that matters came in later. What it does to 19 other numbers should be found
+just before it comes in
+   with a past without it     what it does was found   0, other right connections   69, wrong ones  0, miss of what hangs on it  7.2%
+   had it from the start      what it does was found  23, other right connections   69, wrong ones  0, miss of what hangs on it  4.9%
+run 1 with it
+   with a past without it     what it does was found  23, other right connections   71, wrong ones  0, miss of what hangs on it  4.8%
+   had it from the start      what it does was found  24, other right connections   71, wrong ones  0, miss of what hangs on it  4.9%
+   no memory at all           what it does was found  23, other right connections   69, wrong ones  0, miss of what hangs on it  4.8%
+run 2 with it
+   with a past without it     what it does was found  22, other right connections   70, wrong ones  0, miss of what hangs on it  4.4%
+   had it from the start      what it does was found  23, other right connections   70, wrong ones  0, miss of what hangs on it  4.3%
+   no memory at all           what it does was found  23, other right connections   69, wrong ones  0, miss of what hangs on it  4.5%
+run 3 with it
+   with a past without it     what it does was found  23, other right connections   71, wrong ones  0, miss of what hangs on it  4.8%
+   had it from the start      what it does was found  24, other right connections   71, wrong ones  0, miss of what hangs on it  4.4%
+   no memory at all           what it does was found  23, other right connections   69, wrong ones  0, miss of what hangs on it  4.4%
+('shops', 72, 'production.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('shops', 72, 'promotions.discount') 1 [(3, 3, 3), (3, 3, 3), (3, 3, 3)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 72, 'operations.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 72, 'yearly plan.expected') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 72, 'flu.cases') 1 [(2, 2, 2), (2, 2, 2), (2, 2, 2)] [(0, 0), (0, 0), (0, 0)]
+('water', 72, 'upkeep.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('water', 72, 'weather.warm') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('help desk', 72, 'rota.rostered') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('help desk', 72, 'releases.releases') 1 [(0, 0, 0), (0, 0, 0), (0, 0, 0)] [(0, 0), (0, 0), (0, 0)]
+('bike hire', 72, 'budget.hires') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('bike hire', 72, 'weather.rain') 1 [(3, 3, 3), (2, 2, 3), (3, 3, 3)] [(0, 0), (0, 0), (0, 0)]
+('farm', 72, 'harvest.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('farm', 72, 'weather.hot') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 72, 'clubs.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 72, 'staff.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 72, 'holidays.school_out') 1 [(1, 2, 1), (1, 2, 1), (1, 2, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 72, 'classes.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 72, 'rota.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 72, 'offers.half_price') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+
+19 times something that matters came in later. What it does to 19 other numbers should be found
+just before it comes in
+   with a past without it     what it does was found   0, other right connections   70, wrong ones  0, miss of what hangs on it  6.7%
+   had it from the start      what it does was found  25, other right connections   70, wrong ones  0, miss of what hangs on it  4.7%
+run 1 with it
+   with a past without it     what it does was found  25, other right connections   69, wrong ones  0, miss of what hangs on it  4.7%
+   had it from the start      what it does was found  24, other right connections   69, wrong ones  0, miss of what hangs on it  4.7%
+   no memory at all           what it does was found  25, other right connections   70, wrong ones  0, miss of what hangs on it  4.7%
+run 2 with it
+   with a past without it     what it does was found  24, other right connections   69, wrong ones  0, miss of what hangs on it  4.6%
+   had it from the start      what it does was found  24, other right connections   69, wrong ones  0, miss of what hangs on it  4.6%
+   no memory at all           what it does was found  25, other right connections   70, wrong ones  0, miss of what hangs on it  4.7%
+run 3 with it
+   with a past without it     what it does was found  24, other right connections   69, wrong ones  0, miss of what hangs on it  4.8%
+   had it from the start      what it does was found  24, other right connections   69, wrong ones  0, miss of what hangs on it  4.8%
+   no memory at all           what it does was found  25, other right connections   70, wrong ones  0, miss of what hangs on it  4.7%
+('shops', 73, 'production.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('shops', 73, 'promotions.discount') 1 [(3, 3, 3), (3, 3, 3), (3, 3, 3)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 73, 'operations.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 73, 'yearly plan.expected') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('clinic', 73, 'flu.cases') 1 [(3, 3, 3), (3, 3, 3), (3, 3, 3)] [(0, 0), (0, 0), (0, 0)]
+('water', 73, 'upkeep.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('water', 73, 'weather.warm') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('help desk', 73, 'rota.rostered') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('help desk', 73, 'releases.releases') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('bike hire', 73, 'budget.hires') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('bike hire', 73, 'weather.rain') 1 [(3, 2, 3), (2, 2, 3), (2, 2, 3)] [(0, 0), (0, 0), (0, 0)]
+('farm', 73, 'harvest.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('farm', 73, 'weather.hot') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 73, 'clubs.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 73, 'staff.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('library', 73, 'holidays.school_out') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 73, 'classes.booked') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 73, 'rota.planned') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]
+('gym', 73, 'offers.half_price') 1 [(1, 1, 1), (1, 1, 1), (1, 1, 1)] [(0, 0), (0, 0), (0, 0)]

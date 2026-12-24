@@ -28,6 +28,50 @@ The brains do not really talk. They read from a shared board and write on it, so
 
 If nothing important changed, the page says so in one line. On a normal day most of this is quick, because the swarm starts from what it already knows. It only looks at everything again when there is a quarter more history, a new file, or a belief that has started to fail.
 
+## How it links your files
+
+The brains match files by what is in the columns, not by their names. That works well as long as every file writes a code in the same way. If one file writes SKU-1001 and the others 1001, that link is lost, and nobody notices. So one brain comes before all others, the Linker:
+
+![Four ways to write one item, and one match that proves nothing](images/linking.png)
+
+*What the Linker does with codes that look different, or that only look the same*
+
+It tries a few simple ways to tidy up a code, and takes the simplest one that makes the files fit. The files themselves stay as they are, and the page shows each rule with an example. Then it checks if the files can be joined at all:
+
+- **Rows that match nothing**, such as sales of an item that is not in the item list. It says how many, and which.
+- **Things that are in a list twice**, so that everything about them would count twice. It uses the first line until you say which one is right.
+
+It only asks you when it can’t know, and it asks once. Until you answer, the two columns are kept apart.
+
+**Does it work?** In a test it got the files of 40 made-up businesses, with all headings hidden and one thing wrong each time:
+
+| What was wrong | Cases | Links found before | With the Linker |
+| --- | --- | --- | --- |
+| A word in front of the code | 40 | none | all |
+| A name behind the code | 40 | none | all |
+| Both, in two different files | 35 | 16% | all |
+| Spaces, dots and dashes in the code | 40 | 5% | 95% |
+| Two codes in one column | 40 | none | all |
+| Other codes, and a list that translates them | 35 | none | all |
+
+It made no false links, and it left the files alone in all 40 cases where nothing was wrong. It also never changed an amount or a date. The two cases that it missed were codes such as 100.1, which look like a number with a decimal. In a first round it had taken an amount for a code twice, and that is repaired.
+
+Everything after it profits. With other codes in one file, the brains found 51 of the 70 connections between the files. After the Linker it was 68, as many as with the original files. It is a separate part so far, and gets its place in front of the others in version 1.
+
+## When something is too hard
+
+The brains first try to work it out. If they can’t, they put it aside, write down a question for you, and go on with everything else.
+
+| What was in the folder | What the brains did |
+| --- | --- |
+| Semicolons between the columns, a title above the table, or the letters of an old program | They worked it out |
+| An empty file, headings with nothing below them, a picture named .csv, or rows of different lengths | They put it aside, asked about it, and went on without it |
+| A sales file that was fine last time, and is empty, cut off or a picture today | They used the one of last time, and asked about it |
+
+All 12 of these test runs ended with a page. Before this was added, one empty file was enough to stop a whole run.
+
+The page shows at most three questions, and the rest are in a file. Nothing waits for your answer. If you give one, the next run uses it.
+
 ## How it learns, and what it remembers
 
 The brains learn by guessing and checking. They guess what a column is and how two files fit together, test the guess against the numbers, and keep it only if it holds up. When something surprises them, they look for the cause in the other files. They ask you only when no file has the answer and it would change a forecast. Notes or a direction from you help, but they are never needed.
@@ -50,6 +94,19 @@ Everything they learn goes in one small table that you can open in Excel, with o
 In the last line, promotions stopped working for four months in the test. The brains stopped using the belief, and took it back when it was right again.
 
 The memory is not a job for you. The brains keep the score themselves, and nobody has to open the table. If you do, change a line and your version is used from then on, or delete a line and it stays away.
+
+### When there is new data
+
+What was learned before is never taken for granted. How much is looked at again depends on what is new:
+
+| What is new | What is looked at again |
+| --- | --- |
+| A few more weeks | Every belief is tested on the new rows alone. One that fails too often is no longer used, and comes back if it becomes true again |
+| A quarter more history | On top of that, the brains look for connections from scratch, and every method gets another chance |
+| A new file, or a new column in a file you had | The same, so everything that was concluded without it is looked at again with it |
+| New rows that say something else than you wrote | What you wrote still counts. After three times in a row you get a question about it |
+
+I tested the third line 38 times. A plan, the promotions, the weather or something else that matters was hidden for three runs, and then it came in. On the first run with it, the brains found just as much as brains that had it from the start. Their forecasts of what hangs on it missed by about 5%, instead of 7% without it.
 
 ### Learning which methods work
 
@@ -365,6 +422,41 @@ Made-up data is tidier than real data. So the brains also played five forecastin
 They are good at weekly orders and at series of all kinds, and still behind with large files of sales. In VN1 even a method that only repeats the last week did better, because my last step made the total too high. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
 
 **On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
+
+## Small agents, tied together
+
+Version 1 is built from small agents with one job each. None of them is clever by itself. What one agent writes down is what the next one starts from, and that makes them one brain.
+
+![Sixteen small agents that only share a folder](images/small-agents.png)
+
+*The agents of version 1, by what they do*
+
+- **One agent has one job**, in one file of at most about 300 lines.
+- **Agents never call each other.** They read plain tables from the shared folder, and write plain tables to it.
+- **Any agent can fail or be switched off**, and the run still ends with a page.
+- **A new ability is a new agent, or replaces an old one.** It only stays if a test shows that it helps.
+
+### What changes compared with the test version
+
+The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. I expect version 1 to need 3,000 to 4,000.
+
+|  | Agents |
+| --- | --- |
+| **Split** | The Reader: one opens files, one works out what each column is |
+|  | The Maker, the biggest one: one makes forecasts, one works out how long things take, and one judges which method was best |
+|  | The Memory: one keeps what was learned, one tests it again on new data |
+| **Merge** | Scout, Maker and Challenger try methods in the same way. They become one Forecaster, with a quick and a detailed setting |
+| **Simplify** | The Planner becomes a fixed order with a time limit, as a run of 10,000 items takes under a minute. The versions of a plan become dated folders |
+| **Wait for version 2** | Sharing out numbers from above, and everything about ordering, stock and shipping |
+
+### Shared tools that can’t take everything down
+
+Some code is needed by many agents, such as reading a table or working out a score. It is better to write that once. But then one mistake could stop all of them. I tried that on the test version: I broke 20 shared pieces of code on purpose, one at a time, and 14 of them stopped the whole run. So these are the rules for version 1:
+
+- **Only dull tools are shared**: reading and writing tables, dates, scores, words and charts. Anything that decides is an agent. Nothing goes in until two agents need it.
+- **A failure stays small.** If a tool fails on one number, only that number gets a very simple forecast that uses no shared tools, and the page says so.
+- **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
+- **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
 ## What to build first
 

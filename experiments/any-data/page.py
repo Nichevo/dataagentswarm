@@ -196,7 +196,7 @@ class Page:
         why = "".join(f"<li>{escape(line.text)}<br><span class=quiet>The checker: {escape('; '.join(problems))}.{' A simpler line took its place.' if instead else ' Left out.'}</span></li>" for line, problems, instead in left_out)
         body = f"""<h1>{escape(title)}</h1><p class=quiet>Made from the files up to {date(teller.today)}. Tap a line to see what is behind it.</p>
 {lines(top) or '<p>Nothing important has changed.</p>'}
-{'<h2>Questions for you</h2>' + ''.join(f'<p>{escape(q)}</p>' for q in teller.questions.question.head(3)) if len(teller.questions) else ''}
+{'<h2>Questions for you</h2>' + ''.join(f'<p>{escape(q)}</p>' for q in teller.questions.question.head(3)) + (f'<p class=quiet>{len(teller.questions) - 3} more in questions.csv.</p>' if len(teller.questions) > 3 else '') if len(teller.questions) else ''}
 <h2>If you want more</h2>
 {fold(f'{len(rest)} more things that stand out', lines(rest) + (f'<p class=quiet>{teller.more} smaller things of the same kinds were left out.</p>' if teller.more else '')) if rest else ''}{fold(f'{len(old)} things you were told last time and that are still true', lines(old)) if old else ''}
 {fold('How far off the forecasts usually are', table(['', 'Total', 'Groups', 'Each', 'Method'], off, [4]))}
