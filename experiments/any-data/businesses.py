@@ -105,17 +105,19 @@ def by_month(real, rng, noise):
     return np.round(total / rng.uniform(.8, 1.2, real.shape[1]) * np.exp(rng.normal(0, noise, total.shape)) / 10) * 10
 
 
-def shops(rng):
-    stores, items, materials = ["S1", "S2", "S3", "S4"], np.arange(1001, 1026), [f"M{i:02d}" for i in range(1, 16)]
-    season = np.stack([yearly(rng, .3)[::7] for _ in range(3)])[np.arange(25) % 3]                 # items x weeks
-    discount = np.where(rng.random((W, 25)) < .1, rng.choice([10, 20, 30], (W, 25)), 0)
-    level = np.exp(rng.normal(3, .7, 25)) * rng.uniform(.5, 1.5, (4, 1))
-    drift = np.exp(np.cumsum(rng.normal(0, .02, (W, 4, 25)), axis=0))
+def shops(rng, stores=4, items=25):
+    """Can be made as large as you like: `shops(rng, 20, 1000)`."""
+    s, n = stores, items
+    stores, items, materials = [f"S{k}" for k in range(1, s + 1)], np.arange(1001, 1001 + n), [f"M{i:02d}" for i in range(1, 16)]
+    season = np.stack([yearly(rng, .3)[::7] for _ in range(3)])[np.arange(n) % 3]                  # items x weeks
+    discount = np.where(rng.random((W, n)) < .1, rng.choice([10, 20, 30], (W, n)), 0)
+    level = np.exp(rng.normal(3, .7, n)) * rng.uniform(.5, 1.5, (s, 1))
+    drift = np.exp(np.cumsum(rng.normal(0, .02, (W, s, n)), axis=0))
     demand = rng.poisson(level * season.T[:, None] * (1 + .04 * discount[:, None]) * drift)
-    supplier = rng.permutation(np.arange(25) % 5)
+    supplier = rng.permutation(np.arange(n) % 5)
     to_ship, trip = rng.uniform(4, 20, 5)[supplier], rng.uniform(4, 20, 5)[supplier]
-    promised = np.round((to_ship + trip) * rng.uniform(.6, 1.05, 25))
-    stock, coming, sold, held, orders = level * 7, np.zeros((W + 40, 4, 25)), [], [], []
+    promised = np.round((to_ship + trip) * rng.uniform(.6, 1.05, n))
+    stock, coming, sold, held, orders = level * 7, np.zeros((W + 40, s, n)), [], [], []
     for w in range(W):
         stock = stock + coming[w]
         sale = np.minimum(demand[w], np.floor(stock))
@@ -123,19 +125,19 @@ def shops(rng):
         sold.append(sale)
         held.append(stock)
         position = stock + coming[w + 1:].sum(0)
-        for s, i in zip(*np.nonzero(position < level * ((to_ship + trip) / 7 + 3))):
+        for k, i in zip(*np.nonzero(position < level * ((to_ship + trip) / 7 + 3))):
             day = 7 * w + rng.integers(7)
             left = day + np.ceil(rng.gamma(6, to_ship[i] / 6))
             here = left + np.ceil(rng.gamma(20, trip[i] / 20))
             here = max(here, 7 * w + 7)
-            units = np.ceil(level[s, i] * 5)
-            coming[min(int(here) // 7, W + 39), s, i] += units
-            orders.append((stores[s], items[i], units, day, day + promised[i], left, here))
+            units = np.ceil(level[k, i] * 5)
+            coming[min(int(here) // 7, W + 39), k, i] += units
+            orders.append((stores[k], items[i], units, day, day + promised[i], left, here))
     orders = pd.DataFrame(orders, columns=["store", "item", "units", "ordered", "promised", "shipped", "arrived"])
     for c in ("ordered", "promised", "shipped", "arrived"):
         orders[c] = DAY[0] + pd.to_timedelta(orders[c], unit="D")
     orders["ref"] = [f"PO-{70000 + k}" for k in rng.permutation(len(orders))]
-    plan, made = follow_plan(rng, demand.sum(1) * 1.05 + 5, rng.uniform(.75, 1.05, 25))
+    plan, made = follow_plan(rng, demand.sum(1) * 1.05 + 5, rng.uniform(.75, 1.05, n))
     recipe, used = used_up(rng, made, materials, 3, 6)
     euro = 1.1 * wander(rng, .01, W)
     return {
@@ -145,7 +147,7 @@ def shops(rng):
         "promotions": (table(WEEK, dict(item=items), discount=discount), dict(when="when", item="thing", discount="ahead")),
         "production": (table(WEEK, dict(item=items), planned=plan, made=made), dict(when="when", item="thing", planned="ahead", made="amount")),
         "recipes": (links(recipe, items, materials, ("item", "material")), dict(item="thing", material="thing")),
-        "items": (pd.DataFrame(dict(item=items, family=[f"family {k}" for k in np.arange(25) % 3], supplier=[f"supplier {k}" for k in supplier])),
+        "items": (pd.DataFrame(dict(item=items, family=[f"family {k}" for k in np.arange(n) % 3], supplier=[f"supplier {k}" for k in supplier])),
                   dict(item="thing", family="thing", supplier="thing")),
         "materials": (table(WEEK, dict(material=materials), kilos=used.round(1)), dict(when="when", material="thing", kilos="amount")),
         "exchange rate": (pd.DataFrame(dict(when=WEEK, euro=euro.round(4))), dict(when="when", euro="level")),

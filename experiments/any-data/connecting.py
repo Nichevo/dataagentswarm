@@ -5,7 +5,7 @@
     plan for       something known in advance follows something that really happened
     moves          when this is unusually high, so is that, far more than on the wrong dates
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 
 import numpy as np
@@ -15,6 +15,7 @@ from scipy.optimize import nnls
 from reading import same_things, yearly
 
 LUCK = 5                                        # how many times further than usual something must be before it is not luck
+SLICE = 300                                     # things to look at when there are many more. What holds for these holds for the others
 
 
 @dataclass(frozen=True)
@@ -125,8 +126,26 @@ def explained(x, y):
     return 1 - ((y - x) ** 2).sum() / max((y ** 2).sum(), 1e-9)
 
 
+def a_slice(data, number, most=SLICE):
+    """The same data, with only some of the things that this number is about, spread evenly. That is enough to see how numbers hang together, and much quicker."""
+    have = data.wide(number).columns
+    if len(have) <= most:
+        return data
+    some = have[np.linspace(0, len(have) - 1, most).round().astype(int)]
+    part, families = object.__new__(Data), data.families(number.table, number.things)
+    part.today, part.family, part.tables = data.today, data.family, {}
+    for t in data.tables.values():
+        places = [[c for c in t.columns("thing") if data.family[t.name, c][0] == f] for f in families]
+        use = np.zeros(len(t.rows), bool)
+        for things in product(*places):
+            use |= (t.rows[things[0]] if len(things) == 1 else pd.MultiIndex.from_frame(t.rows[list(things)])).isin(some)
+        part.tables[t.name] = t if t.name == number.table and use.all() or not all(places) else replace(t, rows=t.rows[use])
+    return part
+
+
 def in_and_out(data, level):
     """Is each change in this number the sum of other numbers? Returns the share explained and [(number, + or -)]."""
+    data = a_slice(data, level)
     have = data.wide(level)
     grid, step = have.index, data.tables[level.table].step
     others = [n for n in data.grouped(data.families(level.table, level.things), step) if (n.table, n.column) != (level.table, level.column)]
@@ -284,14 +303,34 @@ def moves(data, driver, number, sure=True):
     return strength, (x[use] * y[use]).sum() / max((x[use] ** 2).sum(), 1e-9)
 
 
-def connect(data):
-    """Everything that can be found, in the order that makes the next step easier.
+def moved_by_it(data, driver):
+    """Everything that this outside influence moves. Such a thing either concerns everything or is known in advance."""
+    found, ahead = [], data.tables[driver.table].kind[driver.column] == "ahead"
+    for number in data.grouped(data.families(driver.table, driver.things), 99) if ahead or not driver.things else []:
+        if (number.table, number.column) != (driver.table, driver.column) and (number.things or data.tables[number.table].columns("thing")):
+            strength, slope = moves(data, driver, number)
+            if strength:
+                found.append((number, strength, slope))
+    return found
+
+
+LOOKS = {"in and out": in_and_out, "goes into": goes_into, "plan for": plan_for, "moves": moved_by_it}
+
+
+def looks(data):
+    """Everything that is worth a look, as (what to look for, where). None of them needs the answer of another one."""
+    return [("in and out", level) for level in data.numbers("amount", "level")] + [("goes into", t.name) for t in data.tables.values() if t.shape == "links"] \
+        + [("plan for", plan) for plan in data.numbers("ahead")] + [("moves", driver) for driver in data.numbers("amount", "level", "ahead")]
+
+
+def connect(data, answers=None):
+    """Everything that can be found, in the order that makes the next step easier. `answers` holds what each look found, if that is known already.
 
     `ask` holds the files of links that the numbers do not explain, so that a person can say what they are for.
     """
-    found = dict(balance={}, mix={}, plan={}, driver={}, ask=[])
-    for level in data.numbers("amount", "level"):
-        share, flows, how = in_and_out(data, level)
+    found, answers = dict(balance={}, mix={}, plan={}, driver={}, ask=[]), answers or {(what, where): LOOKS[what](data, where) for what, where in looks(data)}
+    of = lambda kind: [(where, answer) for (what, where), answer in answers.items() if what == kind and answer]
+    for level, (share, flows, how) in of("in and out"):
         if share > .9:
             found["balance"][level] = flows, how
             data.tables[level.table].kind[level.column] = "level"       # now it is certain
@@ -300,23 +339,13 @@ def connect(data):
                 if data.tables[n.table].shape == "series":
                     data.tables[n.table].kind[n.column] = "amount"
                     data.tables[n.table].unsure.discard(n.column)
-    for link in [t.name for t in data.tables.values() if t.shape == "links"]:
-        if best := goes_into(data, link):
-            found["mix"][best[2]] = best[1], best[3]
-        else:
-            found["ask"].append(link)
-    for plan in data.numbers("ahead"):
-        if best := plan_for(data, plan):
-            found["plan"][best[1]] = plan
-    # Outside influences: things nothing else explains, that either concern everything or are known in advance.
+    for link, best in of("goes into"):
+        found["mix"][best[2]] = best[1], best[3]
+    found["ask"] = [where for (what, where), answer in answers.items() if what == "goes into" and not answer]
+    for plan, best in of("plan for"):
+        found["plan"][best[1]] = plan
     plans = set(found["plan"].values())
-    for driver in data.numbers("amount", "level", "ahead"):
-        ahead = data.tables[driver.table].kind[driver.column] == "ahead"
-        if driver in plans or driver.things and not ahead:
-            continue
-        for number in data.grouped(data.families(driver.table, driver.things), 99):
-            if (number.table, number.column) != (driver.table, driver.column) and (number.things or data.tables[number.table].columns("thing")):
-                strength, slope = moves(data, driver, number)
-                if strength:
-                    found["driver"].setdefault(number, []).append((strength, slope, driver))
+    for driver, moved in of("moves"):
+        for number, strength, slope in moved if driver not in plans else []:            # a plan is not an outside influence
+            found["driver"].setdefault(number, []).append((strength, slope, driver))
     return found

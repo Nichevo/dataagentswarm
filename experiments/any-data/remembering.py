@@ -318,7 +318,7 @@ class Memory:
         """Writes down which tool has the job, what it forecasts, and what was seen of the year."""
         self.said, self.broke = {}, set()                                       # whoever has the job now has won it
         for name, n in named(data).items():
-            if data.tables[n.table].kind[n.column] == "ahead":
+            if data.tables[n.table].kind[n.column] == "ahead" or not ask.pick(n):
                 continue
             forecast, tools = ask.answer(data, n), ask.tools(data, n, ask.dates(data, n))
             self.said[name] = forecast, next(iter(tools.values()))()
