@@ -29,8 +29,10 @@ from connecting import LOOKS, Data, connect, looks                              
 from page import Page                                                                                    # noqa: E402
 from reading import read, stages                                                                         # noqa: E402
 from remembering import GROWN, IS, Memory, named                                                         # noqa: E402
-from running import Job, Plan, Start                                                                     # noqa: E402
+from rules import EVERYONE, Rules                                                                        # noqa: E402
+from running import CannotGoOn, Job, Plan, Runner, Start, cores                                          # noqa: E402
 from telling import Storyteller                                                                          # noqa: E402
+from watching import Past, summary                                                                       # noqa: E402
 from writing import about_number, write                                                                  # noqa: E402
 
 TRY = ("Maker", "Challenger")
@@ -60,7 +62,7 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            IN_ADVANCE: (TRY, "promotions, holidays and other things that are known before they happen"),
            "how long it takes": (TRY, "for deliveries, repairs and other things that start and end"),
            "check every claim": (["Story checker"], "always")}
-FEW = 12                                        # lines of the story to check in one job
+FEW = 4                                         # lines of the story to check in one job
 NOT_DONE = "not done"
 
 
@@ -85,11 +87,11 @@ def take(out, name):
 
 
 def open_files(folder):
-    return {f.stem: pd.read_csv(f, dtype=str, keep_default_na=False) for f in sorted(Path(folder).glob("*.csv"))}
+    return {f.stem: pd.read_csv(f, dtype=str, keep_default_na=False) for f in sorted(Path(folder).glob("*.csv"), key=lambda f: f.stem)}
 
 
 def read_files(folder, out, first=False):
-    """Reads the files and what is remembered. Returns what is worth a look, with how many rows each look goes through."""
+    """Reads the files and what is remembered. Returns what is worth a look, with how many rows each look goes through, and the names of all files and columns."""
     tables, today = read(open_files(folder))
     data, memory = Data(tables, today), Memory.load(out)
     memory.recall_kinds(data)
@@ -98,7 +100,7 @@ def read_files(folder, out, first=False):
     look = first or bool(new) or memory.looked is None or today - began > GROWN * (memory.looked - began)
     keep(out, "read", (data, memory, look))
     rows = {t.name: len(t.rows) for t in data.tables.values()}
-    return [(what, where, rows[where if isinstance(where, str) else where.table]) for what, where in looks(data)] if look else [], sum(rows.values())
+    return [(what, where, rows[where if isinstance(where, str) else where.table]) for what, where in looks(data)] if look else [], sum(rows.values()), [name for t in tables for name in (t.name, *(f"{t.name}.{c}" for c in t.rows))]
 
 
 def read_again(folder, out):
@@ -174,11 +176,12 @@ def remember(out, decided, waits):
     desk.memory.save(out)
 
 
-def write_down(out, numbers, decided, waits):
-    """Puts the parts of all numbers together, in the files that the storyteller starts from."""
+def write_down(out, numbers, decided, waits, left_out):
+    """Puts the parts of all numbers together, in the files that the storyteller starts from. A number that is missing is not passed over in silence."""
     desk = at_desk(out, decided, waits)
     desk.ask.look = False
-    write(out, desk.data, desk.found, desk.ask, [pickle.loads((Path(out) / "desk" / f"part-{n}.pickle").read_bytes()) for n in numbers])
+    write(out, desk.data, desk.found, desk.ask, [pickle.loads((Path(out) / "desk" / f"part-{n}.pickle").read_bytes()) for n in numbers],
+          [(str(n), f"There is nothing about {n} on this page, because {why}.") for n, why in left_out.items()])
 
 
 def think_of_lines(out):
@@ -200,11 +203,43 @@ def check_lines(out, first):
 
 
 def tell(out, title, wrong):
-    """Makes the page. Every line has been checked by then."""
+    """Makes the page. A line that nobody could check is left out."""
     checker = Checker(*take(out, "again"), out)
-    again = checker.check
-    checker.check = lambda line: wrong[line.text] if line.text in wrong else again(line)
+    checker.check = lambda line: wrong.get(line.text, ["this line could not be checked"])
     (Path(out) / "page.html").write_text(Page(Storyteller(out), checker).make(title), encoding="utf-8")
+
+
+# One run, with everything that is kept about it
+
+def books(out, name):
+    """What was written down about earlier runs: jobs.csv has a line for every job, and runs.csv one for every run."""
+    file = Path(out) / f"{name}.csv"
+    return pd.read_csv(file, keep_default_na=False, na_values={c: [""] for c in ("took", "cpu", "memory", "pace", "rows")}, dtype=dict(needs=str)) if file.exists() else pd.DataFrame()
+
+
+def run(folder, out, title="What stands out", at_once=None, memory=None, first=False, when=None, kind=Runner):
+    """One run of both swarms, by the rules in the folder `out`. Returns what the reviewers say about each number, and everything that was written down."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    rules, old, when = Rules(BRAINS, METHODS).load(out), books(out, "jobs"), when or pd.Timestamp.now().floor("min")
+    most = at_once or min(rules.at_once(EVERYONE) or np.inf, max(cores() - 1, 1))              # one core stays free for the person
+    runner = kind(rules, Past(old), [CORE, Path(__file__).resolve().parent], int(most), memory or rules.most_memory(EVERYONE))
+    number, said, problem = int(old.run.max()) + 1 if len(old) else 1, None, ""
+    rules.note_changes(out, number, when)
+    try:
+        said = runner.run(one_run(folder, out, rules, title, first))
+    except CannotGoOn as error:
+        problem = str(error)
+    jobs = runner.jobs().assign(run=number)
+    runs = books(out, "runs")
+    limits = {b: rules.at_once(b) for b in BRAINS if rules.at_once(b)}
+    line = dict(run=number, when=str(when), **summary(jobs, runner.took, int(most), limits, runner.memory), stopped=problem)
+    pd.concat([old, jobs]).to_csv(out / "jobs.csv", index=False, float_format="%.4g")
+    pd.concat([runs, pd.DataFrame([line])]).to_csv(out / "runs.csv", index=False, float_format="%.5g")
+    if said:
+        chosen = pd.DataFrame(list(said.values()))[["about", "method", "misses_by"]].assign(run=number)
+        pd.concat([books(out, "chosen"), chosen]).to_csv(out / "chosen.csv", index=False, float_format="%.5g")
+    return SimpleNamespace(said=said, jobs=jobs, line=line, rules=rules, runner=runner, problem=problem)
 
 
 # In the runner. These are the plans: what has to be done, and what comes after what
@@ -217,24 +252,25 @@ def one_run(folder, out, rules, title="What stands out", first=False):
     """Everything from a folder with files to a page. With `first`, everything is looked at again, whatever is remembered."""
     out = str(out)
     again = Plan(one_job(job("Story checker", "read_again", (str(folder), out), "all files", "check every claim", needed=True)), "reading again")
-    _, (looks_, rows) = yield [Start(again), job("Reader", "read_files", (str(folder), out, first), "all files", needed=True)]
-    answers = yield [job("Connector", "look_for", (out, what, where), where, what, rows=many, otherwise=NOT_DONE) for what, where, many in looks_]
+    _, (looks_, rows, names) = yield [Start(again), job("Reader", "read_files", (str(folder), out, first), "all files", needed=True)]
+    rules.look_up(names)
+    answers = yield [job("Connector", "look_for", (out, what, where), where, what, rows=many, otherwise=NOT_DONE, extra=True) for what, where, many in looks_]
     answers = {(what, where): answer for (what, where, _), answer in zip(looks_, answers) if answer != NOT_DONE}
     (numbers, tables), = yield [job("Memory", "take_in", (out, answers if looks_ else None, rules), "everything it knows", needed=True, rows=rows)]
 
     waits = {table: Plan(one_wait(out, table, many), table) for table, many in tables}
     chosen, known = {}, {n for n, *_ in numbers}
     for n, many, leans, needs in numbers:                       # one that leans on another waits for it, unless that one leans on this one too
-        chosen[n] = Plan(one_number(out, n, many, [m for m in leans if m in known], needs, chosen, waits, circle(n, numbers)), str(n))
+        chosen[n] = Plan(one_number(out, n, many, [m for m in leans if m in known], needs, chosen, waits, circle(n, numbers), rules), str(n))
     yield [again, *chosen.values(), *waits.values()]
-    decided, long = {n: p.answer[0] for n, p in chosen.items() if p.answer}, {table: p.answer for table, p in waits.items()}
-    tools = {table: tool for table, (tool, _) in long.items()}
-    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools), "all numbers", needed=True, rows=rows),
+    fine, long = {n: p.answer for n, p in chosen.items() if isinstance(p.answer, tuple)}, {table: p.answer for table, p in waits.items()}
+    decided, tools = {n: answer[0] for n, answer in fine.items()}, {table: tool for table, (tool, _) in long.items()}
+    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in chosen.items() if n not in fine}), "all numbers", needed=True, rows=rows),
            job("Memory", "remember", (out, decided, long), "all numbers", needed=True, rows=rows)]
     many, = yield [job("Storyteller", "think_of_lines", (out,), "all lines", needed=True)]
     wrong = yield [job("Story checker", "check_lines", (out, k), f"lines {k + 1} to {min(k + FEW, many)}", "check every claim", rows=rows, otherwise={}) for k in range(0, many, FEW)]
     yield [job("Storyteller", "tell", (out, title, {text: problems for part in wrong for text, problems in part.items()}), "the page", needed=True)]
-    return {str(n): p.answer[1] for n, p in chosen.items() if p.answer}
+    return {str(n): said for n, (_, said, *_) in fine.items()}
 
 
 def one_job(job):
@@ -258,29 +294,34 @@ def one_wait(out, table, rows):
     return answer
 
 
-def one_number(out, n, rows, leans, needs, chosen, waits, circle):
-    """Chooses the method for one number, and has it worked out and reviewed. Returns the decision, and what the reviewer says."""
+def one_number(out, n, rows, leans, needs, chosen, waits, circle, rules):
+    """Chooses the method for one number, and has it worked out and reviewed. Returns the decision and what the reviewer says, or in words why there is none."""
     first = [m for m in leans if m not in circle or str(m) < str(n)]                     # in a circle, the first by name goes first
     done = yield [chosen[m] for m in first] + [waits[t] for t in needs]
     decided, long = {}, {t: tool for t, (tool, _) in zip(needs, done[len(first):])}
     for m, answer in zip(first, done):
-        if answer:
+        if isinstance(answer, tuple):
             decided |= {**answer[2], m: answer[0]}
             long |= answer[3]
     decided |= {m: ("recent average", (), None) for m in leans if m not in decided}
-    now, = yield [job("Maker", "before", (out, n), n, rows=rows, needed=True)]
+    now, = yield [job("Maker", "before", (out, n), n, rows=rows)]
+    if now is None:
+        return "a brain could not finish its work on it"
     steps, marks, brain = decide(now), None, "Maker"
     while True:
+        if rules.late and now["locked"]:                        # there is no time left to look for something better
+            decision = now["locked"], now["needs"], None
+            break
         try:
             asks = steps.send(marks)
         except StopIteration as end:
             decision = end.value
             break
         tries = [(k, tool) for k, (known, only) in enumerate(asks) for tool in ([", with ".join([only, *map(label, known)])] if only else now["simple"])]
-        answers = yield [job(brain, "try_out", (out, n, tool, asks[k][0], decided, long), n, skills(tool)[-1], uses=tuple(skills(tool)), rows=rows, otherwise=[]) for k, tool in tries]
+        answers = yield [job(brain, "try_out", (out, n, tool, asks[k][0], decided, long), n, skills(tool)[-1], uses=tuple(skills(tool)), rows=rows, otherwise=[], extra=True) for k, tool in tries]
         marks = [fair({tool: m for (j, tool), m in zip(tries, answers) if j == k}) for k in range(len(asks))]
         brain = "Challenger"
-    if decision[0] is None:                                     # no method may be used for it, so there is nothing to forecast
-        return None
-    said, = yield [job("Reviewer", "review", (out, n, {**decided, n: decision}, long), n, rows=rows, needed=True)]
-    return decision, said, decided, long
+    if decision[0] is None:
+        return "no method is allowed for it"
+    said, = yield [job("Reviewer", "review", (out, n, {**decided, n: decision}, long), n, rows=rows)]
+    return (decision, said, decided, long) if said else "a brain could not finish its work on it"

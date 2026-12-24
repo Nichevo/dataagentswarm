@@ -728,7 +728,7 @@ class Forecaster:
         each, large = parts(forecast, real)
         add_up = lambda x: np.bincount(group, x)
         fair = np.minimum(np.maximum(MOST, 5 / np.bincount(group))[group] * add_up(large)[group] / np.maximum(large, 1e-9), 1)
-        return off / np.maximum(big, 1e-9), add_up(fair * each) / np.maximum(add_up(fair * large), 1e-9)
+        return np.where(big > 0, off / np.maximum(big, 1e-9), 0), add_up(fair * each) / np.maximum(add_up(fair * large), 1e-9)
 
     def mark(self, data, n, forecast, group=None):
         """The share missed, the share too high or too low overall, the share missed for the typical thing, and in the totals of its groups.

@@ -15,10 +15,14 @@ What has to be done is written as a plan: a function that yields the jobs it wan
 Several plans run side by side, and one may wait for another by yielding it. A job can hang, crash, raise an error or eat all
 the memory. Then it is stopped, the plan gets a safe answer instead, and everything else goes on.
 """
+import os
+
+for threads in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(threads, "1")         # a brain keeps to one core. Otherwise three brains on four cores start twelve threads, which get in each other's way
+
 import importlib
 import itertools
 import multiprocessing as mp
-import os
 import sys
 import time
 import traceback
@@ -30,11 +34,15 @@ import numpy as np
 import pandas as pd
 import psutil
 
+from rules import EVERYONE
+
 TICK = .05                                      # seconds between two looks at the clock and the memory
 IDLE = 5                                        # a desk that has had nothing to do for this long is taken away
 MB = 1 << 20
 WHY = ("cores", "limit", "memory")              # what a job can be waiting for once it could start
 NEW_DESK = 150                                  # MB that a desk needs before it has done anything
+HANGS = 600, 20                                 # without a rule, a job is stopped after ten minutes, or 20 times what it took before if that is longer
+KEEP_FREE = .05                                 # of all memory. If less is left, the largest brain is stopped, before the PC starts to swap
 
 
 @dataclass
@@ -48,6 +56,7 @@ class Job:
     rows: int = 0                               # how much data it goes through
     otherwise: object = None                    # the answer if it cannot be done
     needed: bool = False                        # nothing can go on without it
+    extra: bool = False                         # it can be left out if there is no time left
     number: int = 0
     needs: tuple = ()                           # the jobs whose answers were used to ask for this one
     asked: float = 0.
@@ -144,7 +153,7 @@ class Runner:
         self.desks, self.queue, self.used, self.record = [], defaultdict(list), Counter(), []
         self.clock, self.last = defaultdict(lambda: dict.fromkeys(WHY, 0.)), 0.
         self.numbers, self.began, self.plans, self.thinking = itertools.count(1), 0., [], 0.
-        self.waking = []                                        # how long it took to start each desk
+        self.waking, self.peak = [], 0.                         # how long it took to start each desk, and the most memory of all of them together
 
     # Plans
 
@@ -221,6 +230,8 @@ class Runner:
         job.number, job.needs, job.asked = next(self.numbers), tuple(needs), time.perf_counter()
         job.back = lambda answer: self.hand_in(plan, place, answer, (job.number,))
         no = next(filter(None, (self.rules.no(job.brain, method, job.about, self.used[method]) for method in job.uses or (job.skill,))), None)
+        if not no and job.extra and self.rules.late:
+            no = "no time left"
         if no:
             self.write(job, no)
             job.back(job.otherwise)
@@ -230,6 +241,16 @@ class Runner:
         job.expect = self.past.expect(job) if self.past else dict(took=0., memory=0., rest=0.)
         self.queue[job.brain].append(job)
         self.queue[job.brain].sort(key=lambda j: (-j.expect["rest"], j.number))      # the one with the longest way still to go comes first
+
+    def out_of_time(self):
+        """Once a run has taken as long as it may, no more tries are started. It finishes with the best that it has."""
+        longest = self.rules.longest(EVERYONE)
+        self.rules.late = longest is not None and time.perf_counter() - self.began > longest
+        for jobs in list(self.queue.values()) if self.rules.late else ():
+            for job in [j for j in jobs if j.extra]:
+                jobs.remove(job)
+                self.write(job, "no time left")
+                job.back(job.otherwise)
 
     def busy(self):
         return [d for d in self.desks if d.job or not d.ready]
@@ -259,6 +280,7 @@ class Runner:
     def hand_out(self):
         """Gives work to every desk that is free, and starts another one if that helps."""
         self.count_waiting()
+        self.out_of_time()
         while True:
             at_work = [d.job for d in self.desks if d.job]
             can = [jobs[0] for brain, jobs in self.queue.items() if jobs and not self.may_start(brain, jobs[0], at_work)]
@@ -300,13 +322,16 @@ class Runner:
             taken += d.memory()
             if d.job:
                 longest, most = self.rules.longest(d.job.brain, d.job.skill), self.rules.most_memory(d.job.brain)
-                if longest is not None and now - d.began > longest:
+                if now - d.began > (max(HANGS[0], HANGS[1] * d.job.expect["took"]) if longest is None else longest):
                     self.lost(d, "too long")
                 elif most is not None and d.now > most:
                     self.lost(d, "too much memory")
             elif d.ready and now - d.free_since > IDLE:
                 self.away(d)
-        if taken > self.memory and len(at := [d for d in self.desks if d.job]) > 1:
+        self.peak, at = max(self.peak, taken), [d for d in self.desks if d.job]
+        if at and (pc := psutil.virtual_memory()).available < KEEP_FREE * pc.total:
+            self.lost(max(at, key=lambda d: d.now), "too much memory")
+        elif taken > self.memory and len(at) > 1:
             self.lost(max(at, key=lambda d: d.began), "made room")                              # the last one that started has the least to lose
 
     def away(self, d):
@@ -344,6 +369,42 @@ class Runner:
     def jobs(self):
         """What every job did, as a table."""
         return pd.DataFrame(self.record)
+
+
+def measure(do, give, folders, counts=(1, 2, 3, 4, 6, 8), seconds=3, rounds=3):
+    """How much work this PC gets done with more and more brains at once, all doing the same job again and again.
+
+    Returns a table with, for each round and number of brains, the jobs per second, and the memory of the largest brain. The rounds go up and down in turn,
+    so that a PC that is busy for a while does not count against one number of brains only.
+    """
+    desks, out = [Desk(k + 1, folders) for k in range(max(counts))], []
+    try:
+        for d in desks:
+            d.pipe.recv()
+            d.pipe.send((do, give))                             # everything it needs is loaded before the clock starts
+        for d in desks:
+            how, answer, *_ = d.pipe.recv()
+            if how != "done":
+                raise CannotGoOn(f"{how}: {answer}")
+        for r in range(rounds):
+            for k in counts if r % 2 == 0 else counts[::-1]:
+                began, work, done, ended = time.perf_counter(), desks[:k], Counter(), {}
+                for d in work:
+                    d.pipe.send((do, give))
+                while len(ended) < k:
+                    for pipe in wait([d.pipe for d in work if d.number not in ended]):
+                        d = next(d for d in work if d.pipe is pipe)
+                        pipe.recv()
+                        done[d.number] += 1
+                        if time.perf_counter() - began < seconds:
+                            pipe.send((do, give))
+                        else:
+                            ended[d.number] = time.perf_counter() - began
+                out.append(dict(round=r, brains=k, speed=sum(done[n] / ended[n] for n in ended), memory=max(d.memory() for d in work)))
+    finally:
+        for d in desks:
+            d.stop()
+    return pd.DataFrame(out)
 
 
 def cores():

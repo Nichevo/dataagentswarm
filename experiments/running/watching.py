@@ -1,0 +1,222 @@
+"""Looks at what the runner wrote down: where the time went, what would make it quicker, how many brains this PC can run, and what is
+slower than it used to be.
+
+Everything comes from one table with a line for every job (jobs.csv). Nothing here needs to know what the brains do.
+"""
+import heapq
+from collections import Counter, defaultdict
+
+import numpy as np
+import pandas as pd
+
+from running import MB, WHY, cores
+
+BUSY, STARTING = "every brain that may run is at work", "brains are starting"
+BEFORE = 8                                      # runs that say what is usual
+MATTERS = .05                                   # a brain or a method is worth a word if it makes a run this much longer
+SLOWER = 1.3                                    # and if it takes this many times as long as usual
+
+
+def parents(jobs):
+    return {j.number: [int(n) for n in str(j.needs).split() if n not in ("", "nan")] for j in jobs.rename(columns=dict(job="number")).itertuples()}
+
+
+def final(jobs):
+    """One line for each job. A job that was tried twice has two, and only the last one had an answer."""
+    return jobs.drop_duplicates("job", keep="last")
+
+
+def still_to_go(jobs):
+    """How long the longest way is from the start of each job to the end of the run."""
+    needs, took = parents(jobs), jobs.groupby("job").took.sum().to_dict()
+    after = defaultdict(list)
+    for job, before in needs.items():
+        for b in before:
+            after[b].append(job)
+    rest = {}
+    for job in sorted(took, reverse=True):      # a job always has a higher number than the ones it needs
+        rest[job] = took[job] + max((rest[a] for a in after[job]), default=0.)
+    return rest
+
+
+# What the runner knows from before
+
+class Past:
+    """How long jobs took last time, how much memory they needed, and how long the way behind them still was. The runner uses it to choose what goes first."""
+
+    def __init__(self, jobs):
+        self.took, self.rest, self.memory, self.kind = {}, {}, {}, {}
+        if jobs is None or not len(jobs):
+            return
+        jobs = jobs[jobs.run == jobs.run.max()] if "run" in jobs else jobs
+        jobs = jobs[jobs.how == "done"].fillna(dict(skill="", about=""))
+        rest = still_to_go(jobs)
+        for j in jobs.itertuples():
+            key = j.brain, j.skill, j.about
+            self.took[key], self.rest[key] = max(j.took, self.took.get(key, 0)), max(rest[j.job], self.rest.get(key, 0))
+            self.memory[key], self.memory[j.brain] = max(j.memory, self.memory.get(key, 0)), max(j.memory, self.memory.get(j.brain, 0))
+        self.kind = jobs.assign(rest=jobs.job.map(rest)).groupby("brain")[["took", "rest"]].median().to_dict("index")
+
+    def expect(self, job):
+        key, kind = (job.brain, job.skill, job.about), self.kind.get(job.brain, dict(took=0., rest=0.))
+        return dict(took=self.took.get(key, kind["took"]), rest=self.rest.get(key, kind["rest"]), memory=self.memory.get(key, self.memory.get(job.brain, 0.)))
+
+
+# What if? The same jobs again, with other rules or on another PC
+
+def replay(jobs, at_once, limits=None, memory=None, on=None, faster=None, start=.5):
+    """How long the run would have taken with other rules, without doing any of it again. Returns the seconds, and when each job would have started.
+
+    `limits` is how many of each kind may work at once, `on` is the number of cores, and `faster` divides the time of some kinds of brain.
+    More brains than cores have to share them.
+    """
+    jobs, needs, rest = final(jobs), parents(jobs), still_to_go(jobs)
+    on, limits, memory = on or cores(), limits or {}, memory or np.inf
+    todo = {j.job: j.took / (faster or {}).get(j.brain, 1) for j in jobs.itertuples()}
+    brain, needed = dict(zip(jobs.job, jobs.brain)), dict(zip(jobs.job, jobs.memory.fillna(0)))
+    waits, after = {j: sum(n in todo for n in needs[j]) for j in todo}, defaultdict(list)
+    for j in todo:
+        for n in needs[j]:
+            after[n].append(j)
+    ready, running, now, started = [j for j in todo if not waits[j]], {}, start, {}
+    while ready or running:
+        ready.sort(key=lambda j: (-rest[j], j))
+        work = Counter(brain[j] for j in running)
+        for j in list(ready):
+            if len(running) >= at_once:
+                break
+            fits = not running or sum(needed[r] for r in running) + needed[j] <= memory
+            if fits and work[brain[j]] < limits.get(brain[j], np.inf):
+                ready.remove(j)
+                running[j], started[j] = todo[j], now
+                work[brain[j]] += 1
+        speed = min(1., on / len(running))
+        step = min(running.values()) / speed
+        now += step
+        for j in list(running):
+            running[j] -= step * speed
+            if running[j] <= 1e-9:
+                del running[j]
+                for a in after[j]:
+                    waits[a] -= 1
+                    if not waits[a]:
+                        ready.append(a)
+    return now, started
+
+
+def what_if(jobs, at_once, limits=None, memory=None, on=None):
+    """What would make this run quicker? Each change by itself, with the seconds that it would save, the best first."""
+    limits, on = {k: v for k, v in (limits or {}).items() if v is not None}, on or cores()
+    now, out = replay(jobs, at_once, limits, memory, on)[0], []
+    again = lambda **other: replay(jobs, **{**dict(at_once=at_once, limits=limits, memory=memory, on=on), **other})[0]
+    for brain, most in limits.items():
+        for more in (most + 1, 2 * most, np.inf):
+            out.append(("limit", brain, more, again(limits={**limits, brain: more})))
+    if limits:
+        out.append(("limits", "", np.inf, again(limits={})))
+    out += [("brains", "", at_once + more, again(at_once=at_once + more)) for more in (1, 2)]
+    out += [("cores", "", on + more, again(at_once=at_once + more, on=on + more)) for more in (1, 2, 4)]
+    out += [("faster", brain, 2, again(faster={brain: 2})) for brain in jobs.brain.unique()]
+    if memory and memory < jobs.memory.max() * at_once:
+        out.append(("memory", "", 2 * memory, again(memory=2 * memory)))
+    return now, pd.DataFrame(out, columns=["what", "brain", "to", "seconds"]).assign(saves=lambda t: now - t.seconds).sort_values("saves", ascending=False, ignore_index=True)
+
+
+# Where did the time go?
+
+def where(jobs, at_once, limits=None):
+    """Cuts the run into pieces, and says for each piece what it was waiting for. Returns the seconds for each reason, the longest first.
+
+    A piece is well spent if every brain that may run is at work. If not, either something else held a job back, or nothing else could be done yet.
+    """
+    limits, rest = limits or {}, still_to_go(jobs)
+    times = np.unique(np.r_[0, jobs.asked, jobs.started, jobs.ended])
+    first, out = jobs[jobs.took > 0].started.min(), Counter()
+    for a, b in zip(times, times[1:]):
+        middle = (a + b) / 2
+        at_work, waiting = jobs[(jobs.started <= middle) & (jobs.ended > middle)], jobs[(jobs.asked <= middle) & (jobs.started > middle)]
+        work = at_work.brain.value_counts()
+        if len(at_work) >= at_once:
+            why = BUSY, ""
+        elif middle < first or len(waiting) and not len(at_work):
+            why = STARTING, ""
+        elif len(waiting):
+            held = [brain for brain in waiting.brain.unique() if work.get(brain, 0) >= limits.get(brain, np.inf)]
+            why = ("limit", held[0]) if held else ("memory", "") if waiting.for_memory.sum() > 0 else (STARTING, "")
+        elif len(at_work):
+            slowest = max(at_work.itertuples(), key=lambda j: rest[j.job])
+            why = "waits for", slowest.brain
+        else:
+            continue
+        out[why] += b - a
+    return out.most_common()
+
+
+# How many brains could this PC run?
+
+def room(jobs, memory, on=None):
+    """How many brains could be at work at once, by what each of them needs, and by how much of the work can be done side by side."""
+    on, rest = on or cores(), still_to_go(jobs)
+    work, longest = jobs.took.sum(), max(rest.values())
+    most = jobs.groupby("brain").memory.max()
+    return dict(cores=on, memory=int(memory // max(most.max(), 1)), by_brain={b: int(memory // max(m, 1)) for b, m in most.items()}, largest=float(most.max()), useful=work / longest, work=work, longest=longest)
+
+
+# Slower than it used to be?
+
+def growth(jobs):
+    """How much longer a job takes when it has twice the rows, for each kind of brain: 1 is twice as long, 0 is no longer."""
+    out = {}
+    for brain, j in jobs[(jobs.how == "done") & (jobs.rows > 0) & (jobs.took > 0)].groupby("brain"):
+        x, y = np.log(j.rows.to_numpy(float)), np.log(j.cpu.where(j.cpu > 0, j.took).to_numpy(float))
+        spread = x.std()
+        out[brain] = float(np.clip(((x - x.mean()) * (y - y.mean())).mean() / spread ** 2, 0, 1.2)) if spread > .3 and len(x) >= 8 else .7
+    return out
+
+
+def slower(jobs, run=None):
+    """What made this run take more or less work than usual, in seconds: more jobs, more data, other programs, the PC itself, or one brain or method.
+
+    Returns the seconds of work in this run and usually, the reasons with their seconds, and the brains and methods that became slower by themselves.
+    """
+    run = jobs.run.max() if run is None else run
+    before = sorted(jobs.run[jobs.run < run].unique())[-BEFORE:]
+    if len(before) < 3:                                         # too little to know what is usual
+        return None
+    jobs = jobs[jobs.how == "done"].fillna(dict(skill="", about=""))
+    grows = growth(jobs[jobs.run.isin(before)])
+    per = jobs[jobs.run.isin([*before, run])].groupby(["run", "brain", "skill"]).agg(times=("took", "size"), took=("took", "sum"), cpu=("cpu", "sum"), rows=("rows", "mean")).reset_index()
+    pace = jobs.groupby("run").pace.median()
+    now, usual = per[per.run == run].set_index(["brain", "skill"]), per[per.run != run]
+    slow_pc = pace[run] / pace[before].median()
+    reasons, own = Counter(), []
+    for key in sorted({*now.index, *map(tuple, usual[["brain", "skill"]].drop_duplicates().to_numpy())}):
+        then = usual[(usual.brain == key[0]) & (usual.skill == key[1])].set_index("run").reindex(before)
+        times0, each0, wait0 = then.times.fillna(0).median(), (then.cpu / then.times).median(), (then.took / then.cpu.clip(lower=1e-6)).median()
+        if key not in now.index:
+            reasons["jobs"] -= times0 * each0 * wait0
+            continue
+        n = now.loc[key]
+        if not times0 or each0 != each0:                        # it was never there before
+            reasons["jobs"] += n.took
+            continue
+        each, wait, data = n.cpu / n.times, n.took / max(n.cpu, 1e-6), (max(n.rows, 1) / max(then.rows.median(), 1)) ** grows.get(key[0], .7)
+        reasons["jobs"] += (n.times - times0) * each0 * wait0
+        reasons["other programs"] += n.times * each * (wait - wait0)
+        reasons["the PC"] += n.times * each0 * wait0 * (slow_pc - 1)
+        reasons["data"] += n.times * each0 * wait0 * slow_pc * (data - 1)
+        rest = n.times * wait0 * (each - each0 * slow_pc * data)
+        reasons["brains"] += rest
+        own.append((*key, rest, each / max(each0 * slow_pc * data, 1e-9), n.times))
+    took0 = usual.groupby("run").took.sum().median()
+    own = [o for o in own if o[2] > MATTERS * took0 and o[3] > SLOWER]
+    return dict(work=now.took.sum(), usual=took0, reasons=dict(reasons.most_common()), own=sorted(own, key=lambda o: -o[2]), pc=slow_pc)
+
+
+def summary(jobs, took, at_once, limits=None, memory=None):
+    """One line about a run, for runs.csv."""
+    done, spent = jobs[jobs.took > 0], where(jobs, at_once, limits)
+    held = next(((why, brain) for (why, brain), _ in spent if why not in (BUSY, STARTING)), ("", ""))
+    return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), pace=jobs.pace.median(),
+                share=done.cpu.sum() / max(done[done.cpu.notna()].took.sum(), 1e-9), problems=int((~jobs.how.isin(["done", "not allowed", "used up"])).sum()), not_done=int(jobs.how.isin(["not allowed", "used up"]).sum()),
+                held_up_by=" ".join(filter(None, held)), held_up=sum(s for (why, brain), s in spent if (why, brain) == held))

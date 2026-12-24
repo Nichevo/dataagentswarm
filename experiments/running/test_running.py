@@ -1,0 +1,254 @@
+"""Does the runner keep to the rules, and does it say the right things about itself?
+
+    python test_running.py --same           many brains side by side write the same files as one brain alone
+    python test_running.py --rules          what is not allowed is not done, whatever the rules are
+    python test_running.py --faults         brains that hang, crash, fail or eat all the memory
+    python test_running.py --needed         the same, for work that everything else waits for
+    python test_running.py --predict        what it says that a change would bring, against a real run with that change
+    python test_running.py --slower         does it see what made a run slower, and is it quiet when nothing did?
+
+The work is that of the made-up businesses of ../any-data.
+"""
+import argparse
+import filecmp
+import os
+import sys
+import tempfile
+import time
+import warnings
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+import swarm                                                                                # noqa: E402  (this also finds ../any-data)
+import numpy as np                                                                          # noqa: E402
+import pandas as pd                                                                         # noqa: E402
+
+from answering import skills                                                                # noqa: E402
+from businesses import BUSINESSES, TODAY                                                    # noqa: E402
+from remembering import Memory                                                              # noqa: E402
+from rules import METHOD_COLUMNS, Rules                                                     # noqa: E402
+from running import Runner                                                                  # noqa: E402
+from show import run as alone                                                               # noqa: E402
+from test_memory import on                                                                  # noqa: E402
+from watching import replay, slower, what_if, where                                         # noqa: E402
+
+warnings.filterwarnings("ignore")
+WRITTEN = ("numbers.csv", "totals.csv", "history.csv", "forecast.csv", "odd.csv", "waits.csv", "questions.csv", "memory.csv", "last-forecast.csv", "told.csv", "page.html")
+CHECKERS = ("check every claim",)
+
+
+def on_paper(name, seed, folder, day=TODAY):
+    """The files of a made-up business, in a folder."""
+    files = dict(sorted(on(BUSINESSES[name](np.random.default_rng(seed))[0], day)[0].items()))
+    folder.mkdir(parents=True, exist_ok=True)
+    for table, rows in files.items():
+        rows.to_csv(folder / f"{table}.csv", index=False)
+    return files
+
+
+def same(job):
+    """The same business, once by one brain that does everything, and once by several."""
+    name, seed, brains = job
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        files = on_paper(name, seed, t / "files")
+        began = time.time()
+        alone(files, Memory(), t / "one", "What stands out")
+        took = time.time() - began
+        r = swarm.run(t / "files", t / "many", at_once=brains, first=True)
+        return job, [f for f in WRITTEN if not filecmp.cmp(t / "one" / f, t / "many" / f, shallow=False)], len(r.jobs), took, r.runner.took, r.problem
+
+
+def at_most(jobs):
+    """The most of each kind of brain, and of all together, that were at work at the same moment."""
+    jobs, out = jobs[jobs.took > 0], Counter()
+    for t in jobs.started:
+        now = jobs[(jobs.started <= t) & (jobs.ended > t + 1e-6)]
+        for brain, n in [*now.brain.value_counts().items(), ("all", len(now))]:
+            out[brain] = max(out[brain], n)
+    return out
+
+
+def some_rules(rng, folder, numbers):
+    """Rules as a person might write them: some methods not allowed, some only for one number, some only a few times, and a limit for some kinds of brain."""
+    Rules(swarm.BRAINS, swarm.METHODS).load(folder)
+    methods, brains = (pd.read_csv(folder / f"{f}.csv", dtype=str, keep_default_na=False) for f in ("methods", "brains"))
+    for i in methods.index[~methods.method.isin(CHECKERS)]:
+        what = rng.choice(["", "no", "not for", "only for", "few", "brain"], p=[.5, .2, .1, .05, .08, .07])
+        if what == "no":
+            methods.loc[i, "allowed"] = rng.choice(["no", "No", "n", "never"])
+        elif what in ("not for", "only for"):
+            methods.loc[i, what] = "; ".join(rng.choice(numbers, 2, replace=False))
+        elif what == "few":
+            methods.loc[i, METHOD_COLUMNS[5]] = str(rng.integers(0, 4))
+        elif what == "brain" and ";" in methods.brains[i]:
+            methods.loc[i, "brains"] = rng.choice(["Maker", "Challenger"])
+    for i in brains.index:
+        if rng.random() < .5:
+            brains.loc[i, "at most at once"] = str(rng.integers(1, 3))
+    methods.to_csv(folder / "methods.csv", index=False)
+    brains.to_csv(folder / "brains.csv", index=False)
+    return methods.set_index("method"), brains.set_index("brain")
+
+
+def by_the_rules(job):
+    """One run with rules drawn at random. Everything is checked against what was written in the two files, and not against what the runner made of it."""
+    name, seed, k = job
+    rng, wrong = np.random.default_rng([seed, k]), []
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        files = on_paper(name, seed, t / "files")
+        numbers = [f"{f}.{c}" for f, rows in files.items() for c in rows]
+        methods, brains = some_rules(rng, t / "out", numbers)
+        r = swarm.run(t / "files", t / "out", at_once=int(rng.integers(1, 4)), first=True)
+        jobs, most = r.jobs, at_most(r.jobs)
+        done = jobs[jobs.took > 0]
+        may = lambda m, about, brain=None: methods.allowed[m] in ("yes", "always") and (brain is None or brain in methods.brains[m].split("; ")) and (not methods["only for"][m] or about in methods["only for"][m].split("; ")) and about not in methods["not for"][m].split("; ")
+        for j in done[done.skill.fillna("") != ""].itertuples():
+            wrong += [f"{j.brain} used {j.skill} for {j.about}"] if not may(j.skill, j.about, j.brain) else []
+        for m, times in done.skill.value_counts().items():
+            limit = methods[METHOD_COLUMNS[5]].get(m, "")
+            wrong += [f"{m} was used {times} times"] if limit and times > int(limit) else []
+        for brain in brains.index:
+            limit = brains["at most at once"][brain]
+            wrong += [f"{most[brain]} {brain}s at once"] if limit and most["all" if brain == "all together" else brain] > int(limit) else []
+        if not r.problem:
+            for n in swarm.books(t / "out", "numbers").itertuples():
+                wrong += [f"{n.about} is forecast with {m}" for m in skills(n.method) if not may(m, n.about)]
+        ready = (t / "out" / "page.html").exists()
+        return job, wrong, r.problem, len(done), int(jobs.how.isin(["not allowed", "used up"]).sum()), int((~jobs.how.isin(["done", "not allowed", "used up"])).sum()), ready, len(r.said or {})
+
+
+# Brains that go wrong
+
+FAULTS = {"hangs": "too long", "crashes": "crashed", "fails": "error", "eats memory": "too much memory"}       # what is done to a brain, and what the runner should call it
+
+
+def bad(what, do, give, extra=0):
+    """In place of a job: something that goes wrong in the way that is asked for, or takes longer than it should."""
+    if what == "hangs":
+        time.sleep(10 ** 6)
+    elif what == "crashes":
+        os._exit(1)
+    elif what == "fails":
+        raise ValueError("this is not a number")
+    elif what == "eats memory":
+        eaten = []
+        while True:
+            eaten.append(np.ones(5_000_000))
+            time.sleep(.01)
+    answer = getattr(swarm, do.split(":")[1])(*give)
+    if extra:                                                   # it does its job, and then it goes on calculating for some time
+        until = time.process_time() + extra
+        while time.process_time() < until:
+            np.sort(np.random.default_rng(0).random(60_000))
+    return answer
+
+
+class Spoiled(Runner):
+    """A runner in which some jobs go wrong. `plan` maps (brain, method, what it is about) to what goes wrong. None in it stands for all."""
+    plan, extra = {}, 0
+
+    def ask(self, job, *more):
+        what = next((self.plan[key] for key in ((job.brain, job.skill, job.about), (job.brain, job.skill, None), (job.brain, None, None)) if key in self.plan), None)
+        if what:
+            job.do, job.give = "test_running:bad", (what, job.do, job.give, self.extra)
+        super().ask(job, *more)
+
+
+def spoiled(plan, extra=0):
+    return type("Spoiled", (Spoiled,), dict(plan=plan, extra=extra))
+
+
+def short(folder, seconds="6", memory="700"):
+    """Rules that stop a brain soon, so that the test does not take all day."""
+    Rules(swarm.BRAINS, swarm.METHODS).load(folder)
+    brains = pd.read_csv(folder / "brains.csv", dtype=str, keep_default_na=False)
+    brains.loc[brains.brain != "all together", ["longest (seconds)", "most memory (MB)"]] = seconds, memory
+    brains.to_csv(folder / "brains.csv", index=False)
+
+
+def leaning_on(out, hit):
+    """All numbers that lean on one of these, straight or through others."""
+    ask = swarm.at_desk(str(out)).ask
+    leans, found = {str(n): {str(m) for m in ask.leans_on(n)[0]} for n in ask.data.numbers("amount", "level")}, set(hit)
+    while new := {n for n, on in leans.items() if on & found} - found:
+        found |= new
+    return found - set(hit)
+
+
+def go_wrong(job):
+    """The same business with and without brains that go wrong. What they were not working on has to stay the same."""
+    name, seed, k = job
+    rng = np.random.default_rng([seed, k, 1])
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        on_paper(name, seed, t / "files")
+        good = swarm.run(t / "files", t / "good", at_once=2, first=True)
+        could = good.jobs[good.jobs.brain.isin(["Maker", "Challenger", "Reviewer"] if k % 2 == 0 else ["Connector", "Story checker"]) & ~good.jobs.about.str.startswith("all")]
+        one_each = could.sample(frac=1, random_state=int(rng.integers(10 ** 6))).drop_duplicates("about").head(len(FAULTS))
+        plan = {(j.brain, j.skill, j.about): what for j, what in zip(one_each.itertuples(), FAULTS)}
+        short(t / "out")
+        r = swarm.run(t / "files", t / "out", at_once=2, first=True, kind=spoiled(plan))
+        seen = {(j.brain, j.skill, j.about): j.how for j in r.jobs.itertuples() if j.how != "done"}
+        a, b = ({x["about"]: x for x in (s.said or {}).values()} for s in (good, r))
+        hit = {about for brain, _, about in plan if brain in ("Maker", "Challenger", "Reviewer")}
+        others = set(a) - hit - leaning_on(t / "good", hit) if k % 2 == 0 else set()             # without a connection, every number may come out differently
+        return dict(job=job, plan=plan, seen=seen, problem=r.problem, others=len(others), changed=sorted(n for n in others if a[n] != b.get(n)), missing=sorted(set(a) - set(b)), page=(t / "out" / "page.html").exists(), took=(good.runner.took, r.runner.took))
+
+
+def cannot_go_on(job):
+    """Something without which there is no answer goes wrong. Then the run has to stop, say where, and leave the last page as it was."""
+    name, seed, what, do = job
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        on_paper(name, seed, t / "files")
+        good = swarm.run(t / "files", t / "out", at_once=2, first=True)
+        page, key = (t / "out" / "page.html").read_bytes(), next((j.brain, j.skill, j.about) for j in good.jobs.itertuples() if j.about == do)
+        short(t / "out")
+        began = time.time()
+        r = swarm.run(t / "files", t / "out", at_once=2, kind=spoiled({key: what}))
+        return job, r.problem, time.time() - began, (t / "out" / "page.html").read_bytes() == page and key[0] in r.problem and FAULTS[what] in r.problem
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for what in ("same", "rules", "faults", "needed", "predict", "slower"):
+        parser.add_argument(f"--{what}", action="store_true")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[81])
+    parser.add_argument("--businesses", nargs="+", default=list(BUSINESSES))
+    parser.add_argument("--times", type=int, default=3, help="sets of rules for each business")
+    parser.add_argument("--processes", type=int, default=2)
+    args = parser.parse_args()
+    jobs = [(name, seed) for seed in args.seeds for name in args.businesses]
+
+    with ProcessPoolExecutor(args.processes) as pool:
+        if args.same:
+            print("business     brains   jobs   one brain   many   files that are not the same")
+            for (name, _, brains), other, many, one, took, problem in pool.map(same, [(*j, 2 + k % 3) for k, j in enumerate(jobs)]):
+                print(f"{name:12} {brains:6} {many:6} {one:9.1f} s {took:5.1f} s   {', '.join(other) or 'none'} {problem}", flush=True)
+        if args.rules:
+            total = Counter()
+            for (name, seed, k), wrong, problem, done, held, failed, page, numbers in pool.map(by_the_rules, [(*j, k) for j in jobs for k in range(args.times)]):
+                total.update(runs=1, jobs=done, held=held, broken=len(wrong), failed=failed, pages=page, numbers=numbers)
+                if wrong or problem or failed or not page:
+                    print(f"{name}, seed {seed}, rules {k}: {wrong[:3]} {problem} {failed} failed, page: {page}", flush=True)
+            print(dict(total))
+        if args.faults:
+            total = Counter()
+            for r in pool.map(go_wrong, [(*j, k) for j in jobs for k in range(args.times)]):
+                right = {key: r["seen"].get(key) == FAULTS[what] for key, what in r["plan"].items()}
+                total.update(runs=1, faults=len(right), right=sum(right.values()), pages=r["page"], other_numbers=r["others"], changed=len(r["changed"]), missing=len(r["missing"]), stopped=bool(r["problem"]))
+                odd = {k: (what, r["seen"].get(k)) for k, what in r["plan"].items() if not right[k]}
+                print(f"{r['job'][0]:12} {sum(right.values())} of {len(right)} seen as what they were, {r['took'][0]:.0f} s without them, {r['took'][1]:.0f} s with. Others changed: {r['changed'] or 'none'}. Not on the page: {r['missing'] or 'none'} {odd or ''} {r['problem']}", flush=True)
+            print(dict(total))
+        if args.needed:
+            needed = ("all files", "everything it knows", "all numbers", "all lines", "the page")
+            for job, problem, took, fine in pool.map(cannot_go_on, [(name, seed, what, do) for (name, seed), what in zip(jobs * 9, list(FAULTS) * 9) for do in needed][:args.times * len(needed)]):
+                print(f"{'fine ' if fine else 'WRONG'} {job[2]:12} {job[3]:20} {took:4.0f} s   {problem}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

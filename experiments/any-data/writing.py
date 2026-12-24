@@ -93,8 +93,11 @@ def about_number(data, found, ask, n):
                 forecast=pd.concat([in_rows(about, today, ahead)] + [in_rows(about, day, *f) for day, *f in back]), odd=pd.DataFrame(odd, columns=["about", "first", "last", "thing", "size", "score", "why", "other"]))
 
 
-def write(folder, data, found, ask, parts=None):
-    """Writes everything except the memory, which writes itself down. `parts` holds what `about_number` said for each number, if that has been worked out already."""
+def write(folder, data, found, ask, parts=None, more=()):
+    """Writes everything except the memory, which writes itself down. `parts` holds what `about_number` said for each number, if that has been worked out already.
+
+    `more` are questions of others, as (about, question). They come first.
+    """
     folder, today = Path(folder), data.today
     folder.mkdir(parents=True, exist_ok=True)
     parts = parts or [about_number(data, found, ask, n) for n in data.numbers("amount", "level") if ask.pick(n)]
@@ -109,7 +112,8 @@ def write(folder, data, found, ask, parts=None):
                                        started=t.rows[first], promised=t.rows[promise[0]] if promise else pd.NaT, ended=t.rows[last],
                                        expected=(today + pd.to_timedelta(np.round(days), unit="D")).where(open_)))[t.rows[first] > today - pd.Timedelta(days=364)])
 
-    ask_ = [(f"{t.name}.{c}", f"Does {c} in {t.name} add up over time, or is it a reading at one moment?") for n in data.numbers("amount", "level")
+    ask_ = [*more]
+    ask_ += [(f"{t.name}.{c}", f"Does {c} in {t.name} add up over time, or is it a reading at one moment?") for n in data.numbers("amount", "level")
             for t, c in [(data.tables[n.table], n.column)] if c in t.unsure and worth_asking(data, found, n)]
     ask_ += [(f"{t.name}.{c}", f"Is {c} in {t.name} a promise, or did it really happen then?") for t in data.tables.values() for c in t.unsure if t.shape == "events"]
     ask_ += [(link, f"{link} says which {' and '.join(data.tables[link].columns('thing'))} belong together. What goes into what?") for link in found["ask"]]
