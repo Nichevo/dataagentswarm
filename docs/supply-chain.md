@@ -14,7 +14,7 @@ This is what the brains turn into when the files come from a supply chain. None 
 
 ## The five decisions
 
-People who run a supply chain want help with five things, and each answer changes the others.
+People who run a supply chain want help with five things, and each answer changes the others. These come with version 2. Version 1 gives the picture that they start from.
 
 ![Five decisions along one chain, all driven by store sales](images/five-decisions.png)
 
@@ -29,6 +29,8 @@ People who run a supply chain want help with five things, and each answer change
 | **5. What lead time to plan with** | The typical time deliveries really take, not the target | Quarterly, or when it drifts |
 
 The sums are simple. The brains earn their keep by getting the inputs right, spotting when two decisions fight, and testing each setting on past months before you use it.
+
+Six more decisions come on top: slow and excess stock, moving stock between stores, shelf life, items that affect each other, full loads, and returns. [The plan](plan.md) has them under “Better decisions, in version 2”.
 
 ### What tests on made-up data showed
 
@@ -91,6 +93,8 @@ The best safety stock is found in the same way. The brains try many settings, an
 
 Two warnings go with that answer. It lands a little low: stock that was set for 98% really served 97.7% to 98.0%. And it needs a warehouse that has enough. With the soap shortage included, 1.2 weeks of stock served 92% here, and the 3.1 weeks of today served 95%.
 
+If your files already hold safety stocks, the brains put them next to the best ones, and you see what each of them would give. They also show what your DRP plan would look like with another forecast or other lead times. [The plan](plan.md) has the numbers, under “Your DRP plan with other choices”.
+
 ### What the test showed
 
 There were 20 made-up companies with five kinds of DRP systems, and the brains had not seen any of them before. Afterwards each company was run again with the change made for real, so every answer could be checked.
@@ -111,7 +115,7 @@ The example in [experiments/drp](../experiments/drp) shows what the brains would
 
 ## Make to stock or make to order
 
-Some items should sit ready on the shelf. Others are better made only when an order comes in. The Decider can suggest which is which for every item, because the signs are in the data.
+Some items should sit ready on the shelf. Others are better made only when an order comes in. The brains can suggest which is which for every item, because the signs are in the data.
 
 | Sign in the data | Make to stock | Make to order |
 | --- | --- | --- |
@@ -187,7 +191,7 @@ The swarm forecasts a raw material from the make plan: what will be made, times 
 
 ### Which raw materials need it
 
-It matters most for raw materials whose items are changing, so the Decider checks that first.
+It matters most for raw materials whose items are changing, so the brains check that first.
 
 | Share of its use from items starting or ending | Raw materials | Error from its own past use | Error with the list, plus quantities for new items |
 | --- | --- | --- | --- |
@@ -261,7 +265,7 @@ This item comes from the made-up test data described under the speed test. It no
 5. **Maker.** The forecast is refitted on the repaired history: 64, 61 and 60 for the next three weeks.
 6. **Maker.** With a three-week lead time and a 95% service target, it adds 64 units of safety stock to the 185 forecast and posts “reorder at 249”.
 
-The test swarm ran steps 1, 2 and 5. Steps 3, 4 and 6 were worked out by hand from the same data to show what the full version would do.
+The test swarm ran steps 1, 2 and 5. Steps 3, 4 and 6 were worked out by hand from the same data to show what the full version would do. The names are those of that test. In version 1 the Forecaster does the work of the Maker and the Challenger, and the Judge that of the Reviewer.
 
 ## When goals clash
 

@@ -116,44 +116,54 @@ A wrong guess about one column can spoil everything after it. So the brains ask 
 - “Is the **promised** date in **feed orders** a promise, or did it really happen then?”
 - “**Ration** says which **feed** and **herd** belong together. What goes into what?”
 
-You answer once and they remember it. You can also correct anything they worked out. In the last round, they were not sure of 9 of the 1,325 columns, and got 1 wrong without noticing. They asked about 5 of the 9. The other 4 would not have changed a forecast, so they did not ask. They also asked about 6 connections.
+Nothing waits for your answer, and the run goes on. You answer once and they remember it. You can also correct anything they worked out. In the last round, they were not sure of 9 of the 1,325 columns, and got 1 wrong without noticing. They asked about 5 of the 9. The other 4 would not have changed a forecast, so they did not ask. They also asked about 6 connections.
 
 ## The brains
 
-There are sixteen roles in two swarms. Each is named after its job, not after a topic, and each has its own goal, so they see different problems in the same data. A role is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has sixteen agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
-| Brain | What it does | What it cares about |
+| Agent | What it does | What it cares about |
 | --- | --- | --- |
-| **Guard** | Puts each new file next to the last good one, before anything else looks at it | No bad file gets in |
-| **Reader** | Works out what each file and column is | Nothing lost or counted twice |
+| **Opener** | Opens whatever is in the folder, also with other separators or a title above the table | No file stops the run |
+| **Reader** | Works out what each column is | Nothing lost or counted twice |
+| **Guard** | Puts each new file next to the last good one, before the others use it | No bad file gets in |
 | **List checker** | Finds mistakes in lists, such as a case size that is ten times too large | One wrong line does not spoil the rest |
-| **Connector** | Finds how files and columns depend on each other | Links that really hold, not coincidences |
-| **Memory** | Keeps what was learned, with a score for each line, and drops what stops being true | Nothing has to be found out twice |
-| **Planner** | Makes the work list: what to do about each number, why, and what can wait | The time goes where it helps most |
-| **Decider** | Chooses what each piece of data is for, and how much work it deserves | Effort where it pays |
-| **Scout** | Takes a quick look at a part of the things, with every method | Only the best few get the long work |
-| **Maker** | Makes one answer: a repair, a cause, a forecast or a plan | The goal it was given |
-| **Challenger** | Tries to beat the current answer with another tool or another slice | Beating the current best |
-| **Reviewer** | Tests both on days neither has seen | Fairness. It never makes answers of its own |
-| **Slicer** | Cuts the results by family, store, country and so on | The group that something is really about |
+| **Linker** | Finds which codes in different files are the same thing, also if they are written differently | No link lost, and no false one |
+| **Join checker** | Lists the rows that still match nothing in the other files | No row drops out unseen |
+| **Connector** | Finds what moves with what, between files and columns | Links that really hold, not coincidences |
+| **Forecaster** | Makes one forecast with one method. It has a quick setting for a part of the things, and a detailed one for all of them | Being close, without always being too high or too low |
+| **Timer** | Works out how long things take | When it really comes, not when it was promised |
+| **Judge** | Tests the methods on days that none of them has seen, and says which one gets the job | Fairness. It never makes a forecast of its own |
+| **Memory** | Keeps what was learned, with a score for each line | Nothing has to be found out twice |
+| **Examiner** | Tests each line of the memory again on the new data | Only what is still true counts |
 | **Tracker** | Compares with last week and last month | What is new, and told only once |
-| **Recommender** | Turns what was found into advice. The Reviewer then tries to knock it down | What you could do on Monday |
+| **Slicer** | Cuts the results by family, store, country and so on | The group that something is really about |
 | **Storyteller** (story swarm) | Picks what a person should see first, in the words of your files | Plain words |
 | **Story checker** (story swarm) | Works out every number in the story again from your files, with its own code | A story that is true and makes sense |
 
-All but the last two are the analysis swarm. Many Makers and Challengers work at the same time, each on its own slice of the data.
+All but the last two are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
 
-![Mini brains share one board instead of talking to each other](images/shared-board.png)
+The tests used some other roles, and a few of them still turn up on these pages. This is what becomes of them:
+
+| Role in the tests | What becomes of it |
+| --- | --- |
+| **Scout, Maker and Challenger** | All three tried methods. Together they are the Forecaster |
+| **Reviewer** | The part that marks the methods is the Judge. The part that tries to knock down advice comes back in version 2 |
+| **Planner** | It made a work list for each run. Version 1 has a fixed order and a time limit instead. The Planner comes back when there is more to do than there is time for |
+| **Decider** | It chose what each piece of data is for. In version 1 a few fixed rules do that |
+| **Recommender** | It turns what was found into advice, and comes with version 2 |
+
+![The agents share one folder instead of talking to each other](images/shared-board.png)
 
 *How the swarm fits together*
 
 No brain needs to know about any other brain. That is what lets them start, stop, crash or run on a second PC without breaking anything.
 
-### They all share one toolbox
+### The methods they can pick from
 
-A new method is a new tool, not a new brain. Each tool has a page in StatML Lab that shows how it works.
+A new method does not need a new agent. Each method has a page in StatML Lab that shows how it works.
 
-| Question | Tools they can pick from |
+| Question | Methods |
 | --- | --- |
 | **What is this?** | [Outliers](https://nichevo.github.io/statml-lab/#outliers), [missing data](https://nichevo.github.io/statml-lab/#missing-data), [change points](https://nichevo.github.io/statml-lab/#change-points), [decomposition](https://nichevo.github.io/statml-lab/#seasonal-decomposition) |
 | **What goes with what?** | [Fuzzy matching](https://nichevo.github.io/statml-lab/#fuzzy-matching), [correlation traps](https://nichevo.github.io/statml-lab/#correlation-traps), [recipes](https://nichevo.github.io/statml-lab/#mrp-bom) |
@@ -166,7 +176,7 @@ A new method is a new tool, not a new brain. Each tool has a page in StatML Lab 
 
 ## Deciding what each piece of data is for
 
-Not everything should be forecast. The Decider looks at each file, column and slice first, and chooses the kind of answer it deserves. A wrong choice here wastes more than a weak method later.
+Not everything should be forecast. The Decider looks at each file, column and slice first, and chooses the kind of answer it deserves. A wrong choice here wastes more than a weak method later. In version 1 these questions are fixed rules, and in version 2 the Decider becomes an agent of its own.
 
 ![The Decider asks five questions before any work starts](images/decider.png)
 
@@ -174,7 +184,7 @@ Not everything should be forecast. The Decider looks at each file, column and sl
 
 ### Each kind of answer is reviewed differently
 
-| Answer | What comes out | How the Reviewer checks it | In the supply chain tests |
+| Answer | What comes out | How it is checked | In the supply chain tests |
 | --- | --- | --- | --- |
 | **Explain** | Causes, with a size on each | Does it hold in both halves of the period? Is it bigger than ordinary differences? | Found all 10 stores with a lasting drop and no false ones. It sized the drop at 34% to 36%; the truth was 35% |
 | **Forecast** | A number with a range | Days or weeks that neither side has seen | 33.7% error, against 49.9% for “same week last year” |
@@ -191,14 +201,16 @@ A few things usually make up most of the total. In the supply chain test, the to
 - **The middle** shares one model per group and is reviewed as a group.
 - **The long tail** gets a plain average and a buffer, and is checked again when new files arrive.
 
+That was the plan for the first test. The brains have become fast enough since then to test the methods for every number. So in version 1 the rule only decides what you read first.
+
 ## Disagreeing with the Decider
 
-Any brain can object to a decision, but it has to bring evidence, and a third brain judges it.
+Any brain can object to a decision, but it has to bring evidence, and a third brain judges it. In version 1 the only thing to disagree about is which method is best, and the Judge settles that. The rest comes with the Decider, in version 2.
 
 1. **Decide.** The Decider posts its call, the reason, and how sure it is.
 2. **Object.** Another brain posts a different call with a test result behind it. An opinion alone is not enough.
-3. **Judge.** The Reviewer compares both on data neither side has used. It never makes answers of its own, so it has no side to take.
-4. **Record.** The winner stands and the losing argument stays on the board. The same objection cannot come back without new data.
+3. **Judge.** The Judge compares both on data neither side has used. It never makes answers of its own, so it has no side to take.
+4. **Record.** The winner stands and the losing argument is kept. The same objection cannot come back without new data.
 5. **Learn.** Every brain has a track record for each kind of data, including the Decider. Good judgement earns more computing time.
 6. **Ask you.** If it is too close to call, or the two sides want different things, you get a split decision with both arguments.
 
@@ -206,15 +218,15 @@ When two goals clash, no test can settle it. The [supply chain example](supply-c
 
 ### Do objections make the numbers better?
 
-Not in the first forecasting test, but the reviewing worked. Across 300 decisions between one model per family and a plain average, other brains objected 23 times and eight of them were right. The Reviewer upheld six of those eight and stopped 11 of the 15 wrong ones. The overall error stayed the same, because the Decider was already making good calls on tidy data.
+Not in the first forecasting test, but the reviewing worked. Across 300 decisions between one model per family and a plain average, other brains objected 23 times and eight of them were right. The Reviewer, now the Judge, upheld six of those eight and stopped 11 of the 15 wrong ones. The overall error stayed the same, because the Decider was already making good calls on tidy data.
 
 ## How they iterate, and when they stop
 
 The swarm improves one question at a time, always against the best answer it already has.
 
 1. **Start with a safe answer.** Everything gets a quick, sensible answer in the first minute, so there is always a complete picture to look at.
-2. **Rank the open jobs.** Value of a job = what is at stake × doubt left ÷ expected computing time. What is at stake is the size of the amounts in your files, or money if you add it. The biggest number goes next.
-3. **Challenge.** A Challenger tries a different tool or a different slice.
+2. **Rank the open jobs.** Value of a job = what is at stake × doubt left ÷ expected computing time. What is at stake is the size of the amounts in your files, or money if you add it. The biggest number goes next. In version 1 there is mostly time for everything, so a fixed order will do.
+3. **Challenge.** Another method is tried, or another slice.
 4. **Review on hidden days.** While the brains look for a method, each thing they add must make the score at least 2% better, or the simpler answer stays. Once a method has the job, a new one must do much more: at least 10% better, and closer on three of the four hidden days. That protection ends when a method misses by more than twice what it promised. Then it has to win the job again.
 5. **Post and move on.** An accepted result can raise new jobs. A repaired store, for example, reopens every forecast that used it.
 6. **Stop.** A question closes after two failed challenges in a row, when the likely gain is worth less than the computing time, or when the time you set runs out.
@@ -224,7 +236,7 @@ The final exam is the future itself. Every forecast is written down with the mis
 ### How it grows over time
 
 - **New rows.** Each new week marks the last forecasts and tests every belief again.
-- **New files.** The Reader works out what a new file is and what it connects to, then reopens only the answers it could change.
+- **New files and new columns.** The brains work out what they are and what they belong to. Then everything that was concluded without them is looked at again.
 - **The memory.** What they learned and which method has the job is written down, so the next run starts from there. [The plan](plan.md) shows how a belief is tested, set aside and taken back.
 - **Your knowledge.** You can add a note such as “Store 5 closes in March”, and the brains treat it as a fact to plan around. You never have to.
 
@@ -291,37 +303,41 @@ Start with one PC and one folder of CSV files. Decisions come next, once the pic
 
 1. **Version 1: see clearly.** Point it at a folder and set a time limit. It shows what it thinks every column is and how the files connect, and asks only where it matters. Then it makes one page: what changed, what comes next, how long things take, and **what will run out or fill up, and when**. The memory and the story checker are part of it from the start.
 2. **Version 2: decide.** You add goals and limits. It suggests how much spare to hold, how much to add and when, and how to share what is short. The five supply chain decisions are the first test.
-3. **Version 3: several PCs.** One PC keeps the board and the others ask it for jobs over the home or office network. A full-size run already fits on one PC, so this comes last.
+3. **Version 3: several PCs.** One PC keeps the shared folder and the others ask it for jobs over the home or office network. A full-size run already fits on one PC, so this comes last.
 
 ### How it would be built
 
-- **Python** for the brains, with StatsForecast and LightGBM for the heavier forecasting.
-- **DuckDB** to read folders of CSV files. It can [work with data larger than memory](https://duckdb.org/docs/1.4/guides/performance/how_to_tune_workloads) by using the disk.
-- **SQLite** for the board on one PC. Its makers [advise against sharing the file over a network](https://www.sqlite.org/useovernet.html), which is why version 3 has one PC in charge.
+- **Python** for the agents, with LightGBM for the heavier forecasting. The simpler methods are a few lines of our own code each.
+- **Plain tables in one folder**, instead of a database. That is enough for 20 stores by 1,000 items, and you can open every one of them. If your files ever get too big for that, DuckDB can [work with data larger than memory](https://duckdb.org/docs/1.4/guides/performance/how_to_tune_workloads) by using the disk.
+- **Small shared tools** that decide nothing, such as reading a table or working out a score. [The plan](plan.md) says how a mistake in one of them can’t take everything down.
+- **conda** to set it up, with two commands. It was tried on Linux. For Windows and the Mac, we checked that all parts are there and fit together.
 - **A web page on your own PC** for the living picture. It is one file that needs no internet, and the test version already makes it.
-- **Its own public repo for the code.** Your real data stays on your PC and is never uploaded.
+- **Its own public repo for the code.** Your real data stays on your PC and is never uploaded. The code is built and tested with made-up and public files only, and nobody has to see yours.
 
 ### What could go wrong
 
 | Risk | Guard |
 | --- | --- |
 | It misreads a column, and everything after it is wrong | It shows what it thinks each column is before it starts, and asks when it is not sure |
+| Two files write the same codes in different ways, and the link between them is lost | The Linker looks for the way to translate them, and the Join checker lists what still matches nothing |
+| A file is broken, or in a form that nobody thought of | It is put aside with a question. The run goes on with the file of last time, or without it |
 | Two things move together by coincidence | The season is taken out first, and the link must improve the forecast of days it has not seen |
 | It remembers something that is no longer true | Every belief is tested on new rows, and is no longer used when it keeps failing. You can change or delete any line |
 | With thousands of tries, something wins by luck | Hidden days for every review, a clear winning margin, and forecasts that are marked again when the real numbers arrive |
 | A bad repair spreads through everything | Original data is never changed, and every repair is listed and can be undone |
 | It runs all night for nothing | A time limit, and jobs ranked by value |
 | The picture looks surer than it is | Every number shows its range and its review status |
+| There is a mistake in code that many agents share | Only simple tools are shared, and after each change they first have to get a small made-up business right |
 | The story says something that the data does not | A separate checker works out every claim again from your files, and leaves out what does not hold up |
 | It acts on a mistake | It only recommends. It never places an order or changes anything |
 
 ## What already exists
 
-The forecasting engines are free and fast. The parts worth building are the reading of unknown files, the board, the reviewing, and the decisions on top.
+The forecasting engines are free and fast. The parts worth building are the reading and linking of unknown files, the memory, the reviewing, and the decisions on top.
 
 | Existing work | What it offers | What it leaves for DataAgentSwarm |
 | --- | --- | --- |
-| [StatsForecast](https://pypi.org/project/statsforecast/1.7.5/) | Free library of fast classic forecasting methods, including ones for lumpy data | A tool for the Makers. It does not read, connect, review or decide |
+| [StatsForecast](https://pypi.org/project/statsforecast/1.7.5/) | Free library of fast classic forecasting methods, including ones for lumpy data | A tool for the Forecaster. It does not read, connect, review or decide |
 | [Featuretools](https://featuretools.alteryx.com/en/v1.9.2/getting_started/using_entitysets.html) | Free library that joins many tables for machine learning | You have to tell it how the tables connect and which column holds the time |
 | [Sherlock](https://arxiv.org/pdf/1905.10688.pdf) | Recognises 78 kinds of column from their values, after learning from about 687,000 examples | A fixed list of topics, such as city. It does not say what adds up, what is a reading or what connects |
 | [TimeCopilot](https://arxiv.org/html/2509.00616v2) | Open-source forecasting agent that compares many models | Its agent needs a language model, and it stops at the forecast |

@@ -1,6 +1,6 @@
 # DataAgentSwarm: the plan
 
-DataAgentSwarm is a group of small programs, called brains. They read a folder of data files, work out for themselves what is in them, and tell you what is going on and what comes next. None of them is a language model, and they run on one ordinary PC. They are not told what the data is about, so they are not tied to any topic. Supply chain is one example, and it has [its own page](supply-chain.md).
+DataAgentSwarm is a group of small programs, called brains. They read a folder of data files, work out for themselves what is in them, and tell you what is going on and what comes next. None of them is a language model, and they run on one ordinary PC, which your files never leave. They are not told what the data is about, so they are not tied to any topic. Supply chain is one example, and it has [its own page](supply-chain.md).
 
 This page is the short version. The reasons, the full results and the longer lists are in the [details](details.md).
 
@@ -11,6 +11,8 @@ This page is the short version. The reasons, the full results and the longer lis
 *Who passes what to whom*
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
+
+The boxes hold the sixteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -26,11 +28,11 @@ The brains do not really talk. They read from a shared board and write on it, so
 
 *One run, from new files to one page*
 
-If nothing important changed, the page says so in one line. On a normal day most of this is quick, because the swarm starts from what it already knows. It only looks at everything again when there is a quarter more history, a new file, or a belief that has started to fail.
+If nothing important changed, the page says so in one line. On a normal day most of this is quick, because the swarm starts from what it already knows. It only looks at everything again when there is a quarter more history, a new file or column, or a belief that has started to fail.
 
 ## How it links your files
 
-The brains match files by what is in the columns, not by their names. That works well as long as every file writes a code in the same way. If one file writes SKU-1001 and the others 1001, that link is lost, and nobody notices. So one brain comes before all others, the Linker:
+The brains match files by what is in the columns, not by their names. That works well as long as every file writes a code in the same way. If one file writes SKU-1001 and the others 1001, that link is lost, and nobody notices. So another brain comes before the Connector, the Linker:
 
 ![Four ways to write one item, and one match that proves nothing](images/linking.png)
 
@@ -56,7 +58,7 @@ It only asks you when it can’t know, and it asks once. Until you answer, the t
 
 It made no false links, and it left the files alone in all 40 cases where nothing was wrong. It also never changed an amount or a date. The two cases that it missed were codes such as 100.1, which look like a number with a decimal. In a first round it had taken an amount for a code twice, and that is repaired.
 
-Everything after it profits. With other codes in one file, the brains found 51 of the 70 connections between the files. After the Linker it was 68, as many as with the original files. It is a separate part so far, and gets its place in front of the others in version 1.
+Everything after it profits. With other codes in one file, the brains found 51 of the 70 connections between the files. After the Linker it was 68, as many as with the original files. It is a separate part so far. In version 1 it becomes two agents: the Linker finds the links, and the Join checker lists the rows that still match nothing, so that none of them drops out unseen.
 
 ## When something is too hard
 
@@ -198,7 +200,7 @@ On the page you can pick another forecast, other lead times or other safety stoc
 
 ## What it advises, and who checks that
 
-For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices.
+For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices. Both come with version 2.
 
 ![One brain gives advice, and another one tries to knock it down](images/advice.png)
 
@@ -225,6 +227,8 @@ It works in the style of git, but on numbers instead of lines of text:
 | not in git | What came of it |
 
 It is a normal git folder on your PC, so other git programs can open it, and nothing is sent anywhere. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
+
+Version 1 starts with the simple half of this. Every run puts its plan in a folder with the date, so you can open any earlier one or go back to it. Proposals and their scores come with the decisions, in version 2.
 
 To see it, run the example in [experiments/drp](../experiments/drp), open the page that it makes, and look for the line with the changes you said yes to. It opens the whole history, with what was expected of each change and what came of it.
 
@@ -307,13 +311,13 @@ How each check works, who decides what, and how well it did in the tests is in [
 
 ## Quick brains and detailed brains
 
-Trying every method on everything took most of the time, and most methods come nowhere near the best. So a quick brain goes first. The Scout tries all of them on about 1,000 rows. That is every tenth item, for example, from the biggest seller to the smallest, with all of its stores. Only what comes out close goes to the detailed brains, and they decide with everything you have.
+Trying every method on everything took most of the time, and most methods come nowhere near the best. So a quick look comes first: all of them, on about 1,000 rows. That is every tenth item, for example, from the biggest seller to the smallest, with all of its stores. Only what comes out close goes to the detailed brains, and they decide with everything you have.
 
 ![Only the best few have to be tried on everything](images/quick-look.png)
 
 *Sales of a made-up chain with 20 stores and 500 items. How far each method was off on earlier days*
 
-On real sales this cost nothing. In eight tests with the data of two forecasting competitions, the forecasts were as good with the Scout as without it, never more than 0.2 points apart. Choosing a method took a little over a third of the time. Your rules say how much a Scout looks at, and you can also switch it off.
+On real sales this cost nothing. In eight tests with the data of two forecasting competitions, the forecasts were as good with the quick look as without it, never more than 0.2 points apart. Choosing a method took a little over a third of the time. Your rules say how much the quick look takes in, and you can also switch it off. In version 1 this is one agent, the Forecaster, with a quick and a detailed setting.
 
 ## Who decides what gets done
 
@@ -335,6 +339,8 @@ We gave the brains too little time on purpose, with 22 made-up businesses that w
 | 10% of it | 17.6% | 17.7% | 15.3% | 14.7% |
 
 So with half of the time, the larger files were forecast as well as with all of it. With a tenth of the time a plan makes hardly any difference, because there is only time for the simplest methods.
+
+Version 1 starts without the Planner. A run of 10,000 items takes under a minute, so a fixed order and a time limit are enough. The Planner comes back when there is more to do than there is time for.
 
 ## How many brains run at once
 
@@ -408,6 +414,9 @@ Most tests used made-up businesses, because then we know what is true: shops, a 
 | **Do they see which things move alike?** | Without the list of product families, they found the families exactly in 4 of 10 shops and nearly in 3. In the other 3 they took two families together |
 | **Do methods stay put?** | A number changed method 0.5 times a year instead of 5. That cost 0.2 points of accuracy |
 | **Do many brains say the same as one?** | Yes, number for number, in all eight businesses |
+| **Can they match codes that are written differently?** | Yes, in 228 of 230 cases, and without a false link |
+| **Does a strange file stop a run?** | No. All 12 runs with one ended with a page, and with a question where one was needed |
+| **Do they make use of a new file or column?** | Yes. In 38 cases they learned as much from it on the first run as brains that had it from the start |
 
 Short history is harder. With six months of it, the average miss went from 9.9% to 13.9%. The full results are in the [details](details.md).
 
@@ -460,10 +469,10 @@ Some code is needed by many agents, such as reading a table or working out a sco
 
 ## What to build first
 
-The parts on this page already work together, on made-up businesses and on the sales files of the competitions.
+Most parts on this page already work together, on made-up businesses and on the sales files of the competitions. The Linker, the shelf life and the methods that evolve were only tested by themselves so far.
 
-1. **Version 1: see clearly.** Both swarms, on one PC, for a folder of your own CSV files. Most of the work left is in real files: reading messy ones, and stopping when the time you gave it is up.
-2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. The parts for this exist, and were tested on made-up planning systems.
+1. **Version 1: see clearly.** The sixteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
+2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 
 ## To settle before version 1
@@ -492,6 +501,10 @@ The first one has to be won, and none of the others may be lost. If it is close,
 ### Your data stays apart from the code
 
 The code is public. Your files, the memory, the plans and the record go in a private folder of their own, outside the folder with the code. The swarm refuses to start if the one is inside the other. After each run it can copy that folder to a second place that you choose, such as another disk. Once a month it tries whether the copy can really be read back.
+
+**Nothing leaves your PC.** The swarm reads your files where they are, and no part of it uses the internet. Only the tests do that, to download the public files of the competitions. It was built with made-up and public files, and that stays so. Nobody else needs your files, the names of your columns or a picture of your page.
+
+**If something goes wrong**, version 1 writes a small report without any name or value from your files, such as “the Reader failed on a date column, in a file with 6 columns”. You read it first, and then decide if you want to pass it on.
 
 ## Better decisions, in version 2
 

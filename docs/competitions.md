@@ -125,7 +125,7 @@ He also gives an idea of what this is worth. Good forecasting engines are 20 to 
 - **One chance.** Everything was chosen on earlier weeks. After that the real weeks were used once, and that is the result you see here.
 - **Not official.** We played after the competitions had ended, and we could read what had worked for the winners. They could not. So “better than the winner” means less than it sounds.
 - **Seen before.** The last month of the M5, and the series of M3 and M4, had each been used once for an older version of the brains.
-- **Used up.** A next version cannot prove itself on these same weeks, and the eight files are used up now too. For that we need other data, and your own files would be the best test.
+- **Used up.** A next version cannot prove itself on these same weeks, and the eight files are used up now too. For that we need other data, and your own files would be the best test, on your own PC, where nobody else sees them.
 - **Not in the repo.** The files of the competitions are not ours to share. The repo gets a script that downloads them, and the results.
 
 Sources: Vandeput, N. (2024), [VN1 Forecasting Accuracy Challenge](https://supchains.com/vn1-forecasting-competition/). Vandeput, N. (2025), [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/).

@@ -13,7 +13,8 @@ Nobody tells them what the data is about, so they are not tied to any topic. Sup
 - **Simple, but adaptable.** The brains know a handful of basic kinds of data, such as "adds up over time" and "a reading at one moment". They work out the rest from the numbers.
 - **They build their own understanding.** They guess how files fit together, test the guess, and keep it only if it holds up. When something surprises them, they look for the reason in the other files.
 - **They remember, and mark themselves.** What they learned is in one small table. Every new file puts each line to the test. You can correct or delete any line, but you never have to.
-- **A Planner hands out the work.** It decides what gets done and in which order, and never what is true.
+- **Small agents with one job each.** They read plain tables from a shared folder and write to it, and never call each other. So any of them can fail, and there is still a page at the end. [The first version](docs/plan.md#small-agents-tied-together) will have sixteen.
+- **They ask, and carry on.** What is too hard becomes a question for you, and the rest of the run goes on.
 - **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
 - **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
 - **People decide.** The swarm explains and recommends. It never places an order. You can also say which methods the brains may use, how many may work at once, and for how long.
@@ -125,4 +126,4 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 
 ## Data and privacy
 
-This repository is public. Real data never belongs in it: `.gitignore` blocks CSV, Excel, Parquet and database files, and every example uses made-up numbers. The finished tool will read files on your own PC and send nothing anywhere.
+This repository is public. Real data never belongs in it: `.gitignore` blocks CSV, Excel, Parquet and database files, and every example uses made-up numbers. The finished tool will read files on your own PC and send nothing anywhere. Nobody has to share a file, a column name or a screenshot to use it or to get it repaired.
