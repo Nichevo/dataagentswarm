@@ -95,6 +95,27 @@ The folders also show how good the forecast was 4 or 8 weeks ahead, what somebod
 
 Every sum with something uncertain in it gets this treatment. Take the safety stock that keeps shelves from running out. It depends on the forecast, the length of a trip and the size of a case, and none of those is known for sure. So the brains change each of them and work out the answer again. You see which ones matter, and which you can leave alone.
 
+### Your DRP plan with other choices
+
+On the page you can pick another forecast, other lead times or other safety stocks. The brains then play the DRP system with your choice. In the weeks behind you it stands next to what really happened. For the weeks to come it stands next to what comes if nothing changes.
+
+![With the best safety stocks, the stores need a third less stock](images/other-choices.png)
+
+*The same made-up company, 40 items in 9 stores. After today, what happened after five earlier weeks happens again*
+
+| What you pick | The choices |
+| --- | --- |
+| **Forecast** | The one in your files, the same without its usual lean, the average of the last weeks, what the brains expect, or one that is always right |
+| **Trucks** | As now, always on time, a week longer or shorter, or a plan that counts on the ones that are always late |
+| **Safety stock** | As now, half of it, half as much again, or the best ones |
+| **Warehouse** | Short when it really was, or always enough |
+
+**Your own safety stocks next to the best ones.** If your files have them, the brains use both. They show for each item and store which are too high and which are too low. Here 282 of 360 were higher than they had to be, and 44 were too low. The best one depends on how far off the forecast usually is, and on how late the trucks are.
+
+**Less stock has a price.** If the warehouse always had enough, customers would have got 99.8% of what they wanted either way. But soap ran out there for weeks, and then the lower stock served 94.1% instead of 95.6%.
+
+**Do the answers hold?** In a test, 15 made-up companies really made each change. The stock went the way that the brains had said in 378 of 379 cases.
+
 ## What it advises, and who checks that
 
 For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices.
@@ -146,6 +167,31 @@ To see it, run the example in [experiments/drp](../experiments/drp), open the pa
 **What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
 
 **A forecast that you already have.** If there is a forecast in your files, it takes part in the same test. The brains can use it as it is, put its lean right, or make their own. In 20 made-up companies the forecast in the files was 21% off, and 13% after it was put right. Their own was 15% off.
+
+## How it gets from a total to single items
+
+A target for a region or a year is of little use in a store. So the brains share it out over the items and stores below it, and over the weeks in it.
+
+![A total is shared out in the way that worked best on earlier weeks](images/from-a-total.png)
+
+*Three kinds of totals, and what each item gets of them*
+
+**Which way is best differs from file to file.** So they try several on earlier weeks. A region or family gets a way of its own if that was clearly closer. This is how far off each item or department in each shop was over four weeks, if the total of its region was right:
+
+| Real sales files | With a total for every four weeks | With one total for a year | Shared out evenly |
+| --- | --- | --- | --- |
+| Food and household products in 10 supermarkets | 37% | 46% | 101% |
+| Product families in 54 supermarkets | 8% | 11% | 134% |
+| Departments in 45 large stores | 9% | 9% | 92% |
+| Fashion styles in 5 countries | 9% | 10% | 99% |
+| Whole drug stores | 10% | 17% | 32% |
+| Products of many web shops | 39% | 64% | 132% |
+
+**A season only shows after a year.** With one to two and a half years of files, the brains try the ways on shorter stretches that still have a year before them. For fashion, a yearly total was then 10% off. Without that it was 25%.
+
+**Two targets that cannot both be true.** If the regions add up to something else than the families, the brains do not hide that. They use one, say which, and ask you.
+
+**From the top down, or from the bottom up?** Without a target, the brains can forecast the total and share that out, or forecast each item and add those up. Purely from the top down was seldom best. On small files, halfway between the two was. On 35 parts of real sales files it was closer 13 times and further off 3 times, by 2% on average. So that is what they use, unless it did worse on earlier weeks. For large files, a model of the totals does this job.
 
 ## How it tells the story
 
@@ -304,3 +350,43 @@ The parts on this page already work together, on made-up businesses and on the s
 1. **Version 1: see clearly.** Both swarms, on one PC, for a folder of your own CSV files. Most of the work left is in real files: reading messy ones, and stopping when the time you gave it is up.
 2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. The parts for this exist, and were tested on made-up planning systems.
 3. **Version 3: more PCs.** Only if one is ever not enough.
+
+## To settle before version 1
+
+These three are proposals. None of them is built yet.
+
+### A trial next to your own plan
+
+The brains first replay your last 12 weeks, so you see something on the first day. Then both plans are made for 8 weeks, from the same files on the same day. Yours runs the business. The plan of the brains is written down and locked, so nobody can change it afterwards.
+
+| What is compared | The brains are better if |
+| --- | --- |
+| **Forecast**, for each item in each store, 4 weeks ahead | They are at least 10% less far off than your forecast, in at least 7 of the 8 weeks. If both were equally good, that would happen about once in 28 trials |
+| **Lean** | The total is no further off than yours |
+| **Empty shelves and stock** | They need less stock with no more empty shelves, or have fewer empty shelves with no more stock |
+| **Calm** | Their orders jump up and down no more than yours |
+| **Your time** | Checking them takes you less than half an hour a week |
+
+The first one has to be won, and none of the others may be lost. If it is close, the trial goes on for 4 weeks. Eight weeks is too short to see all the orders arrive, so the stock part is played with your own planning rules and the sales that really came.
+
+### Items that replace each other, and new items
+
+- **One takes over from another.** If you have a list with the old item, the new one and the date, the brains use it. If not, they look for an item that fades out while another one starts, in the same family, in the same stores and at about the same level. They ask you once. After that the new item carries on with the history of the old one, and the old one gets no more orders.
+- **Brand-new items.** They start with the first weeks of earlier new items in their family, and with the season of the family. Their own sales take over week by week.
+
+### Your data stays apart from the code
+
+The code is public. Your files, the memory, the plans and the record go in a private folder of their own, outside the folder with the code. The swarm refuses to start if the one is inside the other. After each run it can copy that folder to a second place that you choose, such as another disk. Once a month it tries whether the copy can really be read back.
+
+## Better decisions, in version 2
+
+Each of these works with a list from you if there is one. If not, the brains work the numbers out from the other files. They then say how sure they are, and you can correct them.
+
+| What it adds | What it needs to know | How the brains find that out without a list |
+| --- | --- | --- |
+| **Slow and excess stock.** Says what will still be there when it should be gone, and what to stop ordering | How long is too long | From the shelf life. Without one, from how long the rest of the family usually lies in stock |
+| **Moving stock between stores.** Only if one store runs out before its next truck, and another has more than it will sell | Do stores swap stock, and how long does it take? | One store goes down and another goes up by the same number, without a sale or a delivery |
+| **Shelf life.** No order is larger than what sells in time | How long an item can be sold | From stock that disappears without a sale, always about as long after it arrived |
+| **Items that affect each other.** If one is empty or on promotion, the other is planned higher or lower | Which ones | When one ran out, did the other sell more than expected? That has to fit far better on the right dates than on wrong ones |
+| **Full loads.** Rounds to cases, pallets and trucks, and fills up with what is needed next | How many go in each | For cases and pallets, the largest number that all shipments are a multiple of. The brains do this already. For trucks, the most that ever left on one day, if many days stop there |
+| **Returns.** Kept apart from sales, so that they do not lower the forecast | Which rows are returns | From numbers below zero, and from stock that comes in without a shipment. Also how many come back, and after how long |

@@ -23,6 +23,7 @@ python show_drp.py cover        # from files to page. Open out/cover/page.html
 | `systems.py` | Makes five companies, each with a planning system that is put together in its own way |
 | `planning.py`, `describing.py` | Learn the rules from the plan, and say them in plain words |
 | `replaying.py` | Plays the past again, as it was or with other settings |
+| `scenarios.py` | "What if": the past and the coming weeks with another forecast, other lead times, other safety stocks, or a warehouse that has enough |
 | `expecting.py` | From a sales forecast to shipments and stock levels |
 | `explaining.py`, `findings.py` | What is really happening, and everything that was found in one run |
 | `sensitivity.py` | What an answer hangs on, for any calculation |
@@ -65,7 +66,31 @@ How much safety stock is needed to have 98% on the shelf? This is the average of
 | As it is now | 3.06 |
 | The same settings, turned down | 1.61 |
 | The same number of weeks for every item | 1.31 |
-| **Set by how far off the forecast of each item is** | **0.96** |
+| **Set by how far off the forecast of each item is, and how late its trucks are** | **0.84** |
+
+### What if the forecast, the trucks or the safety stocks were different?
+
+`python test_scenarios.py --seeds 34 35 36`, 15 companies. On the page you pick a forecast, a lead time, a safety stock, and if the warehouse has enough. The brains play it in the weeks that are behind us, next to what really happened, and in the weeks to come. If a file with safety stocks is there, those are next to the best ones for each item and store.
+
+To see if the answers hold, each company really made the change, with the same customers. The last two columns count how often it went the way that the brains had said, of the times that it really moved.
+
+| | Stock, in weeks: how far off (middle one) | Stock: right direction | Empty shelves: right direction |
+| --- | --- | --- | --- |
+| The past, with the shortages that were there | 0.01 | 144 of 144 | 121 of 128 |
+| The past, if the warehouse always had enough | 0.01 | 140 of 140 | 94 of 94 |
+| The weeks to come | 0.01 | 94 of 95 | 73 of 73 |
+
+Are the best safety stocks any better than those that the companies had? These are the real numbers, after the change:
+
+| | Weeks of stock: now, best | What customers got: now, best | Empty shelves: now, best |
+| --- | --- | --- | --- |
+| If the warehouse always has enough | 2.73, **1.38** | 99.8%, 99.7% | 1.3%, 2.1% |
+| With the shortages that were there | 2.66, **1.37** | 96.5%, 95.2% | 4.5%, 6.1% |
+| The weeks to come | 2.71, **1.74** | 99.7%, 99.7% | 1.5%, 1.8% |
+
+- **Half the stock does the same work**, because it lies where the forecast is often wrong or the trucks are late.
+- **It has a price when the warehouse runs short.** Less stock in the stores is also less to live on in such a week.
+- **A few more shelves are empty**, mostly of items that sell slowly. That hardly shows in what customers got, so look at both numbers.
 
 ### Do they see what is really happening?
 

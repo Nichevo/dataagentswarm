@@ -57,7 +57,7 @@ def one(job):
     out["system"] = dict(line=[(x.unit, x.by or x.source) for x in rule.line], full=None if rule.full is rule.line else [(x.unit, x.by or x.source) for x in rule.full], from_files=rule.source)
 
     # The forecast that was already there
-    guesses, best, tables, steps, lean = forecasts(data, found, learned, past)
+    guesses, best, tables, steps, lean, _ = forecasts(data, found, learned, past)
     family = company.family[company.item][mine]
     out["forecast"] = dict(steps=steps, best=best, off=marks(tables).set_index("forecast")["off"].to_dict(), lean_off=float(np.mean(np.abs(1 / lean - company.wrong[family]))))
 

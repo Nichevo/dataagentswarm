@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import EVERY_YEAR, YEAR_AGO, IN_ADVANCE, TOGETHER, TOTALS, VOTE, score, skills
+from answering import EVERY_YEAR, YEAR_AGO, IN_ADVANCE, TOGETHER, TOTALS, VOTE, HALFWAY, DOWN, score, skills
 
 SAFE = "pattern of everything"                  # the one that every number gets first
 ALONE, ON_TOP = "by itself", "on top"
@@ -31,7 +31,7 @@ WORDS = {"first": "first", "not now": "not now", "later": "not now", "look again
 HELPS = {("recent average", ALONE): (.004, 2.5), ("stays as it is", ALONE): (.056, 1), (SAFE, ALONE): (.001, 1), ("pattern of each group", ALONE): (.001, 1),
          ("pattern of each group it found", ALONE): (.002, 2), ("pattern of each one", ALONE): (.001, 1.2), ("the plan, corrected", ALONE): (.297, 1),
          ("what it goes into or comes from", ALONE): (.144, 2), ("what comes in and goes out", ALONE): (.043, 6.5),
-         (EVERY_YEAR, ON_TOP): (.015, 2), (YEAR_AGO, ON_TOP): (.01, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (TOTALS, ON_TOP): (.02, 60), (DETAILED, ON_TOP): (.005, 2)}
+         (EVERY_YEAR, ON_TOP): (.015, 2), (YEAR_AGO, ON_TOP): (.01, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (TOTALS, ON_TOP): (.02, 60), (HALFWAY, ON_TOP): (.006, 1.2), (DOWN, ON_TOP): (.006, 1.2), (DETAILED, ON_TOP): (.005, 2)}
 COLUMNS = ["order", "about", "what to do", "why", "tries in the first round", "tries that can wait", "seconds expected", "seconds taken", "tries left out", "what came of it", "yours"]
 
 

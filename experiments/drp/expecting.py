@@ -36,7 +36,7 @@ def with_wanted(data, past):
 
 
 def forecasts(data, found, learned, past, memory=None, used=None, over=()):
-    """Every forecast of sales for the weeks of the plan, how good each one was, and which one to use. Rows are items and places.
+    """Every forecast of sales for the weeks of the plan, how good each one was, which one to use, and how the brains make their own. Rows are items and places.
 
     The one in the files has the job, and its usual lean is taken out if that helps. `used` is the one of last time. Another one only gets the
     job if it is clearly better, or the numbers would jump up and down each week for next to nothing. `over` are leans that somebody has put
@@ -70,8 +70,8 @@ def forecasts(data, found, learned, past, memory=None, used=None, over=()):
         other = min(out, key=off)
         if off(other) < CLEARLY_BETTER * off(best):
             best = other
-        return out, best, tables, steps, lean
-    return out, "their own", None, None, None
+        return out, best, tables, steps, lean, ask.pick(n)
+    return out, "their own", None, None, None, ask.pick(n)
 
 
 def should_send(learned, forecast):

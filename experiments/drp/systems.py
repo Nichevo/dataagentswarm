@@ -112,7 +112,8 @@ class Company:
 
     Time can move on. `now` is the week that the files are from, counted from TODAY, so -4 is what was handed over four weeks earlier.
     `changes` lists what is different from some week on: (week, what, who, value). What can be the "forecast" of a family (times value) or
-    of a family in a region, the "sales" of an item or a family (times value), or how "late" trucks to a store are (weeks).
+    of a family in a region, the "sales" of an item or a family (times value), how "late" trucks to a store are (weeks), or for all stores
+    the "safety" (times value), the "line" (pieces for each item and store) or how many weeks longer a "truck" takes (value for each item and store, or one).
     """
 
     def __init__(self, name, seed, items=40, stores=9, safety=1., truck=0, size=1., often=1, forecast=1., line=None, without=(), now=0, changes=()):
@@ -171,6 +172,13 @@ class Company:
         seen = np.concatenate([usual[:, None] * season[:, -8:] * 0 + usual[:, None], wanted / season[:, :periods]], axis=1)
         for t in range(periods):
             # The plan
+            for _, what, _, value in (c for c in changes if t - past == c[0]):
+                if what == "safety":
+                    self.shops |= dict(safety=self.shops["safety"] * value, keep=self.shops["keep"] * value)
+                elif what == "line":
+                    system, self.shops["safety"] = replace(system, line="safety", fill=1.), value
+                elif what == "truck":
+                    self.shops["lead"] = self.shops["lead"] + value
             level = (seen[:, t + 8:t + 14] if "error" in without else seen[:, t:t + 8]).mean(axis=1) * wrong[self.family[item]]
             self.late = usually_late.copy()
             for _, what, who, value in (c for c in changes if t - past >= c[0]):

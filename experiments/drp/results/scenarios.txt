@@ -1,0 +1,53 @@
+The past, next to what really happened
+                                                                     companies | stock, in weeks |  shelves empty  |     served     
+                                                                               |  brains    real |  brains    real |  brains    real
+nothing is changed                                                          15 |    2.67    2.66 |    4.8%    4.5% |   96.3%   96.5%
+The same, without its usual lean                                            15 |    2.39    2.39 |    4.0%    4.0% |   96.4%   96.4%
+Always right                                                                15 |    2.39    2.39 |    3.5%    3.6% |   96.7%   96.5%
+Every trip a week longer                                                    15 |    2.77    2.76 |    6.2%    5.6% |   95.9%   96.3%
+No truck is ever late                                                       12 |    3.27    3.26 |    4.1%    3.9% |   96.2%   96.3%
+The plan counts on the trucks that are always late                          12 |    3.29    3.28 |    4.1%    4.0% |   96.1%   96.2%
+Half of what it is now                                                      15 |    1.56    1.55 |   10.6%   10.3% |   94.2%   94.3%
+Half as much again                                                          15 |    3.83    3.82 |    2.8%    2.6% |   97.4%   97.6%
+The best that serves 98%                                                    15 |    0.89    0.89 |   14.6%   14.2% |   93.4%   93.5%
+The best that serves as much as now                                         15 |    1.37    1.37 |    6.4%    6.1% |   95.1%   95.2%
+The same, without its usual lean + The best that serves as much as now        15 |    1.03    1.02 |    7.3%    7.2% |   94.7%   94.5%
+Every trip a week longer + The best that serves as much as now              12 |    1.86    1.85 |    5.6%    5.5% |   94.9%   95.0%
+Every trip a week shorter                                                    1 |    2.73    2.73 |    5.2%    4.9% |   95.7%   95.8%
+  How much the stock moves: right direction in 144 of 144 that really move, and 0.01 weeks off (middle one), where it really moves 0.60
+  How much the share of empty shelves moves: right direction in 121 of 128 that really move, and 0.25 points off (middle one), where it really moves 1.68
+
+The past, if the warehouse always had enough
+                                                                     companies | stock, in weeks |  shelves empty  |     served     
+                                                                               |  brains    real |  brains    real |  brains    real
+nothing is changed                                                          15 |    2.73    2.73 |    1.4%    1.3% |   99.7%   99.8%
+The same, without its usual lean                                            15 |    2.46    2.47 |    0.6%    0.6% |   99.9%   99.9%
+Always right                                                                15 |    2.47    2.47 |    0.1%    0.1% |  100.0%  100.0%
+Every trip a week longer                                                    15 |    2.81    2.80 |    2.9%    2.5% |   99.3%   99.5%
+No truck is ever late                                                       12 |    3.35    3.35 |    0.5%    0.5% |   99.9%   99.9%
+The plan counts on the trucks that are always late                          12 |    3.37    3.37 |    0.6%    0.5% |   99.9%   99.9%
+Half of what it is now                                                      15 |    1.57    1.57 |    6.6%    6.5% |   98.5%   98.6%
+Half as much again                                                          15 |    3.94    3.94 |    0.3%    0.4% |   99.9%  100.0%
+The best that serves 98%                                                    15 |    0.88    0.88 |   10.1%   10.2% |   98.4%   98.3%
+The best that serves as much as now                                         15 |    1.38    1.38 |    2.2%    2.1% |   99.7%   99.7%
+The same, without its usual lean + The best that serves as much as now        15 |    1.03    1.02 |    2.8%    2.7% |   99.6%   99.6%
+Every trip a week longer + The best that serves as much as now              12 |    1.85    1.84 |    1.4%    1.4% |   99.7%   99.7%
+Every trip a week shorter                                                    1 |    2.86    2.86 |    0.1%    0.2% |  100.0%  100.0%
+  How much the stock moves: right direction in 140 of 140 that really move, and 0.01 weeks off (middle one), where it really moves 0.61
+  How much the share of empty shelves moves: right direction in 94 of 94 that really move, and 0.12 points off (middle one), where it really moves 0.87
+
+The weeks to come, if it is changed today
+                                                                     companies | stock, in weeks |  shelves empty  |     served     
+                                                                               |  brains    real |  brains    real |  brains    real
+nothing is changed                                                          15 |    2.76    2.71 |    1.2%    1.5% |   99.8%   99.7%
+Every trip a week longer                                                    15 |    2.75    2.67 |    3.6%    3.8% |   98.7%   98.5%
+No truck is ever late                                                       12 |    3.34    3.28 |    0.6%    0.6% |   99.9%   99.9%
+The plan counts on the trucks that are always late                          12 |    3.33    3.27 |    0.7%    0.7% |   99.8%   99.8%
+Half of what it is now                                                      15 |    1.91    1.86 |    4.9%    5.5% |   98.9%   98.7%
+Half as much again                                                          15 |    3.69    3.60 |    0.5%    0.7% |   99.9%   99.9%
+The best that serves 98%                                                    15 |    1.46    1.42 |    7.0%    8.0% |   98.7%   98.6%
+The best that serves as much as now                                         15 |    1.79    1.74 |    1.9%    1.8% |   99.6%   99.7%
+Every trip a week longer + The best that serves as much as now              12 |    2.23    2.15 |    1.8%    1.9% |   99.4%   99.3%
+Every trip a week shorter                                                    1 |    2.35    2.31 |    0.7%    0.6% |   99.9%   99.9%
+  How much the stock moves: right direction in 94 of 95 that really move, and 0.01 weeks off (middle one), where it really moves 0.81
+  How much the share of empty shelves moves: right direction in 73 of 73 that really move, and 0.23 points off (middle one), where it really moves 0.79

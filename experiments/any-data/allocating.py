@@ -27,6 +27,7 @@ SHAPE = ", with the shape of the year"
 FEW = 8                                         # steps of history that are needed before anything can be tried
 ONE_YEAR = .5                                   # how much of the shape of a year is believed when only one year is known, so that nobody can tell if it comes back
 YEARS = 3                                       # to look back for it
+YEAR, QUARTER = 364, 91                         # days, in whole weeks
 ABOUT = 2.                                      # a number from above may be this many times as large, or as small, as what is known of it
 AGREE = .01                                     # two numbers from above that differ by less than this are the same
 
@@ -220,6 +221,22 @@ def off_by(said, real, blocks):
     return np.abs(said - real).sum(axis=0), real.sum(axis=0), (said + real).sum(axis=0)
 
 
+def earlier_days(first, today, until):
+    """Four earlier days to try it on. There should be a year before each of them, or nobody can tell if a season comes back. If the files do not go back that far,
+    the stretch that is shared out gets shorter."""
+    days = [today - pd.Timedelta(days=until + QUARTER * k) for k in (3, 2, 1, 0)]
+    after_a_year = lambda days: [d for d in days if (d - first).days >= YEAR]
+    if len(found := after_a_year(days)) > 1:
+        return found
+    return after_a_year([today - pd.Timedelta(days=QUARTER * k) for k in (4, 3, 2, 1) if QUARTER * k < until]) or days
+
+
+def comparable(marks):
+    """Only the days on which every way could be tried. Those are the last ones, because some ways need a year of history first."""
+    days = min(map(len, marks.values()), default=0)
+    return {way: m[-days:] for way, m in marks.items()}
+
+
 # Which files hold numbers from above, and what are they about?
 
 @dataclass
@@ -365,7 +382,7 @@ class Allocator:
         y, today, (group, names) = self.ask.history(self.data, n, wanted=False), self.data.today, given.group(self.data)
         length = max(round((last[-1] - first[-1]).days + 1), 1)
         until = min((last[-1] - today).days, max(364, length))                                  # a year is enough to see how it goes
-        days = self.ask.days(n) if until <= self.ask.ahead else [today - pd.Timedelta(days=until + 91 * k) for k in (3, 2, 1, 0)]
+        days = self.ask.days(n) if until <= self.ask.ahead else earlier_days(y.index[0], today, until)
         ends_, marks, apart = last_days(y.index, step), {}, {}
         for day in days:
             known = ends_ <= day
@@ -384,8 +401,7 @@ class Allocator:
                 marks.setdefault(name, []).append(marks_of(said, real, month))
                 off, big, _ = off_by(said, real, month)
                 apart.setdefault(name, []).append([np.bincount(mine[mine >= 0], x[mine >= 0], len(names)) for x in (off, big)])
-        most = max(map(len, marks.values()), default=0)
-        return {k: m for k, m in marks.items() if len(m) == most}, {k: np.array(m) for k, m in apart.items() if len(m) == most}
+        return comparable(marks), {k: np.array(m) for k, m in comparable(apart).items()}
 
     def past(self, day):
         if day not in self.ask.past:

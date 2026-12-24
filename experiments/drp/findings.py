@@ -40,7 +40,7 @@ class Findings:
         self.different = {k: who_and_when(k, *self.numbers[k], self.labels | self.corners, self.item) for k in ("forecast", "sent", "late")}
         told = [(r["label"], r["who"], r["first"], r["value"] - 1) for r in before.findings.to_dict("records") if r["what"] == "sold"] if before else ()
         self.moved = moved(pd.DataFrame(past.wanted.T, past.dates), self.labels, told=told)
-        self.guesses, self.best, tried, *_ = forecasts(self.data, self.found, self.learned, past, used=before.used if before else None, over=[d for d in self.different["forecast"] if not d.open])
+        self.guesses, self.best, tried, *_, self.method = forecasts(self.data, self.found, self.learned, past, used=before.used if before else None, over=[d for d in self.different["forecast"] if not d.open])
         self.off = marks(tried).set_index("forecast")["off"] if tried else None
         self.waiting = self.wait(before, limits) if before else []
         self.after = will_happen(self.learned, past, self.guesses[self.best])

@@ -34,7 +34,7 @@ import pandas as pd
 CORE = Path(__file__).resolve().parent.parent / "any-data"
 sys.path[:0] = [str(p) for p in (CORE, Path(__file__).resolve().parent) if str(p) not in sys.path]
 from allocating import Allocator, numbers_from_above                                                      # noqa: E402
-from answering import EARLIER, EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MONTH, QUICK, TOGETHER, TOTALS, VOTE, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
+from answering import EARLIER, EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MONTH, QUICK, TOGETHER, TOTALS, VOTE, HALFWAY, DOWN, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
 from checking import Checker                                                                             # noqa: E402
 from connecting import LOOKS, Data, connect, looks                                                       # noqa: E402
 from page import Page                                                                                    # noqa: E402
@@ -80,6 +80,8 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            VOTE: (TRY, "four ways to go on, each with a say as large as its record"),
            TOGETHER: (TRY, "one model that learns from all things at once. It takes the most time, and needs LightGBM"),
            TOTALS: (TRY, "a model for the totals of groups, such as a department in a shop. The things are put right so that they add up to it. It needs LightGBM"),
+           HALFWAY: (TRY, "the average of forecasting the total and sharing it out, and forecasting one by one. For files that are too small for the model of the totals"),
+           DOWN: (TRY, "forecasts the total and shares it out. It only gets the job if it did much better than one by one"),
            IN_ADVANCE: (TRY, "promotions, holidays and other things that are known before they happen"),
            "how long it takes": (TRY, "for deliveries, repairs and other things that start and end"),
            "check every claim": (["Story checker"], "always"),

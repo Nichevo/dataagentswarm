@@ -72,6 +72,22 @@ Then three things were repaired, see below, and the new version got three more f
 
 Before the first round, practice days of the same files had already shown more: a plain list of holidays, returns that are larger than the sales, and a shop that is missing in the list of shops each stopped the brains with an error. And they were judged on the total of a month only, and never on the right day.
 
+## Sharing a number from above out
+
+A target for a region or for a year has to be broken down before a shop can use it. How well can that be done? Here the total of each region is the real one, so whatever is off comes from the sharing out. It is how far off each item is in each shop, per four weeks, on four stretches of the past. The way to share out is always picked on the other three.
+
+| | Series | 12 weeks, with a total for every four | A year, with one total | Shared out evenly |
+| --- | --- | --- | --- | --- |
+| **Food and household products** in 10 supermarkets (M5) | 30,490 | 36.8% | 46.2% | 101% |
+| **Product families** in 54 supermarkets | 1,579 | 7.6% | 11.0% | 134% |
+| **Departments** in 45 large stores | 2,936 | 9.2% | 8.8% | 92% |
+| **Fashion** styles in 5 countries | 10,000 | 8.5% | 9.8% | 99% |
+| **Drug stores** | 1,115 | 10.3% | 16.8% | 32% |
+| **Products** of many web shops (VN1) | 15,053 | 39.0% | 63.7% | 132% |
+
+- **No way is best everywhere.** Fashion needs the shape of the year, departments the same time last year, and web shops mostly what was sold in the newest weeks.
+- **A file with one or two years of history needs care.** At first the brains only looked at days for which every stretch was a whole year long. With less than three years of files there was then no year before those days, so nobody could see that a season comes back. A year of fashion sales was 25% off that way. Now they use shorter stretches that do have a year before them, and it is 10%. With 15 to 30 months of files, all six are now about as good as in the table, except that the product families go up to 14%.
+
 ## What helped in practice
 
 VN1, the average of four earlier stretches of 13 weeks:
@@ -150,6 +166,8 @@ python m5.py score 1941
 
 python stores.py "drug stores" 1       # the first of ten stretches. 0 is the practice stretch before it
 python stores.py score
+
+python from_above.py                   # all six files, about eight minutes
 ```
 
 | File | What it does |
@@ -159,6 +177,7 @@ python stores.py score
 | `vn2.py` | Three models and the benchmark, averaged. Then 400 futures for each product, drawn from what came of forecasts like this one, and the smallest order that is enough in 72% of them |
 | `m5.py` | One model for all products, averaged with the brains |
 | `stores.py` | The brains on the eight sales files, next to the published results. Each stretch is in [results](results/eight-files.txt) |
+| `from_above.py` | Shares the real total of each region out over its shops and items. What it printed is in [results](results/from-above.txt) |
 
 ## Sources
 

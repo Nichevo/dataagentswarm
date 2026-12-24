@@ -23,6 +23,7 @@ python show.py gym --runs 3     # three runs, four weeks apart, so that there is
 | `carrying.py` | One of the methods: a vote on where a number is heading |
 | `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM, and is only tried if the others miss by more than 10% |
 | `totalling.py` | One of the methods: first the total of each group, for each day, and then the single things put right so that they add up to it. It needs LightGBM too, and is tried last |
+| `allocating.py` | Shares a number from above, such as a target for a region or a year, out over what is below it |
 | `guarding.py` | The first gate. Puts each new file next to the last good one before anything else looks at it |
 | `doubting.py` | Finds mistakes in lists, such as a case size that is ten times too large |
 | `noticing.py` | Finds what was far from what was expected, and looks for the reason in the other files |
@@ -73,6 +74,30 @@ python test_brains.py --seeds 61 62 63 64 65 --ways plain messy "6 months"
 The method for each number is chosen on four days in the past, with everything after them hidden. For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%, and a simple average by 17.7%.
 
 They were better than the simple average in 188 of the 280, the same in 54, and worse in 38.
+
+### Can they share out a number from above?
+
+A target is often made for a region, a family or a year. In a store it is of no use until somebody breaks it down. The brains have several ways to do that: by how much each thing sold lately, with or without the shape of the year, by the same time last year, or by their own forecasts. They go back to earlier days, share out the real total of what came next, and see which way comes closest to what each store really sold of each item. A region gets a way of its own if that was clearly closer.
+
+```
+python test_allocating.py --seeds 126 129 130 --processes 3
+```
+
+There are ten kinds of files with a target, such as one line for each region and month, a year as a heading, or a single number for next year. The brains are not told what they are. In three companies they understood all ten kinds each time, and what they shared out always added up to the target, in whole pieces.
+
+With the real total of each region over the next 12 weeks, the sales of each item in each store were 10.1% to 11.2% off per four weeks. They had expected 9.8% to 10.3%. Shared out evenly it would have been 62% to 68%. [Real sales files](../competitions#sharing-a-number-from-above-out) are harder.
+
+If two targets cannot both be true, because the regions add up to something else than the families, they use the first one, say so, and ask.
+
+### From the top down, or from the bottom up?
+
+The brains can forecast each thing and add those up, or forecast the total and share that out. For large files a model of the totals does the second part (`totalling.py`). For small ones there is now a simpler way. Tried on small parts of the real sales files:
+
+- Purely from the top down was worse more often than not, and for restaurants by 12% to 18%.
+- Choosing between many ways on four earlier days did not help either. Four days are too few to tell them apart.
+- **Halfway between the two was steadily better.** So that is what they use for a file with few things, unless it did more than 3% worse on the earlier days.
+
+On 35 parts of eight real files that had not been used for this, it was closer 13 times and further off 3 times. On average the single things were 1.7% closer, and the total 2.1%.
 
 ### Do they notice what no file explains?
 

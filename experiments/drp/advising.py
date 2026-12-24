@@ -117,8 +117,8 @@ def recommend(learned, past, different):
             out.append(Advice("expect", who, f"Plan the trucks to {who} with {'a week' if longer.max() == 1 else f'{longer.max()} weeks'} more", "whoever keeps the list of lead times", "They always arrive later than the plan says.",
                               np.flatnonzero(longer), lambda on, so_far: longer))
     every = lambda so_far: np.maximum(np.round(rule.every * so_far.get("often", 1)), 1).astype(int)
-    out.append(Advice("line", "all", "Set each safety stock by how far off its forecast usually is", "whoever sets the safety stocks", "Now it is about the same for what is easy and what is hard to forecast.", everyone,
-                      lambda on, so_far: lines_for(learned, replace(past, forecast=past.forecast * np.reshape(so_far.get("forecast", 1.), (-1, 1))), on, every(so_far))[WAYS[2]](2.)["line"]))
+    out.append(Advice("line", "all", "Set each safety stock by how far off its forecast usually is, and how late its trucks are", "whoever sets the safety stocks", "Now it is about the same for what is easy and what is hard to forecast.", everyone,
+                      lambda on, so_far: lines_for(learned, replace(past, forecast=past.forecast * np.reshape(so_far.get("forecast", 1.), (-1, 1))), on, every(so_far), expect=so_far.get("expect", 0))[WAYS[2]](2.)["line"]))
     if (rule.every > 1).any():
         slow = np.flatnonzero(rule.every > 1)
         out.append(Advice("often", ", ".join(sorted({str(p) for p in place[slow]})), f"Send a truck to {', '.join(sorted({str(p) for p in place[slow]}))} every week", "whoever plans the trucks",
