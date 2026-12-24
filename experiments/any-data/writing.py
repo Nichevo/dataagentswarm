@@ -19,7 +19,7 @@ import pandas as pd
 
 from answering import AHEAD, picks_apart, taken_into_account
 from connecting import name_of
-from noticing import reason, unexplained, worth_asking
+from noticing import Reasons, unexplained, worth_asking
 from reading import stages
 from remembering import say
 
@@ -86,8 +86,9 @@ def about_number(data, found, ask, n):
     number = dict(about=about, kind="a level" if level else "an amount", every="month" if months else "day" if t.step < 2 else "week", steps=len(ahead), things=", ".join(n.things),
                   method=ask.picks[n], misses_by=totals[-1].one_by_one.mul(totals[-1]["last"].abs()).sum() / totals[-1]["last"].abs().sum() if back else np.nan)
     seen = in_rows(about, today, y[y.index > today - pd.Timedelta(days=SHOWN)]).rename(columns=dict(forecast="real"))[["about", "date", "thing", "real"]]
+    reasons = Reasons(data, found, n)
     for s in unexplained(data, found, n) if not level else []:
-        why, other = reason(data, found, n, s)
+        why, other = reasons.why(s)
         odd.append(dict(about=about, first=s.first, last=s.last, thing=s.thing, size=s.size, score=s.score, why=why, other=say(data, other) if other else None))
     return dict(numbers=pd.DataFrame([number]), totals=pd.concat(totals)[["about", "level", "group", "last", "year_before", "next", "misses_by", "one_by_one", "alone", "members"]], history=seen,
                 forecast=pd.concat([in_rows(about, today, ahead)] + [in_rows(about, day, *f) for day, *f in back]), odd=pd.DataFrame(odd, columns=["about", "first", "last", "thing", "size", "score", "why", "other"]))

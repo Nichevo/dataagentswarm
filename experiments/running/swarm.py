@@ -30,9 +30,10 @@ from page import Page                                                           
 from reading import read, stages                                                                         # noqa: E402
 from remembering import GROWN, IS, Memory, named                                                         # noqa: E402
 from rules import EVERYONE, Rules                                                                        # noqa: E402
-from running import CannotGoOn, Job, Plan, Runner, Start, cores                                          # noqa: E402
+from running import CannotGoOn, Job, Plan, Runner, Start, cores, measure                                 # noqa: E402
 from telling import Storyteller                                                                          # noqa: E402
 from watching import Past, summary                                                                       # noqa: E402
+import doing                                                                                             # noqa: E402
 from writing import about_number, write                                                                  # noqa: E402
 
 TRY = ("Maker", "Challenger")
@@ -63,6 +64,7 @@ METHODS = {"in and out": (["Connector"], "a level changes by what comes in and w
            "how long it takes": (TRY, "for deliveries, repairs and other things that start and end"),
            "check every claim": (["Story checker"], "always")}
 FEW = 4                                         # lines of the story to check in one job
+KEEP = 60                                       # runs of which every job is kept. Of the others, the line in runs.csv stays
 NOT_DONE = "not done"
 
 
@@ -233,13 +235,26 @@ def run(folder, out, title="What stands out", at_once=None, memory=None, first=F
     jobs = runner.jobs().assign(run=number)
     runs = books(out, "runs")
     limits = {b: rules.at_once(b) for b in BRAINS if rules.at_once(b)}
-    line = dict(run=number, when=str(when), **summary(jobs, runner.took, int(most), limits, runner.memory), stopped=problem)
-    pd.concat([old, jobs]).to_csv(out / "jobs.csv", index=False, float_format="%.4g")
+    line = dict(run=number, when=str(when), **summary(jobs, runner.took, int(most), limits, runner.memory, runner.peak), stopped=problem)
+    pd.concat([old[old.run > number - KEEP] if len(old) else old, jobs]).to_csv(out / "jobs.csv", index=False, float_format="%.5g")
     pd.concat([runs, pd.DataFrame([line])]).to_csv(out / "runs.csv", index=False, float_format="%.5g")
     if said:
         chosen = pd.DataFrame(list(said.values()))[["about", "method", "misses_by"]].assign(run=number)
         pd.concat([books(out, "chosen"), chosen]).to_csv(out / "chosen.csv", index=False, float_format="%.5g")
+    line["said"] = doing.page(out, rules)
     return SimpleNamespace(said=said, jobs=jobs, line=line, rules=rules, runner=runner, problem=problem)
+
+
+def measure_pc(out, seconds=3, rounds=3, counts=None):
+    """How much this PC gets done with more brains at once, with one of the jobs of the last run. Takes about a minute, and is only needed once for each PC."""
+    jobs = books(out, "jobs")
+    tries = jobs[(jobs.run == jobs.run.max()) & jobs.brain.isin(TRY) & (jobs.how == "done") & jobs.skill.str.startswith("pattern")]
+    job = tries.iloc[(tries.took - .3).abs().argmin()]          # long enough to measure, and short enough to be done often
+    n = next(n for n in take(str(out), "ready")[0].numbers("amount", "level") if str(n) == job.about)
+    counts = counts or [k for k in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32) if k <= 2 * cores()]
+    speed = measure("swarm:try_out", (str(out), n, job.skill, (), {}, {}), [CORE, Path(__file__).resolve().parent], counts, seconds, rounds)
+    speed.assign(run=int(jobs.run.max())).to_csv(Path(out) / "hardware.csv", index=False, float_format="%.5g")
+    return speed
 
 
 # In the runner. These are the plans: what has to be done, and what comes after what

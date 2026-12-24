@@ -11,7 +11,9 @@ The work is that of the made-up businesses of ../any-data.
 """
 import argparse
 import filecmp
+import multiprocessing as mp
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -26,13 +28,13 @@ import numpy as np                                                              
 import pandas as pd                                                                         # noqa: E402
 
 from answering import skills                                                                # noqa: E402
-from businesses import BUSINESSES, TODAY                                                    # noqa: E402
+from businesses import BUSINESSES, TODAY, shops                                             # noqa: E402
 from remembering import Memory                                                              # noqa: E402
 from rules import METHOD_COLUMNS, Rules                                                     # noqa: E402
 from running import Runner                                                                  # noqa: E402
 from show import run as alone                                                               # noqa: E402
 from test_memory import on                                                                  # noqa: E402
-from watching import replay, slower, what_if, where                                         # noqa: E402
+from watching import replay, slower                                                         # noqa: E402
 
 warnings.filterwarnings("ignore")
 WRITTEN = ("numbers.csv", "totals.csv", "history.csv", "forecast.csv", "odd.csv", "waits.csv", "questions.csv", "memory.csv", "last-forecast.csv", "told.csv", "page.html")
@@ -213,6 +215,77 @@ def cannot_go_on(job):
         return job, r.problem, time.time() - began, (t / "out" / "page.html").read_bytes() == page and key[0] in r.problem and FAULTS[what] in r.problem
 
 
+# Does it know itself?
+
+def as_big(folder, stores, items, seed=81):
+    """Shops of any size, on paper."""
+    files = dict(sorted(on(shops(np.random.default_rng(seed), stores, items)[0], TODAY)[0].items()))
+    folder.mkdir(parents=True, exist_ok=True)
+    for table, rows in files.items():
+        rows.to_csv(folder / f"{table}.csv", index=False)
+
+
+SETTINGS = {"2 brains": (2, {}), "1 brain": (1, {}), "3 brains": (3, {}), "4 brains": (4, {}), "1 Reviewer": (3, dict(Reviewer=1)), "1 Challenger": (3, dict(Challenger=1)), "1 of each": (3, dict.fromkeys(swarm.BRAINS, 1))}
+
+
+def predict(rounds, stores=10, items=40):
+    """Every setting is run for real, and also worked out from the jobs of each other run of the same round. A round is short, as the speed of a PC goes up and down."""
+    out = []
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        as_big(t / "files", stores, items)
+        for r in range(rounds):
+            real = {}
+            for name, (brains, limits) in list(SETTINGS.items())[::1 if r % 2 == 0 else -1]:
+                shutil.rmtree(t / "out", ignore_errors=True)
+                Rules(swarm.BRAINS, swarm.METHODS).load(t / "out")
+                table = pd.read_csv(t / "out" / "brains.csv", dtype=str, keep_default_na=False)
+                table["at most at once"] = table.brain.map(lambda b: str(limits.get(b, "")))
+                table.to_csv(t / "out" / "brains.csv", index=False)
+                run = swarm.run(t / "files", t / "out", at_once=brains, first=True)
+                real[name] = run.jobs, run.runner.took
+            for a, (jobs, took) in real.items():
+                for b, (brains, limits) in SETTINGS.items():
+                    if a != b:
+                        out.append(dict(round=r, known=a, asked=b, was=took, says=replay(jobs, brains, limits)[0] * took / replay(jobs, *SETTINGS[a])[0], real=real[b][1]))
+            print(f"round {r + 1}: " + ", ".join(f"{name} {took:.1f} s" for name, (_, took) in real.items()), flush=True)
+    return pd.DataFrame(out)
+
+
+def busy_pc():
+    """Another program, that keeps a core busy."""
+    x = np.random.default_rng(0).random(400_000)
+    while True:
+        np.sort(x)
+
+
+STAGED = ("nothing", "other programs", "data", "one brain", "one method", "jobs")
+MEANT = {"nothing": None, "one brain": "brains", "one method": "brains"}
+
+
+def staged(what, t, out):
+    """One run after five usual ones, in which one thing is different."""
+    shutil.copytree(t / "usual", out)
+    files, kind, others = t / "files", Runner, []
+    if what == "other programs":
+        others = [mp.get_context("spawn").Process(target=busy_pc, daemon=True) for _ in range(6)]
+        for p in others:
+            p.start()
+        time.sleep(1.5)
+    elif what == "data":
+        files = t / "twice"
+    elif what == "jobs":
+        files = t / "more"
+    elif what == "one brain":
+        kind = spoiled({("Reviewer", None, None): "slow"}, 1.)
+    elif what == "one method":
+        kind = spoiled({("Challenger", swarm.VOTE, None): "slow"}, .8)
+    r = swarm.run(files, out, at_once=2, first=True, kind=kind)
+    for p in others:
+        p.kill()
+    return r, slower(pd.read_csv(out / "jobs.csv", keep_default_na=False, na_values=dict.fromkeys(("took", "cpu", "pace", "rows"), [""])))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for what in ("same", "rules", "faults", "needed", "predict", "slower"):
@@ -248,6 +321,27 @@ def main():
             needed = ("all files", "everything it knows", "all numbers", "all lines", "the page")
             for job, problem, took, fine in pool.map(cannot_go_on, [(name, seed, what, do) for (name, seed), what in zip(jobs * 9, list(FAULTS) * 9) for do in needed][:args.times * len(needed)]):
                 print(f"{'fine ' if fine else 'WRONG'} {job[2]:12} {job[3]:20} {took:4.0f} s   {problem}", flush=True)
+
+    if args.predict:                                            # these two are about time, so nothing else may run next to them
+        p = predict(args.times)
+        p = p.assign(off=(p.says / p.real - 1).abs())
+        print(p.groupby("asked")[["was", "says", "real", "off"]].agg(dict(says="median", real="median", off="median")).round(2).to_string())
+        turned = p[(p.real / p.was - 1).abs() > .1]
+        print(f"{len(p)} times worked out, {100 * p.off.median():.0f}% off in the middle, {100 * p.off.quantile(.9):.0f}% or less in nine of ten. "
+              f"Where the change was more than 10%, it said quicker or slower rightly in {((turned.says > turned.was) == (turned.real > turned.was)).sum()} of {len(turned)}.")
+    if args.slower:
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            as_big(t / "files", 4, 25)
+            as_big(t / "twice", 8, 25)
+            shutil.copytree(t / "files", t / "more")
+            shutil.copy(t / "files" / "sales.csv", t / "more" / "returns.csv")
+            print("usual runs: " + ", ".join(f"{swarm.run(t / 'files', t / 'usual', at_once=2, first=True).runner.took:.1f} s" for _ in range(5)), flush=True)
+            for k in range(args.times):
+                for what in STAGED:
+                    r, s = staged(what, t, t / f"{what}-{k}")
+                    most = max(s["reasons"], key=lambda name: s["reasons"][name])
+                    print(f"{what:15} {r.runner.took:5.1f} s   {'fine ' if MEANT.get(what, what) in (None, most) else 'WRONG'} {({k: round(v, 1) for k, v in s['reasons'].items() if abs(v) > .3})}   {r.line['said'][0]}", flush=True)
 
 
 if __name__ == "__main__":

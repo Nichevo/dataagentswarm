@@ -152,6 +152,23 @@ def where(jobs, at_once, limits=None):
     return out.most_common()
 
 
+def chain(jobs):
+    """The jobs that the run had to wait for, one after the other, from the first to the last. Any of these made quicker makes the run shorter, until another chain is the longest."""
+    jobs, needs, out = final(jobs[jobs.took > 0]).set_index("job", drop=False), parents(jobs), []
+    if not len(jobs):
+        return out
+    j = jobs.loc[jobs.ended.idxmax()]
+    while True:
+        out.append(int(j.job))
+        before = jobs[(jobs.ended <= j.started + .02) & (jobs.started < j.started) & ~jobs.job.isin(out)]
+        if not len(before):
+            return out[::-1]
+        asked_by = before[before.job.isin(needs[j.job])]
+        waited = j.started - j.asked > .1                       # it could have started earlier, so it was a place that it waited for, and not an answer
+        same = before[before.brain == j.brain] if j.for_limit > max(j.for_cores, j.for_memory) else before
+        j = (same if waited and len(same) else asked_by if len(asked_by) else before).sort_values("ended").iloc[-1]
+
+
 # How many brains could this PC run?
 
 def room(jobs, memory, on=None):
@@ -213,10 +230,10 @@ def slower(jobs, run=None):
     return dict(work=now.took.sum(), usual=took0, reasons=dict(reasons.most_common()), own=sorted(own, key=lambda o: -o[2]), pc=slow_pc)
 
 
-def summary(jobs, took, at_once, limits=None, memory=None):
+def summary(jobs, took, at_once, limits=None, memory=None, peak=0., on=None):
     """One line about a run, for runs.csv."""
     done, spent = jobs[jobs.took > 0], where(jobs, at_once, limits)
     held = next(((why, brain) for (why, brain), _ in spent if why not in (BUSY, STARTING)), ("", ""))
-    return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), pace=jobs.pace.median(),
+    return dict(took=took, work=done.took.sum(), jobs=len(final(jobs)), rows=jobs.rows.max(), brains=at_once, busy=done.took.sum() / max(took * at_once, 1e-9), memory=jobs.memory.max(), peak=peak, memory_limit=memory, cores=on or cores(), pace=jobs.pace.median(),
                 share=done.cpu.sum() / max(done[done.cpu.notna()].took.sum(), 1e-9), problems=int((~jobs.how.isin(["done", "not allowed", "used up"])).sum()), not_done=int(jobs.how.isin(["not allowed", "used up"]).sum()),
                 held_up_by=" ".join(filter(None, held)), held_up=sum(s for (why, brain), s in spent if (why, brain) == held))
