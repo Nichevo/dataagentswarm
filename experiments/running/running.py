@@ -30,12 +30,14 @@ import traceback
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from multiprocessing.connection import wait
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import psutil
 
-from rules import EVERYONE
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "any-data"))
+import libraries                                                                                       # noqa: E402
+from rules import EVERYONE                                                                             # noqa: E402
 
 TICK = .05                                      # seconds between two looks at the clock and the memory
 IDLE = 5                                        # a desk that has had nothing to do for this long is taken away
@@ -128,17 +130,13 @@ class Desk:
         self.process = mp.get_context("spawn").Process(target=desk, args=(theirs, folders), daemon=True)
         self.process.start()
         theirs.close()
-        self.look, self.job, self.ready = psutil.Process(self.process.pid), None, False
+        self.look, self.job, self.ready = libraries.looker(self.process.pid), None, False
         self.started = self.free_since = time.perf_counter()
         self.most = self.now = 0.
 
     def memory(self):
         """What it holds by itself. The tables that all brains look at together are there only once, so they do not count for each of them."""
-        try:
-            m = self.look.memory_info()
-            self.now = getattr(m, "private", m.rss - getattr(m, "shared", 0)) / MB
-        except psutil.Error:                                    # it has just ended
-            self.now = 0.
+        self.now = self.look() / MB
         self.most = max(self.most, self.now)
         return self.now
 
@@ -154,8 +152,9 @@ class Runner:
     def __init__(self, rules, past=None, folders=(), at_once=None, memory=None, tell=None):
         """`past` knows how long jobs took before, and how much memory they needed. `at_once` and `memory` (in MB) go before what this PC could do."""
         self.rules, self.past, self.folders, self.tell = rules, past, list(folders), tell or (lambda *_: None)
-        self.at_once = at_once or max(cores() - 1, 1)           # one core stays free for the person
-        self.memory = memory or .7 * psutil.virtual_memory().available / MB
+        left = libraries.memory_left()
+        self.at_once = min(at_once or max(cores() - 1, 1), np.inf if left else libraries.AT_ONCE)       # one core stays free for the person
+        self.memory = memory or (.7 * left[0] / MB if left else np.inf)
         self.desks, self.queue, self.used, self.record = [], defaultdict(list), Counter(), []
         self.clock, self.last = defaultdict(lambda: dict.fromkeys(WHY, 0.)), 0.
         self.numbers, self.began, self.plans, self.thinking = itertools.count(1), 0., [], 0.
@@ -340,7 +339,7 @@ class Runner:
             elif d.ready and now - d.free_since > IDLE:
                 self.away(d)
         self.peak, at = max(self.peak, taken), [d for d in self.desks if d.job]
-        if at and (pc := psutil.virtual_memory()).available < KEEP_FREE * pc.total:
+        if at and (left := libraries.memory_left()) and left[1] < KEEP_FREE:
             self.lost(max(at, key=lambda d: d.now), "too much memory")
         elif taken > self.memory and len(at) > 1:
             self.lost(max(at, key=lambda d: d.began), "made room")                              # the last one that started has the least to lose

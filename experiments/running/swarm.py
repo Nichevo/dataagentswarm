@@ -49,6 +49,7 @@ from running import CannotGoOn, Job, Plan, Runner, cores, measure               
 from telling import Storyteller                                                                          # noqa: E402
 from watching import Past, summary                                                                       # noqa: E402
 import doing                                                                                             # noqa: E402
+import libraries                                                                                         # noqa: E402
 from writing import about_number, looking_back, tables_of, ways_of, write                                # noqa: E402
 
 TRY = ("Scout", "Maker", "Challenger")
@@ -387,15 +388,16 @@ def run(folder, out, title="What stands out", at_once=None, memory=None, first=F
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     rules, old, when = Rules(BRAINS, METHODS, THINGS).load(out), books(out, "jobs"), when or pd.Timestamp.now().floor("min")
-    most = at_once or min(rules.at_once(EVERYONE) or np.inf, max(cores() - 1, 1))              # one core stays free for the person
+    missing, most = libraries.missing(), at_once or min(rules.at_once(EVERYONE) or np.inf, max(cores() - 1, 1))              # one core stays free for the person
     shutil.rmtree(out / "desk", ignore_errors=True)             # nothing on the table may be from an earlier run
     runner = kind(rules, Past(old), [CORE, Path(__file__).resolve().parent], int(most), memory or rules.most_memory(EVERYONE))
+    most = runner.at_once                                       # fewer, if nobody can see how much memory they take
     number, said, problem = int(old.run.max()) + 1 if len(old) else 1, None, ""
     planner = Planner(out, rules.longest(EVERYONE), int(most), runner.past)
-    rules.questions += planner.questions
+    rules.questions += planner.questions + [text for _, text in missing]
     rules.note_changes(out, number, when)
     try:
-        said = runner.run(one_run(folder, out, rules, planner, lambda: time.perf_counter() - runner.began, title, first))
+        said = runner.run(one_run(folder, out, rules, planner, lambda: time.perf_counter() - runner.began, title, first, [m for m in missing if m[0] == "lightgbm" and not libraries.can_learn()]))
     except CannotGoOn as error:
         problem = str(error)
     jobs = runner.jobs().assign(run=number)
@@ -445,14 +447,14 @@ def job(brain, do, give, about, method="", **more):
     return Job(brain, f"swarm:{do}", give, str(about), method, **more)
 
 
-def one_run(folder, out, rules, planner, spent, title="What stands out", first=False):
-    """Everything from a folder with files to a page. With `first`, everything is looked at again, whatever is remembered. `spent` says how long the run has been going."""
+def one_run(folder, out, rules, planner, spent, title="What stands out", first=False, lacks=()):
+    """Everything from a folder with files to a page. `lacks` are the questions about this PC. With `first`, everything is looked at again, whatever is remembered. `spent` says how long the run has been going."""
     out = str(out)
     files = in_order(folder)
     looked = yield [job("Reader", "look_at", (out, str(f)), f.name, rows=f.stat().st_size // LINE, otherwise=f"Something in {f.name} is too much for the brains. Can you have a look at it?") for f in files]
     hard = {f.stem: said for f, said in zip(files, looked) if isinstance(said, str)}
     old = [name for name in hard if as_last_time(out, name)]
-    aside = [(name, f"{question} {'Until then, the brains use the one of last time.' if name in old else 'Everything else went on without it.'}") for name, question in hard.items()]
+    aside = [*lacks, *((name, f"{question} {'Until then, the brains use the one of last time.' if name in old else 'Everything else went on without it.'}") for name, question in hard.items())]
     aside += [(f.stem, f"In {f.name}, {what}. Is that all right?") for f, did in zip(files, looked) if not isinstance(did, str) for what in did if "left out" in what]
     if len(hard) - len(old) == len(files):
         raise CannotGoOn(" ".join(["None of the files can be used.", *hard.values()]) if files else "There are no files in the folder")

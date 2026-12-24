@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes hold the sixteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes hold the eighteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -169,6 +169,35 @@ Each run leaves a small folder with what the brains found, expected and advised.
 
 The folders also show how good the forecast was 4 or 8 weeks ahead, what somebody changed in your lists, and if advice that you followed has worked.
 
+## How many, how much, how large
+
+Some questions only need counting. How many different items does each store sell now, and how many five years ago? How much stock is there, how many m³ is that, and how many containers are coming? Two small agents answer those:
+
+- **The Counter** adds up and counts, for everything together and for each store, family or other group. It always shows now, a year ago and five years ago. It adds sales up over time, but never stock.
+- **The Measurer** turns pieces into m³, kilos and containers (TEU). It works out which unit a list of sizes is in, if a size is that of a piece or a carton, which sizes are typing mistakes, and how much really goes into a container.
+
+With those numbers the brains can also look ahead:
+
+![How many containers are coming, and what that hangs on](images/containers.png)
+
+*One made-up company, with a TEU as one 20-foot container*
+
+**When less is made than planned.** The brains learn which share of the plan is really made, for each line or item. That share goes into everything that hangs on it: the containers, the open orders, and the stock on its way.
+
+**Backlog and backorders.** The backlog is every order that has not left yet, on any day you like. The part that is past its promised date is counted apart. The brains also work out the least share of the plan that has to be made to keep the backlog from growing.
+
+**What matters most?** For each answer they try every input low and high. For the containers it was mostly the share of the plan that is made, for the stock it was the sales, and for the backlog the new orders.
+
+**Does it work?** I tried it at 48 moments in 12 made-up companies. All 4,362 counts and sums were exactly right, and the m³ of the stock were 1% off. This is how far off they were eight weeks ahead:
+
+|  | The brains | If all of the plan were made | If nothing changes |
+| --- | --- | --- | --- |
+| **Containers (TEU)** | 6.8% | 14.1% | 14.8% |
+| **m³ in stock** | 9.1% | 10.1% | 18.1% |
+| **Open orders** | 13.5% | 14.6% | 14.1% |
+
+So open orders stay hard to forecast, because new orders jump up and down. For those the brains show a wide range. The m³ are those of the goods. A building needs more, for aisles and racks.
+
 ## How it answers “what if”
 
 ![A “what if” only counts once the past comes out right](images/what-if.png)
@@ -226,7 +255,7 @@ It works in the style of git, but on numbers instead of lines of text:
 | blame | Who changed this number last, and why |
 | not in git | What came of it |
 
-It is a normal git folder on your PC, so other git programs can open it, and nothing is sent anywhere. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
+It is one file on your PC, and nothing is sent anywhere. A copy of that file is a backup of every version. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
 
 Version 1 starts with the simple half of this. Every run puts its plan in a folder with the date, so you can open any earlier one or go back to it. Proposals and their scores come with the decisions, in version 2.
 
@@ -251,6 +280,29 @@ To see it, run the example in [experiments/drp](../experiments/drp), open the pa
 **What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
 
 **A forecast that you already have.** If there is a forecast in your files, it takes part in the same test. The brains can use it as it is, put its lean right, or make their own. In 20 made-up companies the forecast in the files was 21% off, and 13% after it was put right. Their own was 15% off.
+
+### Better clues for the model
+
+A model such as LightGBM only knows what it is given. Those clues are called features, such as the average of the last four weeks, or if there is a promotion that day. The brains gave it seven kinds. I made nine more, and an agent tried each one on earlier weeks of six public files with real sales. Two of them helped the most, and they are in the forecast model of the brains now:
+
+![The model now also sees what is near a day, and how this item reacts](images/features.png)
+
+*An example: a Saturday, just after a promotion*
+
+**Does it help?** That depends on the data. This is how far off the model was before and with the two new kinds, on weeks that nothing was chosen on:
+
+| Sales file | Before | Now |
+| --- | --- | --- |
+| **Drug stores** | 9.7% | 8.5% |
+| **Online grocer** | 20.5% | 19.6% |
+| **Supermarkets** | 12.9% | 12.7% |
+| **Departments of Walmart** | 8.5% | 8.4% |
+| **One Walmart shop** | 70.3% | 70.3% |
+| **Web shops** | 41.3% | 41.3% |
+
+Files with promotions and holidays that are known in advance gain the most, and the web shops have none in their file. In the Walmart shop, 62% of the items sell less than one piece a day, and better clues don’t change that. For the whole swarm, the drug stores went from 15.2% off to 13.9% and the supermarkets from 14.8% to 14.3%. For the online grocer and the departments it made no real difference, because this model is only one of several methods.
+
+**Can an agent find good clues by itself?** Yes, and it did about as well as the two that I picked from all six files. But it needs 5 to 12 minutes for a file, so it is something to do now and then, and it is not a part of the brains yet. It also learned to only add. When it took clues away that seemed useless on three earlier stretches, the supermarkets got 4% worse on the newest weeks.
 
 ## How it gets from a total to single items
 
@@ -417,6 +469,8 @@ Most tests used made-up businesses, because then we know what is true: shops, a 
 | **Can they match codes that are written differently?** | Yes, in 228 of 230 cases, and without a false link |
 | **Does a strange file stop a run?** | No. All 12 runs with one ended with a page, and with a question where one was needed |
 | **Do they make use of a new file or column?** | Yes. In 38 cases they learned as much from it on the first run as brains that had it from the start |
+| **Can they count, and turn pieces into m³ and containers?** | All 4,362 counts were right, and the m³ of the stock 1% off. The containers of the next eight weeks were 6.8% off, and 14.1% if all of the production plan were made |
+| **Does a missing library stop a run?** | No. All 8 runs without one ended with a page that says what is missing |
 
 Short history is harder. With six months of it, the average miss went from 9.9% to 13.9%. The full results are in the [details](details.md).
 
@@ -436,7 +490,7 @@ They are good at weekly orders and at series of all kinds, and still behind with
 
 Version 1 is built from small agents with one job each. None of them is clever by itself. What one agent writes down is what the next one starts from, and that makes them one brain.
 
-![Sixteen small agents that only share a folder](images/small-agents.png)
+![Eighteen small agents that only share a folder](images/small-agents.png)
 
 *The agents of version 1, by what they do*
 
@@ -456,6 +510,7 @@ The test version grew to about 12,000 lines in 39 files, and the biggest file ha
 |  | The Memory: one keeps what was learned, one tests it again on new data |
 | **Merge** | Scout, Maker and Challenger try methods in the same way. They become one Forecaster, with a quick and a detailed setting |
 | **Simplify** | The Planner becomes a fixed order with a time limit, as a run of 10,000 items takes under a minute. The versions of a plan become dated folders |
+| **Add** | A Counter and a Measurer, for simple questions: how many, how much and how large |
 | **Wait for version 2** | Sharing out numbers from above, and everything about ordering, stock and shipping |
 
 ### Shared tools that can’t take everything down
@@ -467,11 +522,27 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
+### Few libraries, and a way around each one
+
+Python programs lean on libraries that other people wrote. One can be missing on a PC, or be there and not start. So the swarm uses only a few, and it can do without all of them except the first two:
+
+| Library | What it is for | Without it |
+| --- | --- | --- |
+| **numpy and pandas** | Reading tables and doing sums | Nothing works. The swarm stops with one sentence that says what to type |
+| **LightGBM** | The methods that learn from everything together | scikit-learn does the same work, if you have it. If not, the simpler methods do it alone |
+| **psutil** | Seeing how much memory each agent takes | At most two agents work at once |
+
+**Two went out, because they added too little.** SciPy did three sums that are now a few lines of our own code. It still comes along with LightGBM, but nothing else needs it. A second one kept the history of your plans, and Python can do that by itself, just as fast. On Windows, setting up the swarm now takes 37 packages and 83 MB, instead of 105 packages and 293 MB.
+
+**LightGBM stays, because it earns its place.** Without it, the forecast for the supermarkets was 17.7% off instead of 14.8%, for the online grocer 22.3% instead of 20.9%, and for the drug stores 15.8% instead of 15.2%. scikit-learn did about as well in its place, so one spare is enough.
+
+**Does it work?** I took LightGBM, scikit-learn, SciPy and psutil away, damaged them, and let LightGBM fail in the middle of its work. Before, four of those eight runs ended without a page. Now every run ends with one, and it says what is missing and what to type.
+
 ## What to build first
 
 Most parts on this page already work together, on made-up businesses and on the sales files of the competitions. The Linker, the shelf life and the methods that evolve were only tested by themselves so far.
 
-1. **Version 1: see clearly.** The sixteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
+1. **Version 1: see clearly.** The eighteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 

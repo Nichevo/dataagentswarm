@@ -1,0 +1,50 @@
+
+Items that sold in the last four weeks
+                       now  a year ago 5 years ago
+Store A                 73          74          71
+Store B                  -           -          77
+Store C                 56          57          54
+Store D                 58          56          49
+Store E                 62          62          59
+Store F                 62          62           -
+Store G                 54          53           -
+Store H                 87          85           -
+
+Pieces in stock
+                       now  a year ago 5 years ago
+Store A              8,423      10,169       8,719
+Store B                  0           0      11,250
+Store C              5,440       6,562       6,233
+Store D              6,663       7,935       6,972
+Store E              5,397       7,029       6,070
+Store F              7,415       8,927           0
+Store G              4,420       5,311           0
+Store H             12,984      15,568           0
+Warehouse          157,742     115,137      33,876
+
+Orders that have not left the factory yet, in pieces
+                       now  a year ago 5 years ago
+all                202,264     251,496     175,062
+
+Of those, past the promised date
+                       now  a year ago 5 years ago
+all                 65,193      31,063      21,246
+
+Sizes: the sizes are in m, by the weight; 20 sizes were missing and 1 could not be right. Those were worked out from the weight; the sizes are those of a single piece, by what went into the containers
+Stock: 2,677 m3 of goods, of which 10% had to be guessed. A building needs more, for the aisles and the racks
+A container (TEU) really holds 24 m3
+
+The next eight weeks
+TEU: 70, usually between 58 and 81. In the last eight weeks or now 69
+    made of the plan       from         0.82 to         0.89:         67 to         72
+    m3 in a container      from        23.01 to        24.29:         73 to         69
+    size of the goods      from         0.98 to         1.02:         69 to         72
+open orders: 202,264, usually between 146,761 and 357,561. In the last eight weeks or now 202,264
+    new orders             from   112,813.77 to   199,153.70:    199,287 to    285,627
+    made of the plan       from         0.82 to         0.89:    238,559 to    229,186
+m3 in stock: 2,536, usually between 2,003 and 3,120. In the last eight weeks or now 2,677
+    sales                  from         0.92 to         1.17:      2,684 to      2,198
+    size of the goods      from         0.98 to         1.02:      2,492 to      2,581
+    made of the plan       from         0.82 to         0.89:      2,510 to      2,549
+
+86% of the plan is really made, with a share for each line. The open orders stop growing at 109%

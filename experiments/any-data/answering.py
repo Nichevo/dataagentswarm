@@ -9,14 +9,13 @@ from dataclasses import replace
 
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.spatial.distance import squareform
 
 import sharing
 import totalling
 from carrying import carry_on
 from connecting import Data, Named, a_slice, learn_mix, moves
 from reading import AHEAD, Grid, ends, next_date, stages
+from sums import in_tree
 
 MONTH = 28                                      # days
 CLEARLY = .98                                   # a tool must score at least 2% better than a simpler one
@@ -392,9 +391,9 @@ def in_groups(curve, most):
     """The group of each row, for rows that rise and fall together. None if one group for all does as well."""
     things, same = len(curve), np.nan_to_num(np.corrcoef(curve))
     np.fill_diagonal(same, 1)
-    tree, best, group = linkage(squareform(1 - same, checks=False), "average"), np.inf, None
+    tree, best, group = in_tree(1 - same, most), np.inf, None
     for k in range(1, min(most, things - 1) + 1):
-        g = fcluster(tree, k, "maxclust")
+        g = tree[k]
         others = (g[:, None] == g) & ~np.eye(things, dtype=bool)
         others[~others.any(axis=1)] = ~np.eye(things, dtype=bool)[~others.any(axis=1)]      # one on its own has only everyone else to go by
         off = ((curve - others / others.sum(axis=1, keepdims=True) @ curve) ** 2).sum(axis=1)

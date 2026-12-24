@@ -9,17 +9,20 @@ import argparse
 import warnings
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
+import libraries
 
-from businesses import BUSINESSES, TODAY
-from checking import Checker
-from page import Page
-from reading import read
-from remembering import Memory, think
-from telling import Storyteller
-from test_memory import on
-from writing import write
+libraries.check()
+import numpy as np                                      # noqa: E402
+import pandas as pd                                     # noqa: E402
+
+from businesses import BUSINESSES, TODAY                # noqa: E402
+from checking import Checker                            # noqa: E402
+from page import Page                                   # noqa: E402
+from reading import read                                # noqa: E402
+from remembering import Memory, think                   # noqa: E402
+from telling import Storyteller                         # noqa: E402
+from test_memory import on                              # noqa: E402
+from writing import write                               # noqa: E402
 
 warnings.filterwarnings("ignore")
 

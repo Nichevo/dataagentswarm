@@ -7,8 +7,9 @@ A plan is kept twice: in the versions, and in an ordinary dictionary that says f
 propose changes at random, clash, go back and take changes out again. After every step both have to say the same.
 """
 import argparse
+import hashlib
+import multiprocessing
 import shutil
-import subprocess
 import tempfile
 import time
 import warnings
@@ -60,6 +61,14 @@ def at_random(rng, truth, about=None):
 
 def as_rows(change):
     return pd.DataFrame([dict(table=t, key="|".join(k), column=c, after=v) for (t, k, c), v in change.items()])
+
+
+def damage(folder):
+    """Is everything that is kept still what its name says, and does every branch point to something that is there?"""
+    store = Versions(folder).store
+    names = [n for n, in store.file.execute("SELECT name FROM things")]
+    out = [f"{n[:8]} is not what it was" for n in names if hashlib.sha1(store.read(n)).hexdigest() != n]
+    return out + [f"{b} points to nothing" for b, at in store.branches().items() if at not in names] + ([] if store.one("PRAGMA integrity_check") == "ok" else ["the file is damaged"])
 
 
 def one_round(seed, steps=40):
@@ -142,10 +151,7 @@ def one_round(seed, steps=40):
         old, then, _ = history[rng.integers(len(history))]
         if cells_of(v.get(old)) != then:
             wrong.append(f"{seed}: an earlier version is not what it was")
-        if shutil.which("git"):
-            check = subprocess.run(["git", "-C", folder, "fsck", "--full"], capture_output=True, text=True)
-            if check.returncode or "error" in check.stderr:
-                wrong.append(f"{seed}: git says {check.stderr.strip()[:200]}")
+        wrong += [f"{seed}: {said}" for said in damage(folder)]
         return done, wrong
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -216,6 +222,25 @@ def outcomes(seed, changes=30):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def cut_off(times=20):
+    """A brain that is stopped in the middle of its work, as if the power went. Returns how often the plan was damaged, or had less in it than was already said to be in."""
+    folder, wrong, seen = tempfile.mkdtemp(), 0, 0
+    try:
+        Versions(folder).put(a_plan(np.random.default_rng(1)), "Maker", "the first plan")
+        for k in range(times):
+            brain = multiprocessing.get_context("fork" if "fork" in multiprocessing.get_all_start_methods() else None).Process(target=a_brain, args=((folder, k % 8, 36),))
+            brain.start()
+            time.sleep(.05 + .4 * np.random.default_rng(k).random())
+            brain.kill()
+            brain.join()
+            now = len(Versions(folder).log())
+            Versions(folder).get()
+            wrong, seen = wrong + bool(damage(folder)) + (now < seen), now
+        return wrong, times, seen
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def large(weeks=52, stores=20, items=1000, ahead=26):
     """A year of weekly plans at full size, with four proposals each week. How long does it take, and how large does it get?"""
     folder, rng = tempfile.mkdtemp(), np.random.default_rng(3)
@@ -262,6 +287,8 @@ def main():
     print(tried.groupby(["change", "weeks"]).says.value_counts().unstack(fill_value=0).reindex(columns=["helped", "made it worse", "no clear difference"], fill_value=0).to_string(), "\n")
     there, all_, versions, took = at_once()
     print(f"8 brains at the same time: {there} of {all_} changes are in the plan, in {versions} versions, {took:.0f} s")
+    wrong, times, versions = cut_off()
+    print(f"A brain was stopped in the middle of its work {times} times. The plan was damaged {wrong} times, and has {versions} versions")
     if args.large:
         took, size, lines = large()
         print(f"{lines:,} numbers a week, for a year: {size:.0f} MB. Seconds:", {k: round(x, 2) for k, x in took.items()})

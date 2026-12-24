@@ -214,6 +214,22 @@ In a second test no item ever started or ended. Both ways then had about 6% erro
 
 Past use alone says 286 kilos a week. With a six-week lead time, that order would be 660 kilos short, which is about 12 days of production.
 
+## Room, containers and backlog
+
+Pieces do not say how much room something takes, and a plan does not say what will really be made. These sums put both right, for the next eight weeks:
+
+|  | The sum | What is learned from your files |
+| --- | --- | --- |
+| **Containers (TEU)** | Plan × share made × size ÷ what goes into a container | The share made, missing sizes, how full containers really are |
+| **Backlog** | Open orders + new orders − plan × share made | How many new orders usually come in |
+| **m³ in stock** | Stock + what arrives − what is sold | How long the trip really takes |
+
+- **Room or weight?** A 20-foot container has [about 33 m³ and may carry about 28 tonnes](https://www.dhl.com/au-en/home/global-forwarding/freight-forwarding-education-center/cargo-container-sizes-and-types.html). In practice [about 80% of the room](https://hz-containers.com/en/technical-information/what-is-the-actual-usable-volume-in-a-shipping-container) can be used, and heavy goods reach the weight limit first. The brains see which of the two fills your containers.
+- **If the plan is not made,** three things move at the same time: fewer containers come, the backlog grows, and later on there is less stock.
+- **What helps most** is a list with the sizes of the items, the number of containers per week, and a plan with what was really made next to it. If there are no sizes, the brains still count pieces.
+
+[The plan](plan.md) shows an example, and how far off these sums were in a test.
+
 ## Lead times: target, shipping and arrival
 
 The target is a promise, so the swarm plans with what really happens. The shipping date splits every lead time in two: the wait, which is the supplier’s, and the trip, which is the carrier’s.

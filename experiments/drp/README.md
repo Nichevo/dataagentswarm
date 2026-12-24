@@ -28,7 +28,7 @@ python show_drp.py cover        # from files to page. Open out/cover/page.html
 | `explaining.py`, `findings.py` | What is really happening, and everything that was found in one run |
 | `sensitivity.py` | What an answer hangs on, for any calculation |
 | `advising.py` | Advice, and the review of it |
-| `keeping.py` | The versions of the plan, in a normal git folder |
+| `keeping.py` | The versions of the plan, as [versions.py](../any-data/versions.py) keeps them |
 | `show_drp.py` | Puts it all on one page |
 | `test_*.py` | The tests below |
 

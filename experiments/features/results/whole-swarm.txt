@@ -1,0 +1,35 @@
+The whole swarm on real sales (../competitions/stores.py). Stretch 1 is the first of the public test, and 0, -1 and -2 are the ones before it.
+The seconds are not a fair race: two to four of these ran at the same time.
+
+file            stretch  with                       miss     lean    s  method
+departments           0  neither                  19.02%   -5.78%    2  recent average, with half of the way to what the total says
+departments           0  scikit-learn             19.02%   -5.78%   15  recent average, with half of the way to what the total says
+departments           0  LightGBM                 19.02%   -5.78%    9  recent average, with half of the way to what the total says
+departments           1  neither                  11.48%   +0.55%   15  pattern of each one, with a vote on where it is heading, with what came a year ago, with half of the way to what the total says
+departments           1  scikit-learn             11.55%   +1.08%   77  pattern of each one, with a vote on where it is heading, with what came a year ago
+departments           1  LightGBM                 11.55%   +1.08%   51  pattern of each one, with a vote on where it is heading, with what came a year ago
+departments           1  LightGBM, new features   11.55%   +1.08%   50  pattern of each one, with a vote on where it is heading, with what came a year ago
+drug stores          -2  neither                  22.22%  -18.45%   14  pattern of each one, with calendar.promo, with a vote on where it is heading
+drug stores          -2  scikit-learn             22.22%  -18.45%   56  pattern of each one, with calendar.promo, with a vote on where it is heading
+drug stores          -2  LightGBM                 22.22%  -18.45%   44  pattern of each one, with calendar.promo, with a vote on where it is heading
+drug stores          -2  LightGBM, new features   22.22%  -18.45%   36  pattern of each one, with calendar.promo, with a vote on where it is heading
+drug stores          -1  neither                  18.57%  +15.85%   19  pattern of each one, with calendar.promo
+drug stores          -1  scikit-learn             18.57%  +15.85%   45  pattern of each one, with calendar.promo
+drug stores          -1  LightGBM                 18.57%  +15.85%   34  pattern of each one, with calendar.promo
+drug stores          -1  LightGBM, new features   15.80%  +13.72%   45  pattern of each one, with calendar.promo, with what all of them teach
+drug stores           0  neither                  11.00%   +3.10%   20  pattern of each one, with calendar.promo
+drug stores           0  scikit-learn              8.87%   -0.28%   58  what all of them teach
+drug stores           0  LightGBM                  9.23%   +1.50%   45  pattern of each one, with calendar.promo, with what all of them teach
+drug stores           0  LightGBM, new features    8.63%   +1.00%   50  what all of them teach
+drug stores           1  neither                  11.55%   -6.49%   17  pattern of each one, with calendar.promo
+drug stores           1  scikit-learn              9.77%   -3.77%   59  what all of them teach
+drug stores           1  LightGBM                 10.68%   -5.02%   61  pattern of each one, with calendar.promo, with what all of them teach
+drug stores           1  LightGBM, new features    9.11%   -4.14%   67  what all of them teach
+online grocer         0  neither                  22.30%   -0.33%  503  pattern of each one, with prices.discount, with a vote on where it is heading, with calendar.orders, with half of the way to what the total says
+online grocer         0  scikit-learn             20.95%   +0.92%  647  pattern of each one, with prices.discount, with a vote on where it is heading, with calendar.orders, with what all of them teach
+online grocer         0  LightGBM                 20.91%   +0.72%  548  pattern of each one, with prices.discount, with a vote on where it is heading, with calendar.orders, with what all of them teach
+online grocer         0  LightGBM, new features   20.85%   +0.92%  634  pattern of each one, with prices.discount, with a vote on where it is heading, with calendar.orders, with what all of them teach
+supermarkets          0  neither                  17.71%   +2.90%   77  pattern of each store, with a vote on where it is heading, with promotions.items_on_promotion, with half of the way to what the total says
+supermarkets          0  scikit-learn             14.73%   +2.02%  170  what all of them teach
+supermarkets          0  LightGBM                 14.82%   +1.02%  136  what all of them teach
+supermarkets          0  LightGBM, new features   14.34%   +0.48%  157  what all of them teach

@@ -1,0 +1,8 @@
+everything there                      a page about 5 numbers in 38 s, expected to be 8.6% off. Nothing to say
+scipy not there                       a page about 5 numbers in 22 s, expected to be 8.6% off. It says what is missing
+lightgbm not there                    a page about 5 numbers in 60 s, expected to be 8.6% off. It says what is missing
+lightgbm damaged                      a page about 5 numbers in 63 s, expected to be 8.6% off. It says what is missing
+lightgbm fails while it works         a page about 5 numbers in 55 s, expected to be 8.6% off. It says what is missing
+lightgbm and scikit-learn not there   a page about 5 numbers in 19 s, expected to be 8.6% off. It says what is missing
+psutil not there                      a page about 5 numbers in 30 s, expected to be 8.6% off. It says what is missing
+psutil damaged                        a page about 5 numbers in 24 s, expected to be 8.6% off. It says what is missing

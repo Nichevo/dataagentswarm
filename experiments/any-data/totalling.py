@@ -4,15 +4,12 @@ The forecasts of the single things can all be a little too low or too high at th
 A total moves much more evenly than one item, so the weekday, a holiday or the start of a new trend can be seen in it much earlier.
 So here one model learns from the totals of all groups, and after that the things are put right, so that they add up to it.
 
-It needs LightGBM. Without it nothing is missing, except that the brains cannot choose this method.
+It needs LightGBM or scikit-learn. Without both nothing is missing, except that the brains cannot choose this method.
 """
 import numpy as np
 import pandas as pd
 
-try:
-    import lightgbm
-except ImportError:
-    lightgbm = None
+import libraries
 
 THINGS, WEEKS = 40, 70                          # with fewer things a total is hardly steadier than the things, and with a shorter history there is no year to compare with
 EACH = 20                                       # things in a group, on average. In a smaller one the total is not steadier either
@@ -26,7 +23,7 @@ ROUNDS = 300
 
 def enough(y, step):
     """Is there enough to learn from? Months are too few and too far apart."""
-    return lightgbm is not None and step < 28 and y.shape[1] >= THINGS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS
+    return step < 28 and y.shape[1] >= THINGS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS and libraries.can_learn()
 
 
 def ways(groupings, things):
@@ -85,12 +82,11 @@ def ahead(y, dates, ways, names=(), influences=()):
     t, i, h = (v[t >= 8 * seen.week] for v in (t, i, h))
     x, size = seen.look(t, i, h)
     first = x.shape[1] - 4 * len(names)
-    learn = lightgbm.Dataset(x, np.minimum(totals[t - 1 + h, i] / size, 20), categorical_feature=[2, *range(first, x.shape[1])])
-    model, everyone = lightgbm.train(MODEL, learn, ROUNDS), np.arange(totals.shape[1])
+    says, everyone = libraries.learn(x, np.minimum(totals[t - 1 + h, i] / size, 20), None, MODEL, ROUNDS, [2, *range(first, x.shape[1])]), np.arange(totals.shape[1])
     out = np.zeros((many, totals.shape[1]))
     for k in range(many):
         x, size = seen.look(np.full(len(everyone), known), everyone, np.full(len(everyone), k + 1))
-        out[k] = np.maximum(model.predict(x, num_threads=1), 0) * size
+        out[k] = np.maximum(says(x), 0) * size
     return [out[:, level == k] for k in range(len(ways))]
 
 

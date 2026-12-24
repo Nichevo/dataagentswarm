@@ -4,30 +4,24 @@ Brains and people never write in the plan itself. They propose a change on a bra
 checked there, and only then it becomes part of the plan. So there is always one plan, and for every number in it you can ask who
 changed it last, and why. When the weeks have passed, what was expected is put next to what came, for each change by itself.
 
-It is a real git folder on this PC, and any program for git can open it. Nothing is sent anywhere, and git itself does not have to be
-installed. What git does not know is what a plan is. It compares lines of text, and here it is numbers: two changes only clash if they
-want something else for the same number.
+It works like git, but it is one file on this PC that Python itself can read and write, so no other library is needed. What git does not
+know is what a plan is. It compares lines of text, and here it is numbers: two changes only clash if they want something else for the
+same number.
 
 A plan is a dictionary with tables. The index of a table says what each number is about, such as item, store and week.
 """
 import io
-import json
 import re
-import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from dulwich.file import FileLocked
-from dulwich.objects import Blob, Commit, Tree
-from dulwich.repo import Repo
-from scipy.stats import t as student
 
-PLAN, BRANCH, OUTCOMES = b"refs/heads/plan", b"refs/heads/proposals/", b"refs/notes/outcomes"
+from storing import Store
+from sums import unlikely
+
+PLAN, BRANCH, FULL = "plan", "proposals/", 40           # the plan itself, the changes that are proposed, and the letters in the full name of a version
 LARGE = 5000                                            # a table with more lines than this is kept in one file for each of the first things in its index
 SAME = 1e-9
-STUCK = 10                                              # seconds. Nobody needs so long to write one line
-FILE, FOLDER = 0o100644, 0o040000
 
 
 class Clash(Exception):
@@ -39,8 +33,8 @@ class Clash(Exception):
 
 
 def branch(name):
-    """The branch of a proposal. In git, the name of a branch cannot have spaces in it."""
-    return BRANCH + re.sub(r"[^\w-]+", "-", name).strip("-").encode()
+    """The branch of a proposal. Two names that only differ in spaces or signs are the same one."""
+    return BRANCH + re.sub(r"[^\w-]+", "-", name).strip("-")
 
 
 def text_of(table):
@@ -58,143 +52,106 @@ def same(a, b):
 
 class Versions:
     def __init__(self, folder):
-        folder = Path(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        self.repo = Repo(str(folder)) if (folder / "objects").exists() else Repo.init_bare(str(folder))
-        if self.repo.refs.read_ref(b"HEAD") != b"ref: " + PLAN:
-            self.repo.refs.set_symbolic_ref(b"HEAD", PLAN)
+        self.store = Store(folder)
 
     # Tables, and how they are kept
 
     def keep(self, tables):
         """Writes the tables, and returns the name of the whole. A part that is the same as before is not kept twice."""
-        store, whole = self.repo.object_store, Tree()
-
-        def add(tree, name, data):
-            blob = Blob.from_string(data)
-            if blob.id not in store:
-                store.add_object(blob)
-            tree.add(name.encode(), FILE, blob.id)
-
-        about = {}
+        about, texts = {}, {}
         for name, t in sorted(tables.items()):
             t = t.sort_index()
             if not t.index.is_unique:
                 raise ValueError(f"{name} says two things about the same {', '.join(map(str, t.index.names))}")
             about[name] = dict(index=[str(c) for c in t.index.names], dates=[str(c) for c in t.index.names if pd.api.types.is_datetime64_any_dtype(t.index.get_level_values(c))],
                                text=[str(c) for c in [*t.index.names, *t.columns] if not (pd.api.types.is_numeric_dtype(t[c] if c in t else t.index.get_level_values(c)) or pd.api.types.is_datetime64_any_dtype(t.index.get_level_values(c) if c in t.index.names else t[c]))])
-            if len(t) <= LARGE or t.index.nlevels < 2:
-                add(whole, f"{name}.csv", text_of(t))
-                continue
-            parts = Tree()
-            for k, part in t.groupby(level=0, sort=True):
-                add(parts, re.sub(r"[^\w.-]+", "_", f"{k:%Y-%m-%d}" if isinstance(k, pd.Timestamp) else str(k)) + ".csv", text_of(part))
-            store.add_object(parts)
-            whole.add(name.encode(), FOLDER, parts.id)
-        add(whole, "about.json", json.dumps(about, indent=1, sort_keys=True).encode())
-        store.add_object(whole)
-        return whole.id
+            whole = len(t) <= LARGE or t.index.nlevels < 2
+            texts.update({(name, ""): text_of(t)} if whole else {(name, plain(k)): text_of(part) for k, part in t.groupby(level=0, sort=True)})
+        parts = {name: {} for name in about}
+        for (name, part), kept in zip(texts, self.store.add(list(texts.values()))):
+            parts[name][part] = kept
+        return self.store.add_facts(dict(parts=parts, about=about))
 
     def parts(self, version):
-        """The files of a version, as {table: {file: name of what is in it}}, and what is known about each table."""
-        store, out = self.repo.object_store, {}
-        tree = store[store[self.find(version)].tree]
-        about = json.loads(store[tree[b"about.json"][1]].data)
-        for name, mode, sha in tree.items():
-            if name != b"about.json":
-                out[name.decode().removesuffix(".csv")] = {b"": sha} if mode == FILE else {n: s for n, _, s in store[sha].items()}
-        return out, about
+        """The parts of a version, as {table: {part: name of what is in it}}, and what is known about each table."""
+        whole = self.store.facts(self.store.facts(self.find(version))["whole"])
+        return whole["parts"], whole["about"]
 
-    def table(self, shas, about):
-        read = lambda sha: pd.read_csv(io.BytesIO(self.repo.object_store[sha].data), dtype={c: str for c in about["text"]}, parse_dates=about["dates"], keep_default_na=False, na_values=[""])
-        return pd.concat([read(s) for s in shas], ignore_index=True).set_index(about["index"]).sort_index()
+    def table(self, kept, about):
+        read = lambda name: pd.read_csv(io.BytesIO(self.store.read(name)), dtype={c: str for c in about["text"]}, parse_dates=about["dates"], keep_default_na=False, na_values=[""])
+        return pd.concat([read(name) for name in kept], ignore_index=True).set_index(about["index"]).sort_index()
 
     def get(self, version="plan"):
         """All tables of a version: a branch, or the name of an earlier version."""
         parts, about = self.parts(version)
-        return {name: self.table(files.values(), about[name]) for name, files in parts.items()}
+        return {name: self.table(kept.values(), about[name]) for name, kept in parts.items()}
 
     def find(self, version):
         """The full name of a version. `version` is "plan", the name of a proposal, or the first letters of a name."""
-        if isinstance(version, bytes):
+        if len(version) == FULL and version in self.store.known:
             return version
-        ref = PLAN if version == "plan" else branch(version)
-        if ref in self.repo.refs:
-            return self.repo.refs[ref]
-        found = [s for s in self.everything() if s.decode().startswith(version)]
+        if at := self.store.at(PLAN if version == PLAN else branch(version)):
+            return at
+        found = [s for s in self.everything() if s.startswith(version)]
         if len(found) != 1:
             raise KeyError(f"There {'is no version' if not found else 'are several versions'} that is called {version}")
         return found[0]
 
+    def parents(self, version):
+        """What a version was made from. A change that was accepted has two: the plan at that moment, and the proposal."""
+        return self.store.facts(version)["parents"]
+
     def everything(self):
-        heads = [self.repo.refs[r] for r in self.repo.refs.allkeys() if r.startswith(b"refs/heads/")]
-        return [e.commit.id for e in self.repo.get_walker(include=heads)] if heads else []
+        found, todo = {}, list(self.store.branches().values())
+        while todo:
+            s = todo.pop()
+            if s not in found:
+                found[s] = True
+                todo += self.parents(s)
+        return list(found)
 
     # Writing
 
-    def commit(self, tree, parents, who, did, why="", expects=None, accepted_by=None, when=None, notes=None):
-        c, now = Commit(), int((pd.Timestamp(when) if when is not None else pd.Timestamp.now()).timestamp())
-        clean = lambda s: re.sub(r"[<>\n]", " ", str(s)).strip()
-        name = lambda who: f"{clean(who)} <{re.sub(r'[^a-z0-9]+', '-', clean(who).lower()).strip('-') or 'somebody'}@this-pc>".encode()
-        c.tree, c.parents, c.author, c.committer = tree, parents, name(who), name(accepted_by or who)
-        c.author_time = c.commit_time = now
-        c.author_timezone = c.commit_timezone = 0
-        lines = [clean(did), ""] + [f"{k}: {clean(v)}" for k, v in dict(Why=why, Expects=json.dumps(expects) if expects else "", **(notes or {})).items() if v]
-        c.encoding, c.message = b"UTF-8", "\n".join(lines).strip().encode() + b"\n"
-        self.repo.object_store.add_object(c)
-        return c.id
+    def commit(self, whole, parents, who, did, why="", expects=None, accepted_by=None, when=None, checked=""):
+        clean = lambda s: re.sub(r"\s+", " ", str(s)).strip()
+        now = int((pd.Timestamp(when) if when is not None else pd.Timestamp.now()).timestamp())
+        return self.store.add_facts(dict(whole=whole, parents=parents, who=clean(who), accepted_by=clean(accepted_by or ""), when=now, did=clean(did), why=clean(why), expects=expects, checked=clean(checked)))
 
     def put(self, tables, who, did, why="", expects=None, when=None):
         """The plan as it is from now on, such as after a run. Returns the version, or None if nothing is different."""
-        tree = self.keep(tables)
+        whole = self.keep(tables)
         while True:
-            head = self.repo.refs[PLAN] if PLAN in self.repo.refs else None
-            if head and self.repo.object_store[head].tree == tree:
+            head = self.store.at(PLAN)
+            if head and self.store.facts(head)["whole"] == whole:
                 return None
-            new = self.commit(tree, [head] if head else [], who, did, why, expects, when=when)
-            if self.move(PLAN, head, new):
-                return new.decode()
+            new = self.commit(whole, [head] if head else [], who, did, why, expects, when=when)
+            if self.store.move(PLAN, head, new):
+                return new
 
-    def move(self, ref, old, new):
-        """Points a branch to a new version, but only if nobody else did in the meantime."""
-        while True:
-            try:
-                return self.repo.refs.set_if_equals(ref, old, new) if old else self.repo.refs.add_if_new(ref, new)
-            except FileLocked as busy:                                                      # another brain is writing at this very moment
-                lock = Path(busy.args[1].decode())
-                try:
-                    if time.time() - lock.stat().st_mtime > STUCK:                          # it was stopped while it did
-                        lock.unlink()
-                except FileNotFoundError:
-                    pass
-                time.sleep(.001 + .01 * np.random.random())
-
-    def propose(self, name, change, who, did, why="", expects=None, when=None, start="plan"):
+    def propose(self, name, change, who, did, why="", expects=None, when=None, start=PLAN):
         """A branch with one change in it. `change` is a function that gets the tables and returns the new ones, or a table with the columns
         table, column, after and those of the index. More changes can be put on the same branch."""
-        ref = branch(name)
-        head = self.repo.refs[ref] if ref in self.repo.refs else None
+        head = self.store.at(branch(name))
         base = head or self.find(start)
         tables = self.get(base)
         tables = change(tables) if callable(change) else changed(tables, change)
         new = self.commit(self.keep(tables), [base], who, did, why, expects, when=when)
-        if not self.move(ref, head, new):
+        if not self.store.move(branch(name), head, new):
             raise RuntimeError(f"Somebody else is working on {name}")
-        return new.decode()
+        return new
 
     def proposals(self):
-        return sorted(r.removeprefix(BRANCH).decode() for r in self.repo.refs.allkeys() if r.startswith(BRANCH))
+        return [b.removeprefix(BRANCH) for b in self.store.branches() if b.startswith(BRANCH)]
 
     def split_off(self, a, b):
         """The last version that two versions have in common."""
-        parents = lambda s: self.repo.object_store[s].parents
         a, b = self.find(a), self.find(b)
         ours, todo = set(), [a]
         while todo:
             s = todo.pop()
             if s not in ours:
                 ours.add(s)
-                todo += parents(s)
+                todo += self.parents(s)
         todo, seen = [b], set()
         while todo:                                                                         # the nearest first
             s = todo.pop(0)
@@ -202,14 +159,14 @@ class Versions:
                 return s
             if s not in seen:
                 seen.add(s)
-                todo += parents(s)
+                todo += self.parents(s)
 
     def accept(self, name, who, checked="", when=None, keep_branch=False):
         """Makes a proposal part of the plan. What else changed since it was made stays as it is. Raises a Clash, and changes nothing, if both want something else for the same number."""
         head = self.find(name)
-        top = self.repo.object_store[head]
+        said = self.said(head)
         while True:
-            now = self.repo.refs[PLAN]
+            now = self.store.at(PLAN)
             base = self.split_off(now, head)
             mine = self.changes(base, head)
             theirs = self.changes(base, now)
@@ -218,79 +175,74 @@ class Versions:
                 both = both[~same(both["after"], both["after now"])]
                 if len(both):
                     raise Clash(both.drop(columns=["before now"]))
-            tree = self.keep(changed(self.get(now), mine)) if now != base else top.tree
-            text = top.message.decode().split("\n", 2)
-            said = self.said(head)
-            new = self.commit(tree, [now, head], said["who"], text[0], said["why"], said["expects"], accepted_by=who, when=when, notes=dict(Checked=checked))
-            if self.move(PLAN, now, new):
-                if not keep_branch and branch(name) in self.repo.refs:
-                    self.repo.refs.remove_if_equals(branch(name), head)
-                return new.decode()
+            whole = self.keep(changed(self.get(now), mine)) if now != base else self.store.facts(head)["whole"]
+            new = self.commit(whole, [now, head], said["who"], said["did"], said["why"], said["expects"], accepted_by=who, when=when, checked=checked)
+            if self.store.move(PLAN, now, new):
+                if not keep_branch:
+                    self.store.move(branch(name), head, None)
+                return new
 
     def turn_down(self, name, who, why, when=None):
         """A proposal that is not taken. It stays to be read, so that nobody makes the same one again without knowing."""
-        head, ref = self.find(name), branch(name)
-        new = self.commit(self.repo.object_store[head].tree, [head], who, "turned down", why, when=when)
-        self.repo.refs[ref] = new
-        return new.decode()
+        head = self.find(name)
+        new = self.commit(self.store.facts(head)["whole"], [head], who, "turned down", why, when=when)
+        if not self.store.move(branch(name), head, new):
+            raise RuntimeError(f"Somebody else is working on {name}")
+        return new
 
     def back(self, to, who, why="", when=None):
         """The plan as it was at an earlier version. That is a new version too, so nothing is lost."""
         old = self.find(to)
         while True:
-            now = self.repo.refs[PLAN]
-            new = self.commit(self.repo.object_store[old].tree, [now], who, f"back to {self.said(old)['did']}", why, when=when, notes=dict(Version=old.decode()[:8]))
-            if self.move(PLAN, now, new):
-                return new.decode()
+            now = self.store.at(PLAN)
+            new = self.commit(self.store.facts(old)["whole"], [now], who, f"back to {self.said(old)['did']}", why, when=when)
+            if self.store.move(PLAN, now, new):
+                return new
 
     def undo(self, version, who, why="", when=None):
         """Takes one change out again, and leaves everything that came after it."""
-        c = self.repo.object_store[self.find(version)]
-        out = self.changes(c.id, c.parents[0])                                              # the change the other way round
+        s = self.find(version)
+        out = self.changes(s, self.parents(s)[0])                                           # the change the other way round
         while True:
-            now = self.repo.refs[PLAN]
-            since = self.changes(c.id, now)
+            now = self.store.at(PLAN)
+            since = self.changes(s, now)
             both = out.merge(since, on=["table", "key", "column"], suffixes=("", " now")) if len(since) else out[:0]
             if len(both) and not same(both["after"], both["after now"]).all():
                 raise Clash(both[~same(both["after"], both["after now"])])
-            new = self.commit(self.keep(changed(self.get(now), out)), [now], who, f"take back: {self.said(c.id)['did']}", why, when=when, notes=dict(Version=c.id.decode()[:8]))
-            if self.move(PLAN, now, new):
-                return new.decode()
+            new = self.commit(self.keep(changed(self.get(now), out)), [now], who, f"take back: {self.said(s)['did']}", why, when=when)
+            if self.store.move(PLAN, now, new):
+                return new
 
     # Reading
 
     def said(self, version):
         """Who made a version, when, what they did and why, and what they expected."""
-        c = self.repo.object_store[self.find(version)]
-        did, *more = c.message.decode().strip().split("\n")
-        notes = dict(line.split(": ", 1) for line in more if ": " in line)
-        name = lambda who: who.decode().split(" <")[0]
-        return dict(version=c.id.decode()[:8], when=pd.Timestamp(c.author_time, unit="s"), who=name(c.author), did=did, why=notes.get("Why", ""), expects=json.loads(notes["Expects"]) if "Expects" in notes else None,
-                    accepted_by=name(c.committer) if c.committer != c.author else "", checked=notes.get("Checked", ""), came=self.came(c.id))
+        s = self.find(version)
+        kept = self.store.facts(s)
+        return dict(version=s[:8], when=pd.Timestamp(kept["when"], unit="s"), **{k: kept[k] for k in ("who", "did", "why", "expects", "accepted_by", "checked")}, came=self.store.noted(s))
 
     def line(self, version="plan"):
         """The versions of the plan itself, the newest first. What happened on a branch is not in it."""
         s = self.find(version)
         while s:
             yield s
-            parents = self.repo.object_store[s].parents
-            s = parents[0] if parents else None
+            s = next(iter(self.parents(s)), None)
 
     def log(self, version="plan"):
         return pd.DataFrame([self.said(s) for s in self.line(version)])
 
     def history(self):
         """Each version of the plan, and each proposal with what became of it. The newest first. `state` is plan, change (somebody changed the plan), open or turned down."""
-        out, store = [], self.repo.object_store
+        out = []
         for s in self.line():
-            parents, said = store[s].parents, self.said(s)
-            made = pd.Timestamp(store[parents[1]].author_time, unit="s") if len(parents) > 1 else said["when"]
+            parents, said = self.parents(s), self.said(s)
+            made = self.said(parents[1])["when"] if len(parents) > 1 else said["when"]
             out.append(said | dict(state="change" if len(parents) > 1 else "plan", name="", full=s, made=made, answer=said["checked"], by=said["accepted_by"]))
         for name in self.proposals():
             s = self.find(name)
             last = self.said(s)
             no = last["did"] == "turned down"
-            s = store[s].parents[0] if no else s
+            s = self.parents(s)[0] if no else s
             said = self.said(s)
             out.append(said | dict(state="turned down" if no else "open", name=name, full=s, made=said["when"], answer=last["why"] if no else "", by=last["who"] if no else ""))
         order = {"open": 0, "turned down": 1, "change": 2, "plan": 3}
@@ -322,42 +274,29 @@ class Versions:
             files, about = self.parts(s)
             if table not in files:
                 break
-            here = files[table] if len(files[table]) < 2 else {n: v for n, v in files[table].items() if n == re.sub(r"[^\w.-]+", "_", key[0]).encode() + b".csv"}
+            here = files[table] if len(files[table]) < 2 else {n: v for n, v in files[table].items() if n == key[0]}
             if here != last:                                                                # this part is not the same as one version later
                 value = lookup(self.table(here.values(), about[table]), key, column) if here else None
                 if at is not None and not alike(value, now):
-                    return at.decode()[:8]
+                    return at[:8]
                 now, last = value, here
             at = s
-        return at.decode()[:8] if at else None
+        return at[:8] if at else None
 
     # What came of it
 
     def came(self, version):
         """What was written down later about a version, if anything was."""
-        if OUTCOMES not in self.repo.refs:
-            return None
-        tree = self.repo.object_store[self.repo.object_store[self.repo.refs[OUTCOMES]].tree]
-        name = self.find(version)
-        return json.loads(self.repo.object_store[tree[name][1]].data) if name in tree else None
+        return self.store.noted(self.find(version))
 
-    def write_outcome(self, version, came, when=None):
+    def write_outcome(self, version, came):
         """What came of a version. It is kept next to it, as a version itself never changes."""
-        name = self.find(version)
-        while True:
-            old = self.repo.refs[OUTCOMES] if OUTCOMES in self.repo.refs else None
-            tree = self.repo.object_store[self.repo.object_store[old].tree].copy() if old else Tree()
-            blob = Blob.from_string(json.dumps(came).encode() + b"\n")
-            self.repo.object_store.add_object(blob)
-            tree.add(name, FILE, blob.id)
-            self.repo.object_store.add_object(tree)
-            if self.move(OUTCOMES, old, self.commit(tree.id, [old] if old else [], "Tracker", f"what came of {name.decode()[:8]}", when=when)):
-                return
+        self.store.note(self.find(version), came)
 
     def outcome(self, version, real, table, column, by=None):
         """How far off the numbers that a version changed were with the change, and how far they would have been without it. `real` holds what came, with the same index."""
-        c = self.repo.object_store[self.find(version)]
-        cells = self.changes(c.parents[0], c.id) if c.parents else None
+        s = self.find(version)
+        cells = self.changes(self.parents(s)[0], s) if self.parents(s) else None
         if cells is None or not len(cells):
             return None
         cells = cells[(cells.table == table) & (cells.column == column)].dropna(subset=["before", "after"])
@@ -454,7 +393,7 @@ def more_than_luck(gain, group):
     each = pd.Series(gain).groupby(group.to_numpy()).sum()
     if len(each) < 2:
         return True                                                                         # there is nothing to compare, so this cannot say no
-    return abs(each.mean()) > student.ppf(.975, len(each) - 1) * each.std() / len(each) ** .5
+    return abs(each.mean()) > unlikely(len(each)) * each.std() / len(each) ** .5
 
 
 # In words
