@@ -126,6 +126,10 @@ They noticed 78 of 80 changes, never told the same news twice, and were wrong 8 
 
 `python test_slicer.py --seeds 12 13 14 15`. A forecast that was wrong for one family in one region only was found in 20 of 20 companies, together with 40 of 40 other problems. When one number had moved and there was a group behind it, they named the right group 671 of 800 times, gave no answer 111 times, and were wrong 18 times.
 
+### Is it still so after a change?
+
+The forecasts of the brains were changed on 24 December 2026, after the tests above. So the tests were done again, on five companies that are not in the tests above (`--seeds 24`). The rules and the shipments came out as well as in the first table. The stock went the promised way 20 out of 20 times, no bad advice got through, 20 of 20 changes were noticed, and the right group was named 169 out of 200 times, with no answer 29 times. The forecast that the brains make themselves was better than with the version before in all five companies, by 0.1 to 1.9 points.
+
 ## Limits
 
 - **The companies are made up.** Real systems have exceptions, changes by hand and items that were set up wrong. How well this does on real files is not known yet.

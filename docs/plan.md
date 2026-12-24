@@ -123,7 +123,7 @@ It works in the style of git, but on numbers instead of lines of text:
 | blame | Who changed this number last, and why |
 | not in git | What came of it |
 
-It is a normal git folder on your PC, so other git programs can open it, and nothing is sent anywhere. In the tests, eight brains wrote in it at the same time and no change was lost. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
+It is a normal git folder on your PC, so other git programs can open it, and nothing is sent anywhere. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
 
 To see it, run the example in [experiments/drp](../experiments/drp), open the page that it makes, and look for the line with the changes you said yes to. It opens the whole history, with what was expected of each change and what came of it.
 
