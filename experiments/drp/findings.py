@@ -55,19 +55,24 @@ class Findings:
         self.why = reasons(past.stock.mean(axis=1) / self.size, facts, self.item)
         self.advice, self.total = review(self.learned, past, recommend(self.learned, past, self.different), self.labels, goal)
 
+    def news(self, before):
+        """The rows about which there is news, so that it is no surprise if the brains now expect something else."""
+        out, lately = np.zeros(len(self.past.things), bool), before.date - pd.Timedelta(weeks=8)
+        for m in self.moved:
+            out[m.rows] |= m.open
+        for d in self.different["forecast"]:                                                # a forecast that began or stopped to be wrong
+            out[d.rows] |= self.past.dates[d.first] >= lately or not d.open and self.past.dates[d.last] >= lately
+        return out
+
     def wait(self, before, limits=None):
-        """What is expected now, next to what was expected last time for the same weeks. If it moved too far and nothing explains it, the old number stays until a person has looked."""
+        """What is expected now, next to what was expected last time for the same weeks. If it moved too far and there is no news about it, the old number stays until a person has looked."""
         then, guess, dates = before.ahead[before.ahead.about == "sold"], self.guesses[self.best], self.learned.sheet.dates
         both = [i for i in range(guess.shape[1]) if dates[i] in set(then.date)]
         if not both:
             return []
         old = then[then.date.isin(dates[both])].groupby(before.names).value.sum().reindex(pd.MultiIndex.from_frame(self.past.things)).to_numpy()
-        new, known = guess[:, both].sum(axis=1), np.isnan(old)
-        for m in self.moved:
-            known[m.rows] |= m.open
-        for d in self.different["forecast"]:                                                # a lean that began or ended since then is a reason too
-            known[d.rows] |= self.past.dates[d.first] >= before.date - pd.Timedelta(weeks=8) or not d.open and self.past.dates[d.last] >= before.date - pd.Timedelta(weeks=8)
-        found = too_far(np.where(np.isnan(old), new, old), new, self.labels, known, limits)
+        new, unknown = guess[:, both].sum(axis=1), np.isnan(old)
+        found = too_far(np.where(unknown, new, old), new, self.labels, unknown | self.news(before), limits)
         for _, _, change, rows in found:
             guess[rows] /= 1 + change
         return found

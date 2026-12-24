@@ -33,7 +33,10 @@ LIMITS = {"missing": (.1, "a file waits if this share of the lines of the newest
           "sure": (.9, "the brains do something by themselves only if they are at least this sure"),
           "expect": (.25, "what is expected waits if it moved by more than this since last time, and nothing happened that explains it")}
 RECENT = 4                                              # corrections in the last few weeks are normal
-USUAL = 8                                               # dates that say what is usual
+USUAL, YEAR = 8, 56                                     # weeks that say what is usual, and weeks in which everything that comes back every year has happened once
+
+
+NOTHING = -10                                           # so much less than usual, as a logarithm, that there is nothing left
 
 
 @dataclass(frozen=True)
@@ -73,12 +76,11 @@ class Gate:
     def __init__(self, files, good=None, limits=None, accepted=()):
         self.limits = {k: v for k, (v, _) in LIMITS.items()} | (limits or {})
         self.files, self.good, self.checks = dict(files), dict(good or {}), []
-        self.tables = {t.name: t for t in read(self.files)[0]}
-        self.before = {t.name: t for t in read(self.good)[0]} if self.good else {}
+        (tables, self.today), (before, self.then) = read(self.files), read(self.good) if self.good else ([], None)
+        self.tables, self.before = {t.name: t for t in tables}, {t.name: t for t in before}
         self.known = {name for name, raw in self.files.items() if fingerprint(raw) in accepted}
+        self.days = int(np.clip((self.today - self.then).days, 1, 7)) if self.good else 7                  # what is new is looked at in pieces of this many days
         self.names_of_columns()
-        moved = [self.newest(t) > self.newest(self.before[n]) for n, t in self.tables.items() if n in self.before and self.when(t) and self.when(self.before[n])]
-        self.time_moved = any(moved)
         for name in self.before:
             if name not in self.tables:
                 self.say(name, "held", "missing", "it is not there, and last time it was")
@@ -120,14 +122,21 @@ class Gate:
     def numbers(t):
         return [c for c in t.columns("amount", "level", "fixed", "ahead") if pd.api.types.is_numeric_dtype(t.rows[c])]
 
-    @staticmethod
-    def looking_ahead(t):
-        return bool(t.columns("ahead"))
+    def looking_ahead(self, t):
+        return bool(t.columns("ahead")) or self.newest(t) > self.today + pd.Timedelta(days=max(t.step or 0, 7))
 
-    def periods(self, t):
-        """The date of each line. Things that start on any day are put together by week."""
+    @staticmethod
+    def regular(t):
+        return t.shape != "events" and bool(t.step)
+
+    def back(self, t):
+        """How many pieces of time ago each line is: 0 for the newest week, 1 for the week before that. A piece is a month if the file goes by month."""
         dates = t.rows[self.when(t)]
-        return dates - pd.to_timedelta(dates.dt.dayofweek, "D") if t.shape == "events" or not t.step else dates
+        if self.regular(t) and t.step >= 25:
+            months = 12 * dates.dt.year + dates.dt.month
+            return (months.max() - months).fillna(-1).astype(int)
+        last = dates.max() if self.regular(t) else max(dates.max(), self.today)
+        return ((last - dates).dt.days // max(self.days, t.step or 0)).fillna(-1).astype(int)
 
     # Are all columns there?
 
@@ -162,18 +171,14 @@ class Gate:
     # Files with dates
 
     def dated(self, name, t):
-        old, when = self.before.get(name), self.when(t)
+        old = self.before.get(name)
         if old is not None and not self.when(old):
             return
         for c in self.numbers(old) if old is not None else []:
             if c in t.rows and c not in self.numbers(t):
                 self.say(name, "held", "text", f"“{c}” held numbers, and now it is text")
                 return
-        if old is not None and self.newest(t) < self.newest(old):
-            self.say(name, "held", "old", f"it ends on {self.newest(t):%d %b %Y}, and the last one went on until {self.newest(old):%d %b %Y}")
-            return
-        if old is not None and self.time_moved and self.newest(t) == self.newest(old):
-            self.say(name, "held", "old", "the other files are new, and this one is the same as last time")
+        if old is not None and self.too_old(name, t, old):
             return
         t = self.twice(name, t, old)
         if t is None:
@@ -182,35 +187,57 @@ class Gate:
             if old is not None:
                 self.who_is_gone(name, t, old)
             return
-        period = self.periods(t)
-        dates = pd.DatetimeIndex(np.sort(period.dropna().unique()))
-        new = [d for d in dates if old is not None and d > self.periods(old).max()] or [dates[-1]]
-        if t.shape == "events" or not t.step:                   # the week that is not over yet says nothing
-            new = [d for d in new if d + pd.Timedelta(days=7) <= dates[-1] + pd.Timedelta(days=7) and d < dates[-1]] or []
-        for d in new[-3:]:
-            if self.held(name):
-                return
-            self.complete(name, t, period, dates, d)
-            self.units(name, t, period, dates, d)
-            self.copied(name, t, period, dates, d)
+        back = self.back(t)
+        new = 1
+        if old is not None:
+            moved = self.newest(t) - self.newest(old) if self.regular(t) else self.today - self.then
+            new = int(np.clip(np.ceil(moved.days / max(self.days, t.step or 0)), 0, 4))
+        for check in (self.complete, self.units, self.copied) if new else ():
+            if not self.held(name):
+                check(name, t, back, new)
         if old is not None and not self.held(name):
             self.past(name, t, old)
 
+    def too_old(self, name, t, old):
+        """Is it the file of last time, while the others moved on? Each file has its own rhythm: a plan for the year stays the same for months."""
+        dates = np.sort(old.rows[self.when(old)].dropna().unique())
+        gaps = np.diff(dates) / np.timedelta64(1, "D")
+        usual = max(t.step or 0, gaps.max() if len(gaps) else 0)
+        if self.newest(t) < self.newest(old) - pd.Timedelta(days=0 if self.regular(t) else usual):
+            self.say(name, "held", "old", f"it ends on {self.newest(t):%d %b %Y}, and the last one went on until {self.newest(old):%d %b %Y}")
+            return True
+        if self.looking_ahead(old):                             # a plan that began where the past ended has to begin later now
+            begins, began = (x.rows[self.when(x)].min() for x in (t, old))
+            late = began >= self.then - pd.Timedelta(days=old.step or 7) and begins == began and (self.today - self.then).days >= (old.step or 7)
+        else:                                                   # how much longer than last time nothing new came, against the longest time that nothing came before
+            longer = ((self.today - self.newest(t)) - (self.then - self.newest(old))).days
+            late = longer >= .9 * usual if len(gaps) and gaps.min() > .85 * usual else longer > usual
+        if late:
+            self.say(name, "held", "old", "the other files are new, and this one is still the one of last time")
+        return late
+
     def twice(self, name, t, old):
-        keys = t.columns("thing", "when")
-        if t.shape == "events" or not t.step:
-            keys = list(t.rows)
-        double = t.rows.duplicated(keys)
+        """Lines that are in there twice. If the same thing really can happen twice on one day, only a day that is there twice as a whole is a mistake."""
+        raw = self.files[name]
+        keys = t.columns("thing", "when") if self.regular(t) else list(t.rows)
         usual = old.rows.duplicated(keys).mean() if old is not None and set(keys) <= set(old.rows) else 0
-        if double.mean() <= usual + .002:
+        double = t.rows.duplicated(keys)
+        if double.mean() <= usual + .002 and not (double & (self.back(t) == 0)).sum() > max(.1 * (self.back(t) == 0).sum(), 2):
             return t
-        exact = self.files[name].duplicated()
-        if exact.sum() >= .95 * double.sum():
-            self.say(name, "put right", "twice", f"{exact.sum():,} lines were in there twice")
-            self.files[name] = self.files[name][~exact].reset_index(drop=True)
-            again = {x.name: x for x in read(self.files)[0]}.get(name)
-            self.tables[name] = again
-            return again
+        line = pd.Series(pd.factorize(pd.MultiIndex.from_frame(raw.astype(str)))[0], raw.index)
+        times, nth = line.map(line.value_counts()), line.groupby(line).cumcount()
+        if self.regular(t):
+            extra = nth > 0
+        elif len(raw) == len(t.rows):
+            whole = (times % 2 == 0).groupby(t.rows[self.when(t)].dt.normalize().to_numpy()).transform("all")
+            extra = whole & (nth >= times / 2)
+        else:
+            extra = nth < 0
+        if extra.sum() >= max(.9 * (double.sum() - usual * len(t.rows)), 1 if self.regular(t) else 3):
+            self.say(name, "put right", "twice", f"{extra.sum():,} lines were in there twice" if extra.sum() > 1 else "one line was in there twice")
+            self.files[name] = raw[~extra].reset_index(drop=True)
+            self.tables[name] = {x.name: x for x in read(self.files)[0]}.get(name)
+            return self.tables[name]
         self.say(name, "held", "twice", f"{double.sum():,} lines are in there twice, with different numbers")
         return None
 
@@ -225,83 +252,104 @@ class Gate:
                 self.say(name, "held", "not complete", f"{len(gone)} of {was.nunique()} names in “{c}” are not there: {some(gone)}")
                 return
 
-    def complete(self, name, t, period, dates, d):
-        count = period.value_counts().reindex(dates[dates <= d]).fillna(0).sort_index()
-        before = count.iloc[:-1]
-        if len(before) < USUAL or count.iloc[-1] >= (1 - self.limits["missing"]) * before.iloc[-USUAL:].median() or count.iloc[-1] >= .97 * before.iloc[-26:].min():
-            return
-        lines, words = t.rows[period == d], ""
-        for c in t.columns("thing"):
-            seen = pd.crosstab(t.rows[c], period).reindex(columns=before.index[-USUAL:]).fillna(0)
-            always = set(seen.index[(seen > 0).sum(axis=1) >= USUAL - 1])
-            gone = always - set(lines[c])
-            if always and len(gone) and len(gone) < len(always) and (not words or len(always) < fewest):
-                fewest = len(always)
-                here = set(seen.index[(seen > 0).any(axis=1)]) - gone
-                if lines[c].isin(here).all() and len(gone) >= .5 * (1 - count.iloc[-1] / before.iloc[-USUAL:].median()) * len(always):
-                    words = f". {len(gone)} of {len(always)} in “{c}” are not there: {some(gone)}"
-        self.say(name, "held", "not complete", f"there are {int(count.iloc[-1]):,} lines for {d:%d %b %Y}, and usually about {int(before.iloc[-USUAL:].median()):,}{words}")
-
-    def units(self, name, t, period, dates, d):
-        """Everything at once, or everything of one place, is many times what it always was."""
-        before = dates[dates < d][-26:]
+    def complete(self, name, t, back, new):
+        """Fewer lines than there ever were, or names that were always there and are gone together."""
+        count = back[back >= 0].value_counts().reindex(range(max(back.max(), 1))).fillna(0)                  # without the oldest piece, which may have begun halfway
+        before = count[new:new + YEAR]
         if len(before) < USUAL:
             return
-        sides = [None] + [c for c in t.columns("thing") if 2 <= t.rows[c].nunique() <= 60]
+        usual, side = before[:USUAL].median(), [c for c in t.columns("thing") if t.rows[c].nunique() >= 2]
+        for d in range(new):
+            few, words = count[d] < (1 - self.limits["missing"]) * usual and count[d] < .97 * before.min(), ""
+            for c in sorted(side, key=lambda c: t.rows[c].nunique()):
+                seen = pd.crosstab(t.rows[c], back).reindex(columns=before.index, fill_value=0) > 0
+                absent = (~seen).mean(axis=1)
+                always = seen.index[absent < .2]
+                gone = always.difference(t.rows.loc[back == d, c].dropna().unique())
+                chance = np.log(((~seen).sum(axis=1)[gone] + .5) / (len(before) + 1)).sum()                 # how likely is it that all of them just had nothing?
+                most = (~seen.loc[always]).sum().max()                                                      # and how many of them had nothing in the worst week so far?
+                if len(gone) >= max(self.limits["missing"] * len(always), 1 if few else 2) and len(gone) < len(always) and (few or chance < np.log(.001) and len(gone) > 1.3 * most):
+                    words = f"{len(gone)} of {len(always)} in “{c}” are not there: {some(gone)}"
+                    break
+            if few or words:
+                date = t.rows.loc[back == d, self.when(t)].max()
+                lines = f"there are {int(count[d]):,} lines for the {'month' if self.regular(t) and t.step >= 25 else 'days'} up to {date:%d %b %Y}, and usually about {int(usual):,}" if few and pd.notna(date) else "there is nothing new" if few else ""
+                self.say(name, "held", "not complete", ". ".join(x for x in (lines, words) if x))
+                return
+
+    def units(self, name, t, back, new):
+        """Everything at once, or everything of one place, is many times what it always was."""
+        pieces = range(new, back.max())
+        if len(pieces) < USUAL:
+            return
         for n in self.numbers(t):
-            for side in sides:
+            for side in [None] + [c for c in t.columns("thing") if 2 <= t.rows[c].nunique() <= 60]:
                 group = pd.Series("everything", t.rows.index) if side is None else t.rows[side].astype(str)
-                total = t.rows[n].groupby([group, period]).sum().unstack().reindex(columns=before.append(pd.DatetimeIndex([d])))
-                usual = total[before].T.rolling(USUAL, min_periods=USUAL // 2).median().shift(1).T
-                was = np.log(total[before].where(total[before] > 0) / usual.where(usual > 0))
-                now = np.log(total[d].where(total[d] > 0) / total[before[-USUAL:]].median(axis=1).where(lambda x: x > 0))
-                far = np.maximum(np.log(self.limits["jump"]), 1.5 * was.abs().max(axis=1))
-                for who in now.index[now.abs() > far]:
-                    lines = ((group == who) & (period == d)).sum()
-                    if side is not None and (lines < 5 or lines < 10 and abs(now[who]) < far[who] + np.log(2)):             # one thing that sells more is news, and not a mistake in the file
-                        continue
-                    self.say(name, "held", "units", f"“{n}” is {self.times(now[who])} what it usually is" + ("" if side is None else f", for everything of {who}") + f", on {d:%d %b %Y}")
-                    return
+                mean = t.rows[n].abs().groupby([group, back]).mean().unstack().reindex(columns=range(new + len(pieces)))
+                mean = np.log(mean.clip(lower=1e-9))                                                    # nothing at all is very far away, and if that happened before, it can happen again
+                usual = mean.iloc[:, ::-1].T.rolling(USUAL, min_periods=USUAL // 2).median().shift(1).T.iloc[:, ::-1]                      # of the pieces before each one
+                was = (mean - usual)[pieces]
+                known = was.notna().sum(axis=1) >= USUAL
+                up, down = (np.maximum(np.log(self.limits["jump"]), 1.5 * (sign * was).max(axis=1)).where(known) for sign in (1, -1))
+                for d in range(new):
+                    now = mean[d] - mean[pieces[:USUAL]].median(axis=1)
+                    for who in now.index[(now > up) | (-now > down)]:
+                        lines, far = ((group == who) & (back == d)).sum(), up[who] if now[who] > 0 else down[who]
+                        if side is not None and (lines < 5 or lines < 10 and abs(now[who]) < far + np.log(2) or lines < 20 and now[who] < NOTHING):             # one thing that sells more, or stops, is news, and not a mistake in the file
+                            continue
+                        self.say(name, "held", "units", f"“{n}” is {'nothing' if now[who] < NOTHING else self.times(now[who]) + ' what it usually is'}" + ("" if side is None else f", for everything of {who}") + f", in the days up to {t.rows.loc[back == d, self.when(t)].max():%d %b %Y}")
+                        return
 
     @staticmethod
     def times(log):
         return f"{np.exp(log):.0f} times" if log > 0 else f"{np.exp(-log):.0f} times less than"
 
-    def copied(self, name, t, period, dates, d):
-        """The newest numbers are the ones of the date before, for nearly everything."""
-        things = t.columns("thing")
-        if t.shape == "events" or not t.step or not things or len(dates[dates < d]) < USUAL:
+    def copied(self, name, t, back, new):
+        """The newest numbers are the ones of the time before, one by one. How likely is that, going by how often a number stays the same?"""
+        if not self.regular(t):
             return
+        things, at = t.columns("thing"), pd.factorize(t.rows[self.when(t)], sort=True)[0]
         for n in t.columns("amount", "level"):
-            wide = t.rows.assign(period=period).pivot_table(n, "period", things, "sum").sort_index()
-            wide = wide[wide.index <= d].iloc[-USUAL - 1:]
-            some_ = (wide > 0) & (wide.shift(1) > 0)
-            same = ((wide == wide.shift(1)) & some_).sum(axis=1) / some_.sum(axis=1).clip(lower=1)
-            if some_.iloc[-1].sum() >= 10 and same.iloc[-1] > .9 and same.iloc[1:-1].median() < .5:
-                self.say(name, "held", "copied", f"“{n}” is the same as on the date before for {100 * same.iloc[-1]:.0f}% of the lines")
-                return
+            x = pd.Series(t.rows[n].to_numpy(float), pd.MultiIndex.from_arrays([at, *[t.rows[c].astype(str) for c in things]]))
+            for d in range(new):
+                step = len(np.unique(at[back == d]))
+                earlier = x[~x.index.duplicated()].reindex(pd.MultiIndex.from_arrays([at - step, *[t.rows[c].astype(str) for c in things]])).to_numpy()
+                both, same = (x.to_numpy() != 0) & (earlier != 0) & np.isfinite(x.to_numpy() + earlier), x.to_numpy() == earlier
+                here, there = both & (back == d).to_numpy(), both & (back >= new).to_numpy()
+                often = ((same & there).sum() + 1) / (there.sum() + 2)
+                if here.sum() >= 3 and (same & here).sum() > .9 * here.sum() and here.sum() * np.log(often) < np.log(1e-4):
+                    self.say(name, "held", "copied", f"“{n}” is the same as the time before on {100 * (same & here).sum() / here.sum():.0f}% of the new lines")
+                    return
 
     def past(self, name, t, old):
         """The numbers of dates that were over long ago."""
-        a, b = old, t
-        closed = np.sort(self.periods(a).dropna().unique())[:-RECENT]
-        if len(closed) < 3:
+        def periods(x):                                         # what can start on any day is put together by week
+            dates = x.rows[self.when(x)].dt.normalize()
+            return dates if self.regular(old) else dates - pd.to_timedelta(dates.dt.dayofweek, "D")
+        first, last = max(periods(old).min(), periods(t).min()), periods(old).max() - pd.Timedelta(days=RECENT * max(old.step or 0, 7))
+        if not first < last:
             return
-        first = max(self.periods(a).min(), self.periods(b).min())
-        keys = [c for c in a.columns("thing") if c in b.rows]
-        for n in [c for c in self.numbers(a) if c in b.rows and c in self.numbers(b)] or [None]:
+        keys = [c for c in old.columns("thing") if c in t.rows]
+        for n in [None] + [c for c in self.numbers(old) if c in t.rows and c in self.numbers(t)]:
             sums = []
-            for x in (a, b):
-                p = self.periods(x)
-                on = (p >= first) & (p <= closed[-1])
+            for x in (old, t):
+                p = periods(x)
+                on = (p >= first) & (p <= last)
                 values = x.rows.loc[on, n] if n else pd.Series(1., x.rows.index[on])
                 sums.append(values.groupby([p[on], *[x.rows.loc[on, k].astype(str) for k in keys]]).sum())
             was, now = sums[0].align(sums[1], fill_value=0)
             size, moved = was.abs().sum(), (now - was).abs()
+            dates = lambda x: 100 * (x.groupby(level=0).sum() > 1e-9 * size).mean()
             if size and moved.sum() / size > self.limits["past"]:
-                share = 1 - (moved.groupby(level=0).sum() <= 1e-9 * size).mean()
-                self.say(name, "held", "the past", f"the past is not the same as last time: “{n or 'lines'}” moved by {100 * moved.sum() / size:.0f}%, on {100 * share:.0f}% of the dates")
+                what = f"“{n}” moved by {100 * moved.sum() / size:.0f}%" if n else f"{100 * moved.sum() / size:.0f}% of the lines are other ones"
+                self.say(name, "held", "the past", f"the past is not the same as last time: {what}, on {dates(moved):.0f}% of the dates")
                 return
+            for k in [k for k in keys if n and t.rows[k].nunique() <= 60]:              # or only that of one thing or place, all of the time
+                part = moved.groupby(level=k).sum() / was.abs().groupby(level=k).sum().clip(lower=1e-9)
+                for who in part.index[part > 5 * self.limits["past"]]:
+                    if dates(moved.xs(who, level=k)) > 50:
+                        self.say(name, "held", "the past", f"the past of {who} is not the same as last time: “{n}” moved by {100 * part[who]:.0f}%")
+                        return
 
     # Lists
 

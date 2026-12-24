@@ -162,8 +162,17 @@ def clean(job):
     return job, [(r.file, r.about, r.column, str(r.value), str(r.better), r.why) for r in d.itertuples()]
 
 
+def by_row(learned):
+    """How many numbers of each row of the plan the brains get exactly right when they write it again, and how many there are."""
+    mine, until, week, right, total = learned.plan(), learned.until(), np.arange(len(learned.sheet.dates)), 0, 0
+    for name, real, last in (("arrive", learned.arrivals(), until), ("ship", learned.sheet.x[learned.ship], until - learned.weeks), ("left", learned.sheet.x[learned.balance.left], until)):
+        use = ((mine[name] > 0) | (real > 0)) & (week < last[:, None])
+        right, total = right + (use & (np.abs(mine[name] - real) <= .5)).sum(axis=1), total + use.sum(axis=1)
+    return right, total
+
+
 def everything(files, company):
-    """Runs all that the brains do, and says how well it went."""
+    """Runs all that the brains do, and says how well it went, for all of it and for each item in each store."""
     kept = company.system.times[0]
     tables, today = read(files)
     data, learned = Data(tables, today), learn(tables)
@@ -188,19 +197,37 @@ def everything(files, company):
     real, wanted = (np.array([w["stock"] for w in company.past[kept:kept + n]]).T[mine], company.wanted[mine][:, kept:kept + n])
     out["miss"] = float(np.abs(guesses[best][use][:, :n].sum(axis=1) - wanted.sum(axis=1)).sum() / wanted.sum())
     out["stock"] = float(np.abs(after.stock[use][:, n - 1] - real[:, -1]).sum() / real[:, -1].sum())
+    right, total = by_row(learned)
+    rows = learned.rules["sells"][0][use]
+    out["rows"] = pd.DataFrame(dict(item=item[use], place=place[use], guess=guesses[best][use][:, :n].sum(axis=1), wanted=wanted.sum(axis=1), expected=after.stock[use][:, n - 1], stock=real[:, -1], right=right[rows], total=total[rows])).round(2).to_dict("list")
     return out
 
 
+def marks_for(out, mine):
+    """How well it went for some of the rows. `mine` are pairs of an item and a store, where None stands for all of them."""
+    if "rows" not in out:
+        return dict(plan=np.nan, miss=np.nan, stock=np.nan)
+    r = pd.DataFrame(out["rows"])
+    r = r[np.any([((r["item"] == i) | (i is None)) & ((r["place"] == p) | (p is None)) for i, p in mine], axis=0)]
+    return dict(plan=r.right.sum() / max(r.total.sum(), 1), miss=(r.guess - r.wanted).abs().sum() / r.wanted.sum(), stock=(r.expected - r.stock).abs().sum() / r.stock.sum())
+
+
 def harm(job):
-    name, seed, kind = job
+    """A few mistakes of one kind. What do they do to the items and stores that they are about, if nobody looks and if somebody does?"""
+    name, seed = job
     company, files = company_files(name, seed)
-    if kind != "none":
-        if spoil(files, kind, np.random.default_rng([seed, 43]), set()) is None:
-            return job, None
-    out = dict(damaged=everything(text(files), company))
-    if kind != "none":
-        out["checked"] = everything(doubt(text(files))[0], company)
-    return job, out
+    fine, out = everything(text(files), company), []
+    for kind in KINDS:
+        damaged, used, planted, rng = {k: t.copy() for k, t in files.items()}, set(), [], np.random.default_rng([seed, 43])
+        for _ in range(1 if KINDS[kind] == "places" else 3):
+            if done := spoil(damaged, kind, rng, used):
+                planted.append(done)
+        if not planted:
+            continue
+        mine = [tuple(p["who"].split(", ")) if p["file"] == "settings" else (None, p["who"]) if p["file"] == "places" else (p["who"], None) for p in planted]
+        for how, some in (("as it should be", fine), ("nobody looks", everything(text(damaged), company)), ("looked at", everything(doubt(text(damaged))[0], company))):
+            out.append(dict(system=name, seed=seed, kind=kind, how=how, families=some["families"], late=some["late"], **{f"all {k}": some[k] for k in ("plan", "miss", "stock")}, **marks_for(some, mine)))
+    return out
 
 
 def main():
@@ -213,14 +240,14 @@ def main():
     args = parser.parse_args()
     with ProcessPoolExecutor(args.processes) as pool:
         if args.harm:
-            results = [r for r in pool.map(harm, [(n, s, k) for k in ["none", *KINDS] for s in args.seeds for n in args.systems]) if r[1]]
+            rows = pd.DataFrame([r for out in pool.map(harm, [(n, s) for s in args.seeds for n in args.systems]) for r in out])
             if args.save:
-                args.save.write_text(json.dumps(results))
-            rows = pd.DataFrame([dict(kind=k, how=how, **v) for (n, s, k), o in results for how, v in o.items()])
-            print(f"{'':36s}{'plan written again':^22s}{'wrong forecasts found':^24s}{'sales off by':^16s}{'stock off by':^16s}\n{'':36s}" + f"{'as is':>11s}{'checked':>9s}" * 4)
-            table = rows.groupby(["kind", "how"], sort=False)[["plan", "families", "miss", "stock"]].mean().unstack()
+                rows.to_json(args.save, orient="records")
+            print("For the items and stores that the mistakes are about\n")
+            print(f"{'':36s}{'plan written again, right':^34s}{'sales, off by':^34s}{'stock in 8 weeks, off by':^34s}\n{'':36s}" + f"{'should be':>12s}{'nobody looks':>13s}{'looked at':>9s}" * 3)
+            table = rows.groupby(["kind", "how"], sort=False)[["plan", "miss", "stock"]].mean().unstack()
             for kind, r in table.iterrows():
-                print(f"{kind if kind != 'none' else 'nothing is wrong':36s}" + "".join(f"{100 * r[(m, 'damaged')]:10.1f}%{'' if np.isnan(r.get((m, 'checked'), np.nan)) else format(100 * r[(m, 'checked')], '8.1f') + '%':>9s}" for m in ("plan", "families", "miss", "stock")))
+                print(f"{kind:36s}" + "".join(f"{100 * r[(m, 'as it should be')]:11.1f}%{100 * r[(m, 'nobody looks')]:12.1f}%{100 * r[(m, 'looked at')]:8.1f}%" for m in ("plan", "miss", "stock")))
             return
         results = list(pool.map(catch, [(n, s) for s in args.seeds for n in args.systems]))
         others = list(pool.map(clean, [(b, s) for s in args.seeds for b in BUSINESSES]))

@@ -362,6 +362,8 @@ def write_down(log, gate, f, before, limits):
         add("List checker", what, about, before=say(d.value), after=say(d.better), why=d.why, decides=may(d.part, d.sure, limits=limits))
     if before is None or before.used != f.best:
         add("Forecaster", "now uses" if before else "uses", {"given": "the forecast in the files", "corrected": "the forecast in the files, corrected", "their own": "its own forecast"}.get(f.best, "halfway between the forecast in the files and its own"), before=before.used if before else "", after=f.best, why="it was the closest on earlier weeks", decides="does it and tells you")
+    for _, who, change, _ in f.waiting:
+        add("Forecaster", "did not use", f"a new expectation for {lower(str(who))}", before="100%", after=f"{100 * (1 + change):.0f}%", why="it moved that far since last time, and nothing happened that explains it", decides="asks you first")
     for a in getattr(f, "advice", ()):
         no = next((words for _, fine, words in a.checks if not fine), "")
         add("Reviewer", "turned down" if a.verdict == "no" else "let through", f"“{a.text}”", before=f"{a.gives[0]['stock']:.2f}", after=f"{a.gives[1]['stock']:.2f}", why=no or a.because, decides="does it" if a.verdict == "no" else "you do it")
@@ -393,7 +395,7 @@ def main():
             items.loc[line, "case"] = str(int(items.loc[line, "case"]) * 10) if "case" in items else None
             files["items"] = pd.concat([items, items[items["item"] == "1147"]], ignore_index=True)
         gate = Gate(files, good, limits)
-        f, good = Findings(gate.use, full=now == 0, before=runs[-1] if runs else None), gate.use
+        f, good = Findings(gate.use, full=now == 0, before=runs[-1] if runs else None, limits=limits), gate.use
         write_down(log, gate, f, runs[-1] if runs else None, limits)
         runs.append(f.run())
         runs[-1].save(folder / "runs")

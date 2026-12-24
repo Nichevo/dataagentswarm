@@ -27,6 +27,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "any-data"))
 from businesses import BUSINESSES, TODAY                                                # noqa: E402
+import guarding                                                                         # noqa: E402
 from guarding import Gate, Log, fingerprint                                             # noqa: E402
 from reading import read                                                                # noqa: E402
 from systems import FAMILIES, SYSTEMS, Company                                                    # noqa: E402
@@ -35,6 +36,23 @@ from test_mistakes import company_files, everything, text                       
 
 warnings.filterwarnings("ignore")
 WEEKS = 8                                               # good weeks in a row, for each company and business
+
+
+def remember(read, most=40):
+    """The same files are read again and again here, so what was read is kept for a while."""
+    kept = {}
+
+    def quick(files, clock=None):
+        key = tuple((name, fingerprint(raw)) for name, raw in files.items())
+        if key not in kept:
+            if len(kept) >= most:
+                kept.pop(next(iter(kept)))
+            kept[key] = read(files, clock)
+        return kept[key]
+    return quick
+
+
+guarding.read = remember(read)
 
 
 def of_company(name, seed, weeks=WEEKS):
@@ -65,7 +83,7 @@ def numbers_in(raw):
 
 def describe(files):
     """What each file is, going by how it is read: its dates, its things and its numbers. Only for making the damage."""
-    return {t.name: t for t in read(files)[0]}
+    return {t.name: t for t in guarding.read(files)[0]}
 
 
 def a_normal_week(files, tables, rng):
@@ -258,7 +276,7 @@ def weeks_of_findings(job):
                 for factor in (1.5, .65):
                     mine = group == np.unique(group)[(back + len(tried)) % len(np.unique(group))]
                     f.guesses[f.best] = np.where(mine[:, None], factor * kept, kept)
-                    tried.append(any(set(rows) >= set(np.flatnonzero(mine)) for *_, rows in f.wait(before)))
+                    tried.append(dict(who=str(group[mine][0]), factor=factor, stopped=any(set(rows) >= set(np.flatnonzero(mine)) for *_, rows in f.wait(before)), news=bool(f.news(before)[mine].mean() > .5)))
             f.guesses[f.best] = kept
             out.append(dict(waited=[(str(w), round(float(c), 2)) for _, w, c, _ in f.waiting], stopped=tried))
         before = f.run()
@@ -305,8 +323,10 @@ def main():
         with ProcessPoolExecutor(args.processes) as pool:
             results = list(pool.map(weeks_of_findings, [(n, s) for s in args.seeds for n in args.companies]))
         weeks = [w for _, out in results for w in out]
-        print(f"{len(weeks)} normal weeks: something had to wait in {sum(bool(w['waited']) for w in weeks)}", [(job, w["waited"]) for job, out in results for w in out if w["waited"]][:10])
-        print(f"A method that goes wrong for one group: stopped {sum(sum(w['stopped']) for w in weeks)} of {sum(len(w['stopped']) for w in weeks)} times")
+        print(f"{len(weeks)} normal weeks: something had to wait in {sum(bool(w['waited']) for w in weeks)}", *[(*job, w["waited"]) for job, out in results for w in out if w["waited"]][:20], sep="\n    ")
+        tried = pd.DataFrame([t for w in weeks for t in w["stopped"]])
+        for news, g in tried.groupby("news"):
+            print(f"A method that goes wrong for one group{' about which there is news' if news else ''}: stopped {g.stopped.sum()} of {len(g)} times")
         return
     if args.harm:
         with ProcessPoolExecutor(args.processes) as pool:
