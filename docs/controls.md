@@ -35,6 +35,8 @@ One bad file can spoil everything that leans on it. So each new file is put next
 
 Lines that are in there twice are taken out, and a column that has another heading is known by what is in it. That happens in a copy, as your files are never changed. A file that cannot be trusted waits, and the last good ones are used until you say that it is fine.
 
+Before all this, the file has to open. If it doesn’t, because it is empty, cut off or not a table at all, it is put aside in the same way, and you get a question. [The plan](plan.md) shows what the brains can sort out by themselves.
+
 The test had 48 made-up data sets that nothing had been tried on before. 32 of them had nothing to do with supply. For each one, a file was damaged in up to 13 ways:
 
 | What was done to a file | Times | Stopped or put right |
@@ -130,7 +132,9 @@ The test had 8 made-up companies that were looked at every week:
 
 ## The last gate: what leaves this PC, and what is written down
 
-Nothing leaves this PC by itself. The brains do not place orders, change your planning system or write to anybody. Their advice is a line on the page, and you follow it or you don’t.
+Nothing leaves this PC by itself, and the swarm does not use the internet. The brains do not place orders, change your planning system or write to anybody. Their advice is a line on the page, and you follow it or you don’t.
+
+If something breaks, version 1 will write a small report for whoever repairs it. It says which agent failed and what kind of column it was working on, without any name or value from your files. It stays on your PC as well, until you have read it and pass it on yourself.
 
 Every decision is one line in a file that opens in Excel. These are lines from the example company:
 
@@ -158,6 +162,8 @@ Two small files say what each brain may do. The swarm writes both itself, with a
 | Both files, longest | *60* | A brain that takes more than 60 seconds is stopped, and the rest goes on |
 | brains.csv, longest, on the line “all together” | *600* | After ten minutes nothing new is tried. The run finishes with the best that it has |
 
+The names are those of the test version. In version 1, the Forecaster takes the place of the Scout, the Maker and the Challenger, and the Judge that of the Reviewer.
+
 If the swarm does not understand a word, it takes the careful side. A method is only used once you clearly say yes, and a rule with a misspelled name counts for the name that looks most like it. The swarm tells you what it made of it. Every change of a rule is kept, with the day.
 
 One thing cannot be switched off. The Story checker guards the others, so its line says *always*.
@@ -170,7 +176,8 @@ Brains can also go wrong by themselves:
 | A brain crashes | It is started once more. If it crashes again, the run goes on without that try |
 | A brain runs into an error | The run goes on without that try, and the error is kept |
 | The brains need more memory than there is | The last one that started is stopped, and does its job later, alone |
-| Something fails that everything waits for, such as reading the files | The run stops, and says where. The pages of the run before stay as they were |
+| A file can’t be opened | You get a question, and the run goes on with the file of last time, or without it |
+| Something fails that everything waits for, such as code that all brains share | The run stops, and says where. The pages of the run before stay as they were. In version 1 this should be rare, as a number whose tool fails gets a very simple forecast instead |
 
 In the test, 22 runs had rules drawn at random. No rule was broken in 1,610 jobs. In 24 other runs, 95 brains were made to hang, crash, run into an error or eat all memory. All 95 were stopped and called what they were, and nothing changed that they were not working on.
 
@@ -182,11 +189,11 @@ All of it is in small files that open in Excel. The swarm makes them, and works 
 | --- | --- |
 | limits.csv | When a file has to wait, and how sure the brains must be to do something by themselves |
 | brains.csv | How many of each kind may work at once, for how long, and with how much memory |
-| methods.csv | Which methods may be used, by which brains, for which numbers, and how often. The work list of the Planner is next to it, in work.csv |
-| memory.csv | What the swarm believes. A line that you change is used from then on, and a line that you delete stays away |
+| methods.csv | Which methods may be used, by which brains, for which numbers, and how often. In the test version, the work list of the Planner is next to it, in work.csv |
+| memory.csv | What the swarm believes. A line that you change is used from then on, and a line that you delete stays away. If new data says something else than your line three times in a row, you get a question about it |
 
 ## Where this comes from
 
-- **Nobody checks their own work.** Auditors speak of [three lines](https://www.theiia.org/globalassets/documents/resources/the-iias-three-lines-model-an-update-of-the-three-lines-of-defense-july-2020/three-lines-model-updated-english.pdf): those who do the work, those who help them to control its risks, and those who look at it from outside. Here the Maker makes a forecast, the Reviewer tests it on weeks that the Maker did not see, and the Story checker works every sentence out again with its own code.
+- **Nobody checks their own work.** Auditors speak of [three lines](https://www.theiia.org/globalassets/documents/resources/the-iias-three-lines-model-an-update-of-the-three-lines-of-defense-july-2020/three-lines-model-updated-english.pdf): those who do the work, those who help them to control its risks, and those who look at it from outside. Here the Forecaster makes a forecast, the Judge tests it on weeks that the Forecaster did not see, and the Story checker works every sentence out again with its own code.
 - **A model is watched as long as it is used.** The [guidance of the American central bank](https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf) for large banks describes a list of all models, independent experts who question them, and a regular check whether a model still does what was expected.
 - **Small changes by hand are hardly worth it.** A study of [60,000 forecasts in four companies](https://eprints.lancs.ac.uk/48874/1/Document.pdf) looked at what planners did to them. Small changes helped little, raising a forecast usually made it worse, and lowering it usually made it better. So the swarm leaves the small things to the numbers, and asks you only where you may know something that is in no file.
