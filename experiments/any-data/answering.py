@@ -25,6 +25,7 @@ VOTE = "a vote on where it is heading"
 IN_ADVANCE = "what is known in advance"         # such as promotions and holidays
 ALWAYS = ("recent average", "stays as it is", "pattern of everything", "pattern of each one")       # these fit any number
 STEPS = 240                                     # how far back the vote looks
+NOTHING = .02                                   # a level has run out below 2% of its average
 MOST = .01                                      # the largest share of the marks for one thing, or five times the average if there are few
 
 
@@ -317,6 +318,18 @@ def in_spells(dates, spells):
     return size
 
 
+def filled_in(y, empty):
+    """What would have gone out if there had always been enough. In a step that ended with nothing left, less may have gone out than was wanted, and nobody knows how much less.
+
+    So if it was less than usual, the usual amount around that time takes its place. What was sold before it ran out was wanted, so it never becomes less.
+    """
+    total = y.sum(axis=1).to_frame()
+    shape = np.clip(pattern(total, total.index[-1:])[0], .05, None)
+    size = max(round(MONTH / max(days_apart(y), 1)) | 1, 5)
+    usual = (y / shape).where(~empty).rolling(2 * size - 1, center=True, min_periods=1).median().ffill().bfill() * shape
+    return y.where(~empty | ~(usual > y), usual)
+
+
 def comes_back(y, dates, spells=(), told=()):
     """What happens at the same time every year, as a factor for each past and future date. It is 1 if nothing does.
 
@@ -466,9 +479,23 @@ class Forecaster:
         if grid is None and data.tables[n.table].shape == "series":
             y = y[y.notna().any(axis=1)]
         y = y.ffill().fillna(0) if level else y.fillna(0)
+        if not level and (empty := self.nothing_left(data, n, y)) is not None:
+            y = filled_in(y, empty)
         if grid is None:
             known[n, level] = y
         return y
+
+    def nothing_left(self, data, n, y):
+        """The steps in which what this number comes out of was empty at the end, such as a shelf. None if that never happens, or if it is the usual state of things."""
+        for level, (flows, (_, opening)) in self.found["balance"].items():
+            if any(sign < 0 and (flow.table, flow.column, flow.when) == (n.table, n.column, n.when) for flow, sign in flows) and set(level.things) <= set(n.things):
+                have = data.wide(level).reindex(y.index)
+                have = have.shift(-1) if opening else have                      # what is there at the start of the next step is what was left
+                names = [y.columns.get_level_values(n.things.index(c)) for c in level.things]
+                have = have.reindex(columns=names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)) if names else have.iloc[:, [0] * y.shape[1]]
+                empty = (have <= NOTHING * have.mean()).to_numpy() & have.notna().to_numpy()
+                empty &= empty.mean(axis=0) < .5
+                return pd.DataFrame(empty, y.index, y.columns) if empty.any() else None
 
     def tools(self, data, n, dates, known=()):
         """Every tool that fits, simplest first, as functions that return a table of dates x things.
@@ -712,6 +739,9 @@ class Forecaster:
     def misses(self, data, n, forecast, group):
         """The share missed for each group, in its total and for its things one by one. The same as `mark` says for one group, but for all of them at once."""
         real, level, step = data.wide(n).reindex(index=forecast.index, columns=forecast.columns), data.tables[n.table].kind[n.column] == "level", data.tables[n.table].step
+        held = self.held_back(data, n, forecast)
+        if held is not None:
+            forecast, real = forecast.mask(held), real.mask(held)
         size, group = max(round(MONTH / step), 1), np.unique(np.asarray(group, dtype=object).astype(str), return_inverse=True)[1]
         if level:
             forecast, real = forecast[:size], real[:size]
@@ -730,6 +760,16 @@ class Forecaster:
         fair = np.minimum(np.maximum(MOST, 5 / np.bincount(group))[group] * add_up(large)[group] / np.maximum(large, 1e-9), 1)
         return np.where(big > 0, off / np.maximum(big, 1e-9), 0), add_up(fair * each) / np.maximum(add_up(fair * large), 1e-9)
 
+    def held_back(self, data, n, forecast):
+        """Where fewer went out than usual because nothing was left, for the dates and things of a forecast. That does not show what was wanted, so no forecast is marked on it. None if that never happens."""
+        known = data.__dict__.setdefault("held back", {})
+        if n not in known:
+            y = data.wide(n)
+            y = (y[y.notna().any(axis=1)] if data.tables[n.table].shape == "series" else y).fillna(0)
+            empty = self.nothing_left(data, n, y) if data.tables[n.table].kind.get(n.column) != "level" else None
+            known[n] = None if empty is None else empty & (y < self.history(data, n))
+        return None if known[n] is None else known[n].reindex(index=forecast.index, columns=forecast.columns, fill_value=False)
+
     def mark(self, data, n, forecast, group=None):
         """The share missed, the share too high or too low overall, the share missed for the typical thing, and in the totals of its groups.
 
@@ -737,7 +777,9 @@ class Forecaster:
         The totals are marked step by step. A few giants may not decide for everyone, so no thing counts for more than `MOST`.
         With `group`, only the total of each group has to be right.
         """
-        real = data.wide(n).reindex(index=forecast.index, columns=forecast.columns)
+        real, held = data.wide(n).reindex(index=forecast.index, columns=forecast.columns), self.held_back(data, n, forecast)
+        if held is not None:
+            forecast, real = forecast.mask(held), real.mask(held)
         if group is not None:
             forecast, real = (x.T.groupby(group).sum(min_count=1).T for x in (forecast, real))
         step, size = data.tables[n.table].step, max(round(MONTH / data.tables[n.table].step), 1)

@@ -53,7 +53,7 @@ def main(folder, seed=81):
         r = swarm.run(folder / "files", folder / "out", "What stands out", when=day + pd.Timedelta(hours=6, minutes=30), kind=spoiled({("Story checker", "check every claim", "lines 1 to 4"): "hangs"}) if week == HANGS else Runner)
         for p in others:
             p.kill()
-        print(f"week {week:2}: {r.runner.took:5.1f} s, {len(r.jobs)} jobs, {r.line['work']:.0f} s of work. {' '.join(r.line['said'][:2])} {r.line['said'][3]} {r.line['said'][4]}", flush=True)
+        print(f"week {week:2}: {r.runner.took:5.1f} s, {len(r.jobs)} jobs, {r.line['work']:.0f} s of work. {' '.join(r.line['said'][:2])} {r.line['said'][4]} {r.line['said'][5]}", flush=True)
 
 
 if __name__ == "__main__":

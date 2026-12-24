@@ -18,7 +18,7 @@ import pandas as pd
 from page import SCRIPT, STYLE, method, table
 from rules import EVERYONE, Rules
 from telling import named
-from watching import BUSY, STARTING, chain, final, room, slower, still_to_go, what_if, where
+from watching import BUSY, STARTING, chain, final, grown, most_data, needs, replay, room, slower, still_to_go, what_if, where
 
 USUAL = 8                                       # runs that say what is usual
 CLEARLY = 1.3                                   # this many times as long as usual is worth a word
@@ -105,7 +105,7 @@ class Doing:
                     why = f" Fewer brains could work side by side: {side_by_side:.1f} on average, and {before:.1f} is usual." if ratio > 1 else f" More brains could work side by side: {side_by_side:.1f} on average, and {before:.1f} is usual."
                 else:
                     most = max((r for r in reasons if (r[1] > 0) == (ratio > 1)), key=lambda r: abs(r[1]), default=None)
-                    why = " " + self.own(s) if most and most[0] == "brains" and ratio > 1 and s["own"] else " " + REASONS[most[0]][ratio < 1] if most else ""
+                    why = " " + self.own(s) if most and most[0] == "brains" and ratio > 1 and s["own"] else " " + REASONS[most[0]][int(ratio < 1)] if most else ""
             body = f"<p>All brains together needed {seconds(s['work'])} of work, and {seconds(s['usual'])} is usual.</p>" + (table(["What made the difference", "Seconds"], [[{"jobs": "the number of jobs", "data": "the amount of data", "brains": "the brains themselves", "the PC": "the speed of the PC"}.get(k, k), f"{v:+.1f}"] for k, v in reasons]) if reasons else "")
             body += "".join(f"<p>{escape(self.own(dict(own=[o])))}</p>" for o in s["own"])
         return (f"The last run took {seconds(took)}. That is as usual." if abs(np.log(ratio)) <= np.log(CLEARLY) else f"The last run took {seconds(took)}, and {seconds(usual)} is usual.{why}"), body
@@ -147,9 +147,23 @@ class Doing:
         if speed:
             best = max(speed, key=lambda p: p["speed"])
             body += f"<p>{best['brains']} brains at once get {best['speed']:.1f} times as much done as one. The dotted line is what it would be if every brain had a PC to itself.</p><div class='chart pc'></div>"
-        jobs = final(self.now)
-        rows = [[brain, len(mine), f"{mine.took.sum():.1f}", f"{mine.took.max():.1f}", much(mine.memory.max()), self.together(mine)] + ([f"{self.limits[brain]:.0f}" if brain in self.limits else ""] if self.limits else []) for brain in self.rules.known[0] if len(mine := jobs[(jobs.brain == brain) & (jobs.took > 0)])]
-        return text, body + f"<p>Each kind of brain in the last run, in seconds:</p>{table(['', 'Jobs', 'Work', 'Longest', 'Memory', 'At once'] + ['Your limit'] * bool(self.limits), rows)}"
+        return text, body
+
+    def need(self):
+        """How much processor time and memory each kind of brain needs, and each method, and what that would be with more data."""
+        brains, methods, jobs = needs(self.now), needs(self.now, "skill"), final(self.now)
+        busy, large = brains.index[0], brains.memory.idxmax()
+        text = f"The {busy} needs the most processor time, {100 * brains.work.iloc[0] / brains.work.sum():.0f}% of all. The {large} needs the most memory, {much(brains.memory.max())}."
+        line = lambda name, r: [name, int(r.jobs), f"{r.work:.1f}", f"{r.longest:.1f}", much(r.memory)]
+        body = "<p>Each kind of brain in the last run. The seconds are processor time, and the memory is that of the largest one, with the data that it holds:</p>"
+        body += table(["", "Jobs", "Seconds", "Longest", "Memory", "At once"] + ["Your limit"] * bool(self.limits), [[*line(b, r), self.together(jobs[(jobs.brain == b) & (jobs.took > 0)])] + ([f"{self.limits[b]:.0f}" if b in self.limits else ""] if self.limits else []) for b, r in brains.iterrows()])
+        body += f"<p>Each method:</p>{table(['', 'Jobs', 'Seconds', 'Longest', 'Memory'], [line(method(m), r) for m, r in methods.iterrows()])}" if len(methods) else ""
+        rows, memory = [], self.last.memory_limit
+        for times in (1, 2, 5, 10):
+            more, fit = grown(self.now, times), int(most_data(self.now, memory) >= times)
+            count = min(self.brains, max(int(memory // max(more.memory.max(), 1)), 1))
+            rows.append(["as now" if times == 1 else f"{times} times as much", much(more.memory.max()), count if fit else "it does not fit", seconds(replay(more, count, self.limits, memory, int(self.last.cores))[0]) if fit else ""])
+        return text, body + f"<p>With more data. This was worked out from the last run, and from how much longer a job took when it had more rows:</p>{table(['Data', 'Largest brain', 'Brains at once', 'A run takes'], rows, [0, 2, 3])}"
 
     @staticmethod
     def together(jobs):
@@ -243,7 +257,7 @@ class Doing:
         return out
 
     def make(self, title="How the swarm is doing"):
-        lines = [self.time(), self.stuck(), self.room(), self.problems(), self.set_rules()]
+        lines = [self.time(), self.stuck(), self.room(), self.need(), self.problems(), self.set_rules()]
         self.said = [text for text, _ in lines]
         usual = [float(self.before.took.quantile(q)) for q in (.25, .75)] if len(self.before) >= 3 else None
         data = json.dumps(dict(took=round(float(self.last.took), 3), runs=self.history(), usual=usual, lanes=self.lanes(), pc=self.speed())).replace("</", "<\\/")

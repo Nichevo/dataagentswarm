@@ -15,6 +15,7 @@ and a table is one of
     facts     one row per thing, such as the family it belongs to
 """
 from dataclasses import dataclass, field
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
@@ -232,10 +233,13 @@ def find_codes(table, known):
         if rows[c].is_unique:
             kind[c] = "ignore"                  # next to a date, a label that never comes back is a reference
     if len(when) == 1:
-        for c in numbers:
-            key = when + table.columns("thing")
-            if rows.duplicated(key).any() and not rows.duplicated(key + [c]).any() and rows[c].nunique() <= len(rows) / 5:
-                kind[c] = "thing"
+        key, few = when + table.columns("thing"), [c for c in numbers if kind[c] == "number" and rows[c].nunique() <= len(rows) / 5]
+        for many in range(1, 4) if few and rows.duplicated(key).any() else []:
+            fits = [list(cs) for cs in combinations(few[:8], many) if not rows.duplicated(key + list(cs)).any()]
+            back = {tuple(cs): len(rows[key[1:] + cs].drop_duplicates()) for cs in fits}      # codes come back on every date. With an amount among them, they do not
+            if fits and min(back.values()) <= len(rows) / 5:
+                kind.update({c: "thing" for c in min(back, key=back.get)})
+                break
     events = len(when) > 1 or len(when) == 1 and rows.duplicated(when + table.columns("thing")).any()
     for c in table.columns("number"):
         if whole(rows[c]) and rows[c].nunique() == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
@@ -246,10 +250,12 @@ def drop_totals(table):
     """A row that equals the sum of the others is a total, not a thing."""
     when, things, numbers = table.columns("when"), table.columns("thing"), table.columns("number")
     for c in things if len(when) == 1 and numbers else []:
-        wide = part(table).pivot_table(numbers[0], when + [t for t in things if t != c], c, "sum")
-        wide = wide[wide.sum(axis=1) > 0]
-        twice = wide.mul(2).sub(wide.sum(axis=1), axis=0).abs() <= .01 * wide.sum(axis=1).abs().to_numpy()[:, None]
-        total = twice.mean()[lambda share: share > .95].index if wide.shape[1] > 2 else []
+        others = when + [t for t in things if t != c]
+        one = part(table).groupby(others + [c], observed=True, sort=False)[numbers[0]].sum().reset_index(name="(value)")
+        everything = one.groupby(others, observed=True, sort=False)["(value)"].transform("sum")
+        one, everything = one[everything > 0], everything[everything > 0]
+        twice = one[c][(2 * one["(value)"] - everything).abs() <= .01 * everything].value_counts() / max(len(one[others].drop_duplicates()), 1)
+        total = twice[twice > .95].index if one[c].nunique() > 2 else []
         table.rows = table.rows[~table.rows[c].isin(total)]
 
 
@@ -259,7 +265,8 @@ def yearly(dates, values):
         return np.zeros(values.shape)
     angle = 2 * np.pi * dates.dayofyear.to_numpy() / 365.25
     wave = np.stack([np.ones(len(dates)), np.sin(angle), np.cos(angle)], axis=1)
-    fit = np.linalg.lstsq(wave, values.fillna(values.mean()).fillna(0).to_numpy(), rcond=None)[0]
+    y = values.to_numpy(float)
+    fit = np.linalg.lstsq(wave, np.where(np.isnan(y), np.nan_to_num(np.nansum(y, 0) / np.maximum((~np.isnan(y)).sum(0), 1)), y), rcond=None)[0]
     return wave[:, 1:] @ fit[1:]
 
 

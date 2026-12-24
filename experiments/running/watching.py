@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 import numpy as np
 import pandas as pd
 
-from running import MB, WHY, cores
+from running import MB, NEW_DESK, WHY, cores
 
 BUSY, STARTING = "every brain that may run is at work", "brains are starting"
 BEFORE = 8                                      # runs that say what is usual
@@ -179,16 +179,38 @@ def room(jobs, memory, on=None):
     return dict(cores=on, memory=int(memory // max(most.max(), 1)), by_brain={b: int(memory // max(m, 1)) for b, m in most.items()}, largest=float(most.max()), useful=work / longest, work=work, longest=longest)
 
 
+# What does each brain need?
+
+def needs(jobs, by="brain"):
+    """The processor time and the memory that each kind of brain needed, or each method (by="skill"). The memory is that of the largest one, with the data that it holds."""
+    done = final(jobs[jobs.took > 0]).fillna(dict(skill=""))
+    done = done.assign(busy=done.cpu.where(done.cpu > 0, done.took))
+    return done[done[by] != ""].groupby(by).agg(jobs=("took", "size"), work=("busy", "sum"), longest=("busy", "max"), memory=("memory", "max")).sort_values("work", ascending=False)
+
+
+def grown(jobs, times, grows=None):
+    """The same jobs, if there were so many times as much data. A worker needs `NEW_DESK` before it holds any data, and the rest grows with the rows."""
+    grows = grows or growth(jobs)
+    size = jobs.brain.map(lambda b: times ** grows.get(b, 1.))
+    return jobs.assign(took=jobs.took * size, cpu=jobs.cpu * size, memory=np.maximum(jobs.memory, 0).where(jobs.memory <= NEW_DESK, NEW_DESK + (jobs.memory - NEW_DESK) * times), rows=jobs.rows * times)
+
+
+def most_data(jobs, memory):
+    """How many times as much data one brain could still hold on this PC."""
+    return (memory - NEW_DESK) / max(jobs.memory.max() - NEW_DESK, 1.)
+
+
 # Slower than it used to be?
 
 def growth(jobs):
-    """How much longer a job takes when it has twice the rows, for each kind of brain: 1 is twice as long, 0 is no longer."""
-    out = {}
-    for brain, j in jobs[(jobs.how == "done") & (jobs.rows > 0) & (jobs.took > 0)].groupby("brain"):
-        x, y = np.log(j.rows.to_numpy(float)), np.log(j.cpu.where(j.cpu > 0, j.took).to_numpy(float))
-        spread = x.std()
-        out[brain] = float(np.clip(((x - x.mean()) * (y - y.mean())).mean() / spread ** 2, 0, 1.2)) if spread > .3 and len(x) >= 8 else .7
-    return out
+    """How much longer a job takes when it has twice the rows, for each kind of brain: 1 is twice as long, 0 is no longer.
+
+    It is seen from the same job in runs with other amounts of data. Other jobs do other things, so they say nothing about it. Without such runs, twice the data is twice the work.
+    """
+    done = jobs[(jobs.how == "done") & (jobs.rows > 0) & (jobs.took > 0)].fillna(dict(skill="", about=""))
+    done = done.assign(x=np.log(done.rows.astype(float)), y=np.log(done.cpu.where(done.cpu > 0, done.took).astype(float)))
+    done[["x", "y"]] -= done.groupby(["brain", "skill", "about"])[["x", "y"]].transform("mean")
+    return {brain: float(np.clip((j.x * j.y).sum() / (j.x ** 2).sum(), 0, 1.2)) if np.sqrt((j.x ** 2).mean()) > .05 else 1. for brain, j in done.groupby("brain")}
 
 
 def slower(jobs, run=None):
@@ -217,7 +239,7 @@ def slower(jobs, run=None):
         if not times0 or each0 != each0:                        # it was never there before
             reasons["jobs"] += n.took
             continue
-        each, wait, data = n.cpu / n.times, n.took / max(n.cpu, 1e-6), (max(n.rows, 1) / max(then.rows.median(), 1)) ** grows.get(key[0], .7)
+        each, wait, data = n.cpu / n.times, n.took / max(n.cpu, 1e-6), (max(n.rows, 1) / max(then.rows.median(), 1)) ** grows.get(key[0], 1.)
         reasons["jobs"] += (n.times - times0) * each0 * wait0
         reasons["other programs"] += n.times * each * (wait - wait0)
         reasons["the PC"] += n.times * each0 * wait0 * (slow_pc - 1)
