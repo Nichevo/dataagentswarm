@@ -1,0 +1,15 @@
+fine  hangs        all files              10 s   The Reader could not finish all files: too long
+fine  hangs        everything it knows     8 s   The Memory could not finish everything it knows: too long
+fine  hangs        all numbers            20 s   The Reviewer could not finish all numbers: too long
+fine  hangs        all lines              20 s   The Storyteller could not finish all lines: too long
+fine  hangs        the page               18 s   The Storyteller could not finish the page: too long
+fine  crashes      all files               7 s   The Reader could not finish all files: crashed
+fine  crashes      everything it knows    11 s   The Memory could not finish everything it knows: crashed
+fine  crashes      all numbers            14 s   The Reviewer could not finish all numbers: crashed
+fine  crashes      all lines               5 s   The Storyteller could not finish all lines: crashed
+fine  crashes      the page                8 s   The Storyteller could not finish the page: crashed
+fine  fails        all files               2 s   The Reader could not finish all files: error, ValueError: this is not a number (bad)
+fine  fails        everything it knows     3 s   The Memory could not finish everything it knows: error, ValueError: this is not a number (bad)
+fine  fails        all numbers             6 s   The Reviewer could not finish all numbers: error, ValueError: this is not a number (bad)
+fine  fails        all lines               4 s   The Storyteller could not finish all lines: error, ValueError: this is not a number (bad)
+fine  fails        the page                7 s   The Storyteller could not finish the page: error, ValueError: this is not a number (bad)
