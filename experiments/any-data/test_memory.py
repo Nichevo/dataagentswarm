@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from businesses import BUSINESSES, TODAY
-from remembering import CONNECTIONS, FLOWS, FOLLOWS, IS, METHOD, MOVED, OTHER, PLAN, YEAR, Belief, Memory, named, say, think
+from remembering import CONNECTIONS, FLOWS, FOLLOWS, IS, KNOWN, METHOD, MOVED, OTHER, PLAN, YEAR, Belief, Memory, named, say, think
 from test_brains import after_today, last_months, visible
 
 warnings.filterwarnings("ignore")
@@ -50,6 +50,8 @@ def true(b, files, truth):
     """Is this belief right? None if the made-up business does not say."""
     plain = lambda name: name.split(" by ")[0]
     if b.belief == IS:
+        if b.says == KNOWN:
+            return None
         table, column = plain(b.about).split(".")
         return b.says == ("a level" if files[table][1][column] == "level" else "an amount")
     if b.belief == FLOWS:
@@ -77,7 +79,7 @@ def put_wrong(memory, data, files, truth, rng):
             memory.beliefs.append(b)
             wrong.append((b, details))
 
-    for b in some([b for b in memory.beliefs if b.belief == IS], 2):
+    for b in some([b for b in memory.beliefs if b.belief == IS and b.details in OTHER], 2):
         b.details, b.tests = OTHER[b.details], "yyyyy"
         wrong.append((b, b.details))
     alike = [(x, y) for x, n in series.items() for y, m in series.items() if n.table != m.table and n.things and data.families(n.table, n.things) == data.families(m.table, m.things)]

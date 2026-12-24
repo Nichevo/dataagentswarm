@@ -36,6 +36,7 @@ SMALL = .05                                     # unless it is only a few points
 IS, FLOWS, FOLLOWS, PLAN, MOVED, YEAR, METHOD = "is", "in and out", "follows", "planned by", "moved by", "time of year", "method"
 CONNECTIONS = (FLOWS, FOLLOWS, PLAN, MOVED)
 OTHER = {"a level": "an amount", "an amount": "a level"}
+KNOWN = "known in advance"                      # a plan, a price list or a list of holidays
 COLUMNS = ["about", "belief", "details", "score", "tests", "since", "yours"]
 BY = ("the chosen method", "the simplest one")
 
@@ -127,16 +128,21 @@ class Memory:
             kind, table = data.tables[n.table].kind, data.tables[n.table]
             self.looks_like.setdefault(name, None if n.column in table.unsure else {"level": "a level", "amount": "an amount"}.get(kind[n.column]))
             for b in self.about(name, IS):
-                if kind[n.column] in ("amount", "level"):
+                if kind[n.column] in ("amount", "level") and b.says != KNOWN:
                     kind[n.column] = {"a level": "level", "an amount": "amount"}[b.says]
                     table.unsure.discard(n.column)
+
+    def never_seen(self, data):
+        """The columns that nobody looked at yet, or that were filled in for the past alone when somebody did, and go on after today now."""
+        known = lambda name, n: data.tables[n.table].kind[n.column] == "ahead"
+        return [name for name, n in named(data).items() if not any(known(name, n) == (b.says == KNOWN) for b in self.about(name, IS))]
 
     def learn(self, data, found):
         """Takes in everything that was found in the files."""
         add = lambda *what: self.add(data.today, *what)
         for name, n in named(data).items():
-            if (kind := data.tables[n.table].kind[n.column]) != "ahead":
-                add(name, IS, {"level": "a level", "amount": "an amount"}[kind], "" if n.column in data.tables[n.table].unsure else "yy")
+            table = data.tables[n.table]
+            add(name, IS, {"level": "a level", "amount": "an amount", "ahead": KNOWN}[table.kind[n.column]], "" if n.column in table.unsure else "yy")
         for level, (flows, (late, ahead)) in found["balance"].items():
             part = lambda sign: ", ".join((f"{abs(size):.2g} x " if abs(abs(size) - 1) > .1 else "") + say(data, n) for n, size in flows if np.sign(size) == sign)
             add(say(data, level), FLOWS, f"in: {part(1)}; out: {part(-1)}" + "; read before the day starts" * ahead + "; dates mark the end" * late)
@@ -196,6 +202,11 @@ class Memory:
 
     # Keeping score
 
+    def doubts(self):
+        """What a person wrote always counts. But if the new rows say otherwise three times in a row, it is worth a question."""
+        return [(b.about, f"About {b.about}, you wrote “{b.belief}: {b.yours}”. Three times in a row, the new rows said otherwise. Is it still right?")
+                for b in self.beliefs if b.yours and b.yours.lower() != "no" and b.tests.endswith("nnn")]
+
     def test(self, data):
         """Puts every belief to the test on the rows that are new since the last run, also those that are not used at the moment."""
         believed, past, series, self.broke = self.found(data), as_at(data, self.last), named(data), set()
@@ -251,7 +262,7 @@ class Memory:
             return None
         if b.belief == IS and n:
             now = "a level" if n in found["balance"] else self.looks_like.get(b.about)      # the file, read again with the new rows in it
-            return None if now is None else (0, 1) if now == b.details else (1, 0)
+            return None if now is None else (0, 1) if now == b.says else (1, 0)
         if b.belief == FLOWS and n in found["balance"]:
             flows, (late, ahead) = found["balance"][n]
             have = data.wide(n)
@@ -390,9 +401,8 @@ def think(files, memory, clock=None, look=None):
     data, memory.looks_like = Data(tables, today), {}
     memory.recall_kinds(data)
     first = min((t.dates[0] if isinstance(t, Grid) else t.rows[c].min()) for t in tables for c in t.columns("when"))
-    new = [name for name, n in named(data).items() if data.tables[n.table].kind[n.column] != "ahead" and not memory.about(name, IS)]
     if look is None:
-        look = bool(new) or memory.looked is None or today - first > GROWN * (memory.looked - first)
+        look = bool(memory.never_seen(data)) or memory.looked is None or today - first > GROWN * (memory.looked - first)
     if look:
         memory.learn(data, connect(data))
         memory.recall_kinds(data)

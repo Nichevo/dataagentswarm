@@ -18,6 +18,19 @@ Nobody tells them what the data is about, so they are not tied to any topic. Sup
 - **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
 - **People decide.** The swarm explains and recommends. It never places an order. You can also say which methods the brains may use, how many may work at once, and for how long.
 
+## Try it
+
+You need conda. If you don't have it yet, [Miniforge](https://conda-forge.org/download) is a small and free one. Open its prompt in the folder of this repository, and type:
+
+```
+conda env create
+conda activate dataagentswarm
+cd experiments/any-data
+python show.py shops
+```
+
+The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 300 MB. The last one makes the files of a chain of shops up, and turns them into a page in about 20 seconds. Open `out/shops/page.html`.
+
 ## Read more
 
 | | |
@@ -39,6 +52,9 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 | --- | --- |
 | Can they read files they know nothing about? | 1,313 of 1,325 columns were right. Of the other 12, they were not sure about 11 |
 | Do they see how the files fit together? | They found 168 of 175 connections and asked about 6. One was false |
+| And if one file writes its codes in its own way? | The Linker finds SKU-1001, “1001 blue 500 ml” or a supplier’s own code in 228 of 230 cases. Before it, nearly all of those links were lost. It made no false links |
+| And if a file is empty, broken or not a table at all? | All 12 runs with a strange file ended with a page. What the brains cannot work out is a question on it, and until you answer they use the file of last time, or go on without it |
+| And if a new file or column comes in later? | They look at everything they concluded again. In 38 cases they learned just as much from it on the first run as brains that had it from the start |
 | Can they forecast? | They missed by 9.9% on average, a simple average by 17.7% |
 | Do they know how good they are? | They expected to miss by 10.9% |
 | Can they find groups by themselves? | In four of ten tries exactly, in three nearly, and in three they put two groups together that really were alike |

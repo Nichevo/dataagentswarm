@@ -5,8 +5,8 @@ Many companies plan with a DRP system (distribution requirements planning). Ever
 Here the brains get the files of such a system, with every name hidden. They work out how it plans, what is really happening, what they would change, and what would come of that. They use the general core in [any-data](../any-data). What is about planning is in this folder, so the core stays free of it.
 
 ```
-pip install -r ../any-data/requirements.txt
-pip install dulwich             # not needed, but the history of the plans uses it
+conda env create -f ../../environment.yml       # once. Or without conda: pip install -r ../any-data/requirements.txt
+conda activate dataagentswarm
 python show_drp.py cover        # from files to page. Open out/cover/page.html
 ```
 

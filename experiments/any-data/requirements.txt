@@ -1,3 +1,7 @@
 numpy
 pandas<3
 scipy
+psutil
+# not needed, but one method uses the first, and the history of your plans the second
+lightgbm
+dulwich

@@ -1,0 +1,20 @@
+                                 runs  linked before  with the Linker  rows right  false links  spoilt  questions  noticed
+nothing wrong                      40          100%             100%                        0       0          0    40/40
+zeros in front                     10          100%             100%      100.0%            0       0          0         
+a word in front                    40            0%             100%      100.0%            0       0          0         
+a name behind                      40            0%             100%      100.0%            0       0          0         
+signs in between                   40            5%              95%       95.0%            0       0          0         
+       ('shops', 146, 'signs in between') {'right': 0.0, 'before': 0.0, 'rows': 0.0, 'false': 0, 'spoilt': 0, 'asked': 0, 'noted': None}
+       ('shops', 150, 'signs in between') {'right': 0.0, 'before': 0.0, 'rows': 0.0, 'false': 0, 'spoilt': 0, 'asked': 0, 'noted': None}
+both, in two files                 35           16%             100%      100.0%            0       0          0         
+two in one                         40            0%             100%      100.0%            0       0          0    40/40
+a translation list                 35            0%             100%      100.0%            0       0          0         
+small numbers                      10            0%             100%                        0       0         10         
+small numbers, with headings       10          100%             100%                        0       0          0         
+rows that match nothing            10          100%             100%                        0       0          0    10/10
+twice in a list                    10          100%             100%                        0       0          0    10/10
+
+What the brains find out afterwards
+as it should be      connections found 68 of 70, false 0. Average miss 12.2%
+one file differs     connections found 51 of 70, false 0
+after the Linker     connections found 68 of 70, false 0. Average miss 12.2%

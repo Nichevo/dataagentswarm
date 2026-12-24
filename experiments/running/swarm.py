@@ -24,6 +24,7 @@ import shutil
 import sys
 import time
 from copy import copy
+from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 from zlib import crc32
@@ -37,11 +38,12 @@ from allocating import Allocator, numbers_from_above                            
 from answering import EARLIER, EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MONTH, QUICK, TOGETHER, TOTALS, VOTE, HALFWAY, DOWN, Forecaster, decide, how_long as choose_wait, how_long_tools, score, skills, tried_on, with_context           # noqa: E402
 from checking import Checker                                                                             # noqa: E402
 from connecting import LOOKS, Data, connect, looks                                                       # noqa: E402
+from opening import TooHard, open_table                                                                  # noqa: E402
 from page import Page                                                                                    # noqa: E402
 from planning import LEANS, Planner                                                                      # noqa: E402
 from reading import Grid, first_look, read, stages                                                       # noqa: E402
 from paper import put_away, tidy_up                                                                       # noqa: E402
-from remembering import GROWN, IS, Memory, named, say                                                    # noqa: E402
+from remembering import GROWN, Memory, named, say                                                    # noqa: E402
 from rules import EVERYONE, Rules                                                                        # noqa: E402
 from running import CannotGoOn, Job, Plan, Runner, cores, measure                                        # noqa: E402
 from telling import Storyteller                                                                          # noqa: E402
@@ -134,39 +136,58 @@ def take(out, name):
     return ON_DESK[out, name]
 
 
-def open_file(file):
-    """A file as it is. Text is held as codes, with a list of what each code stands for."""
-    return pd.read_csv(file, dtype="category", keep_default_na=False)
-
-
 def in_order(folder):
     return sorted(Path(folder).glob("*.csv"), key=lambda f: f.stem)
 
 
-def open_files(folder):
-    return {f.stem: open_file(f) for f in in_order(folder)}
-
-
 def look_at(out, file):
-    """The first look at one file, which is most of the work of reading it."""
-    raw = open_file(file)
+    """The first look at one file, which is most of the work of reading it. Returns what had to be worked out to open it, or a question if a person has to look."""
+    try:
+        raw, did = open_table(file)
+    except TooHard as question:
+        return str(question)
     keep(out, f"file-{Path(file).stem}", (raw, first_look(raw)))
+    return did
 
 
-def read_files(folder, out, first=False):
-    """Reads the files and what is remembered. Returns what is worth a look, with how many rows each look goes through, and the names of all files and columns."""
-    files = {f.stem: fetch(out, f"file-{f.stem}") for f in in_order(folder)}
-    tables, today = read({name: raw for name, (raw, _) in files.items()}, looks={name: look for name, (_, look) in files.items()})
+def as_last_time(out, name):
+    """Puts the file of the last good run on the table, if there was one."""
+    old = [Path(out) / "last-good" / f"file-{name}.pickle{more}" for more in ("", ".tables")]
+    if not all(f.exists() for f in old):
+        return False
+    for f in old:
+        shutil.copy(f, Path(out) / "desk" / f.name)
+    return True
+
+
+def fits_in(files, new):
+    """Reads the files together. If one of them makes that impossible, it is put aside, and the others go on. The ones that were not there last time are the first to be doubted."""
+    together = lambda some: read({name: raw for name, (raw, _) in some.items()}, looks={name: look for name, (_, look) in some.items()})
+    try:
+        return *together(files), []
+    except Exception as error:
+        for name in sorted(files, key=lambda name: name not in new):
+            try:
+                return *together({n: f for n, f in files.items() if n != name}), [name]
+            except Exception:
+                continue
+        raise error
+
+
+def read_files(folder, out, first=False, aside=()):
+    """Reads the files and what is remembered. Returns what is worth a look, with how many rows each look goes through, the names of all files and columns, and what did not fit in."""
+    files = {f.stem: fetch(out, f"file-{f.stem}") for f in in_order(folder) if f.stem not in aside}
+    memory = Memory.load(out)
+    tables, today, strange = fits_in(files, set(files) - {b.about.split(".")[0] for b in memory.beliefs})
     as_read = {t.name: (dict(t.kind), set(t.unsure)) for t in tables}
-    data, memory = Data(tables, today), Memory.load(out)
+    data = Data(tables, today)
     memory.recall_kinds(data)
     began = min(t.dates[0] if isinstance(t, Grid) else t.rows[c].min() for t in tables for c in t.columns("when"))
-    new = [name for name, n in named(data).items() if data.tables[n.table].kind[n.column] != "ahead" and not memory.about(name, IS)]
-    look = "everything is looked at again" if first else "it is the first time" if memory.looked is None else "there is a new file or column" if new else \
+    look = "everything is looked at again" if first else "it is the first time" if memory.looked is None else "there is a new file or column" if memory.never_seen(data) else \
         "there is a quarter more history" if today - began > GROWN * (memory.looked - began) else ""
     keep(out, "read", (data, memory, look, as_read))
     rows = {t.name: t.size for t in data.tables.values()}
-    return [(what, where, rows[where if isinstance(where, str) else where.table]) for what, where in looks(data)] if look else [], sum(rows.values()), [name for t in tables for name in (t.name, *(f"{t.name}.{c}" for c in t.heads))]
+    return [(what, where, rows[where if isinstance(where, str) else where.table]) for what, where in looks(data)] if look else [], sum(rows.values()), [name for t in tables for name in (t.name, *(f"{t.name}.{c}" for c in t.heads))], strange
 
 
 def for_the_checker(out):
@@ -317,14 +338,14 @@ def remember(out, decided, waits):
     desk.memory.save(out)
 
 
-def write_down(out, numbers, decided, waits, left_out, shares=()):
+def write_down(out, numbers, decided, waits, left_out, shares=(), aside=()):
     """Puts the parts of all numbers together, in the files that the storyteller starts from. A number that is missing is not passed over in silence."""
     desk = at_desk(out, decided, waits)
     desk.ask.look = False
     for name in ("history", "forecast"):
         tidy_up(Path(out) / name, [say(desk.data, n) for n in numbers])
     write(out, desk.data, desk.found, desk.ask, [fetch(out, f"part-{n}") for n in numbers],
-          [(str(n), f"There is nothing about {n} on this page, because {why}.") for n, why in left_out.items()],
+          [*aside, *desk.memory.doubts(), *((str(n), f"There is nothing about {n} on this page, because {why}.") for n, why in left_out.items())],
           [s for n in shares if (Path(out) / "desk" / f"shared-{n}.pickle").exists() for s in fetch(out, f"shared-{n}")])
 
 
@@ -388,9 +409,17 @@ def run(folder, out, title="What stands out", at_once=None, memory=None, first=F
     if said:
         chosen = pd.DataFrame(list(said.values()))[["about", "method", "misses_by"]].assign(run=number)
         pd.concat([books(out, "chosen"), chosen]).to_csv(out / "chosen.csv", index=False, float_format="%.5g")
-    for file in (out / "desk").glob("*") if said else ():       # all that is still needed after a good run is what a PC can be measured with
-        if not file.name.startswith("ready."):
+    if said:                                                    # the files as they were opened, in case one of them cannot be used the next time
+        shutil.rmtree(out / "last-good", ignore_errors=True)
+        (out / "last-good").mkdir()
+    for file in (out / "desk").glob("*") if said else ():       # apart from that, only what a PC can be measured with is still needed after a good run
+        if file.name.startswith("file-"):
+            file.replace(out / "last-good" / file.name)
+        elif not file.name.startswith("ready."):
             file.unlink(missing_ok=True)
+    if problem and not (out / "page.html").exists():            # there is nothing to tell yet, but a person should know what it is waiting for
+        (out / "page.html").write_text(f"<!DOCTYPE html><html lang=en><meta charset=utf-8><title>{escape(title)}</title><body style='font:16px/1.5 system-ui;max-width:40em;margin:3em auto;padding:0 1em'>"
+                                       f"<h1>{escape(title)}</h1><h2>Questions for you</h2><p>{escape(problem)}</p></body></html>", encoding="utf-8")
     line["said"] = doing.page(out, rules)
     return SimpleNamespace(said=said, jobs=jobs, line=line, rules=rules, runner=runner, problem=problem)
 
@@ -419,8 +448,16 @@ def job(brain, do, give, about, method="", **more):
 def one_run(folder, out, rules, planner, spent, title="What stands out", first=False):
     """Everything from a folder with files to a page. With `first`, everything is looked at again, whatever is remembered. `spent` says how long the run has been going."""
     out = str(out)
-    yield [job("Reader", "look_at", (out, str(f)), f.name, needed=True, rows=f.stat().st_size // LINE) for f in in_order(folder)]
-    (looks_, rows, names), = yield [job("Reader", "read_files", (str(folder), out, first), "all files", needed=True)]
+    files = in_order(folder)
+    looked = yield [job("Reader", "look_at", (out, str(f)), f.name, rows=f.stat().st_size // LINE, otherwise=f"Something in {f.name} is too much for the brains. Can you have a look at it?") for f in files]
+    hard = {f.stem: said for f, said in zip(files, looked) if isinstance(said, str)}
+    old = [name for name in hard if as_last_time(out, name)]
+    aside = [(name, f"{question} {'Until then, the brains use the one of last time.' if name in old else 'Everything else went on without it.'}") for name, question in hard.items()]
+    aside += [(f.stem, f"In {f.name}, {what}. Is that all right?") for f, did in zip(files, looked) if not isinstance(did, str) for what in did if "left out" in what]
+    if len(hard) - len(old) == len(files):
+        raise CannotGoOn(" ".join(["None of the files can be used.", *hard.values()]) if files else "There are no files in the folder")
+    (looks_, rows, names, strange), = yield [job("Reader", "read_files", (str(folder), out, first, [name for name in hard if name not in old]), "all files", needed=True)]
+    aside += [(name, f"{name} does not go together with the other files. Is it what you expect? Everything else went on without it.") for name in strange]
     rules.look_up(names)
     answers = yield [job("Connector", "look_for", (out, what, where), where, what, rows=many, otherwise=NOT_DONE, extra=True) for what, where, many in looks_]
     answers = {(what, where): answer for (what, where, _), answer in zip(looks_, answers) if answer != NOT_DONE}
@@ -448,7 +485,7 @@ def one_run(folder, out, rules, planner, spent, title="What stands out", first=F
     decided, tools = {n: answer[0] for n, answer in fine.items()}, {table: tool for table, (tool, _) in long.items()}
     shares = [n for n in above if n in decided]
     yield [job("Splitter", "share_out", (out, n, decided, tools), n, SPLIT, rows=dict((m, many) for m, many, *_ in numbers)[n], extra=True) for n in shares]
-    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in reviews.items() if n not in fine}, shares), "all numbers", needed=True, rows=rows),
+    yield [job("Reviewer", "write_down", (out, list(decided), decided, tools, {n: p.answer for n, p in reviews.items() if n not in fine}, shares, aside), "all numbers", needed=True, rows=rows),
            job("Memory", "remember", (out, decided, long), "all numbers", needed=True, rows=rows)]
     many, = yield [job("Storyteller", "think_of_lines", (out,), "all lines", needed=True)]
     wrong = yield [job("Story checker", "check_lines", (out, k), f"lines {k + 1} to {min(k + FEW, many)}", "check every claim", rows=rows, otherwise={}) for k in range(0, many, FEW)]
