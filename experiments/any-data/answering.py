@@ -50,7 +50,7 @@ def as_at(data, day):
     tables = []
     for t in data.tables.values():
         if isinstance(t, Grid):
-            tables.append(t.until(day, day + (t.dates[-1] - data.today)))
+            tables.append(t.until(day, day + (t.dates[-1] - data.today)) if len(t.dates) else t)          # on an early day there may be nothing in it yet
             continue
         rows, when = t.rows, t.columns("when")
         if t.shape == "series":
