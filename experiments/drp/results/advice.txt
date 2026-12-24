@@ -4,17 +4,17 @@ What the advice does to its own items and stores, when the warehouse has enough
                               |   before  promised   really | before  promised really
 expect           do it     16 |     3.7%      0.9%     1.2% |   2.42      3.42   3.40
 forecast         do it     40 |     2.4%      0.4%     0.5% |   2.88      2.48   2.47
-line                no     12 |     1.1%     11.4%    11.7% |   2.47      0.79   0.78
-line       your choice      8 |     2.0%      6.9%     7.1% |   2.86      1.05   1.04
-often      your choice      4 |     3.2%      3.8%     4.0% |   3.33      2.81   2.78
+line                no     12 |     1.1%     12.1%    12.5% |   2.47      0.74   0.73
+line       your choice      8 |     2.0%      7.8%     7.8% |   2.86      0.95   0.94
+often      your choice      4 |     3.2%      4.0%     4.0% |   3.33      2.80   2.78
 
-Stock goes the way that was promised in 80 of 80, and ends up 1.1% off (middle one)
+Stock goes the way that was promised in 80 of 80, and ends up 1.0% off (middle one)
 
 The safety stocks turned to serve 98%
 
                                                  promised           really      
                                                served  weeks     served  weeks
-Nothing else is changed                         98.1%   1.39      98.0%   1.39
+Nothing else is changed                         98.1%   1.40      98.0%   1.39
 All advice that says: do it                     98.1%   0.63      98.1%   0.62
 And what is left to you                         98.1%   0.58      98.0%   0.57
 

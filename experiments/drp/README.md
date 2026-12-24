@@ -112,11 +112,11 @@ In the same 20 companies, four kinds of trouble had been put in: a forecast that
 | --- | --- | --- | --- |
 | Plan with more weeks for trucks that are late | 16 | 3.7%, 0.9%, 1.2% | 2.42, 3.42, 3.40 |
 | Put the forecast of a family right | 40 | 2.4%, 0.4%, 0.5% | 2.88, 2.48, 2.47 |
-| Set the safety stock by how far off the forecast is, "your choice" | 8 | 2.0%, 6.9%, 7.1% | 2.86, 1.05, 1.04 |
-| The same, turned down by the Reviewer | 12 | 1.1%, 11.4%, 11.7% | 2.47, 0.79, 0.78 |
-| Send trucks more often | 4 | 3.2%, 3.8%, 4.0% | 3.33, 2.81, 2.78 |
+| Set the safety stock by how far off the forecast is, and how late trucks are, "your choice" | 8 | 2.0%, 7.8%, 7.8% | 2.86, 0.95, 0.94 |
+| The same, turned down by the Reviewer | 12 | 1.1%, 12.1%, 12.5% | 2.47, 0.74, 0.73 |
+| Send trucks more often | 4 | 3.2%, 4.0%, 4.0% | 3.33, 2.80, 2.78 |
 
-- **The promises hold.** The stock went the promised way 80 out of 80 times, and was 1.1% off on average.
+- **The promises hold.** The stock went the promised way 80 out of 80 times, and was 1.0% off (the middle one).
 - **Less safety stock means more empty shelves.** So that advice is never given as something to simply do. Either the Reviewer turns it down, or the page shows both sides and leaves the choice to you.
 - **Together it saves stock.** If the safety stock is always turned so that 98% is on the shelf, the companies needed 1.39 weeks of stock before the advice, 0.62 after all that says "do it", and 0.57 with the rest.
 - **Bad advice is turned down.** 116 pieces of bad advice were mixed in, such as a correction that is twice too large. The Reviewer turned down all 116.

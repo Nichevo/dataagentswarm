@@ -51,6 +51,29 @@ In the last line, promotions stopped working for four months in the test. The br
 
 The memory is not a job for you. The brains keep the score themselves, and nobody has to open the table. If you do, change a line and your version is used from then on, or delete a line and it stays away.
 
+### Learning which methods work
+
+The brains already note after every run how much each method helped, and how long it took. When time is short, the most useful ones go first. But the list of methods never changes, so they can’t get better than what somebody once wrote down. The next step is to let that list evolve:
+
+![Good ways get more chances, poor ones make room](images/evolving.png)
+
+*How the brains get better at forecasting over time, on their own for each kind of item*
+
+I tried this on six real sales files, with 150 versions of one simple method and a new forecast every four weeks. Now the brains pick from six fixed versions. Compared with that:
+
+| What the brains do | Miss and lean together | Better on |
+| --- | --- | --- |
+| Let the six evolve | 3% lower | 4 of 6 files |
+| Start with what worked on other files | 5% lower | 4 of 6 files |
+| Do both | 9% lower | 5 of 6 files |
+| **Do both, for each kind of item** | **10% lower** | 5 of 6 files, and the same on the sixth |
+
+So a good start counts for more than evolving, and evolving on its own can go wrong. The kinds here are items that sell nearly always, often, or now and then. The brains have stronger methods than this simple one, so expect a smaller gain from the whole swarm.
+
+**What keeps it safe.** A new version only gets the job after it was clearly better on forecasts whose outcome is known. A method that keeps losing is tried less often, but never thrown away, as things may change. Every change is a line in the same table, so you can undo it, or fix a method for good. And what goes from one set of files to another is only which settings worked, never your numbers.
+
+The good start and a record for each kind of item fit in version 1. Evolving can wait for version 2, as it needs some months of forecasts to learn from.
+
 ## How it finds out what is really happening
 
 Rules say how things should work. The files say what really happened. The brains keep comparing the two: what was forecast and what was sold, what was asked for and what was sent, what was promised and what arrived. Where there is a gap, they follow it back.
@@ -386,7 +409,27 @@ Each of these works with a list from you if there is one. If not, the brains wor
 | --- | --- | --- |
 | **Slow and excess stock.** Says what will still be there when it should be gone, and what to stop ordering | How long is too long | From the shelf life. Without one, from how long the rest of the family usually lies in stock |
 | **Moving stock between stores.** Only if one store runs out before its next truck, and another has more than it will sell | Do stores swap stock, and how long does it take? | One store goes down and another goes up by the same number, without a sale or a delivery |
-| **Shelf life.** No order is larger than what sells in time | How long an item can be sold | From stock that disappears without a sale, always about as long after it arrived |
+| **Shelf life.** Nobody makes or orders more than what sells in time, counted from the day it was made | How long an item keeps, and how old each piece is already | They follow every batch through the files, and see at what age stock disappears without a sale. More below |
 | **Items that affect each other.** If one is empty or on promotion, the other is planned higher or lower | Which ones | When one ran out, did the other sell more than expected? That has to fit far better on the right dates than on wrong ones |
 | **Full loads.** Rounds to cases, pallets and trucks, and fills up with what is needed next | How many go in each | For cases and pallets, the largest number that all shipments are a multiple of. The brains do this already. For trucks, the most that ever left on one day, if many days stop there |
 | **Returns.** Kept apart from sales, so that they do not lower the forecast | Which rows are returns | From numbers below zero, and from stock that comes in without a shipment. Also how many come back, and after how long |
+
+### Shelf life starts when it is made
+
+The clock mostly starts at the factory, and [planning systems count it that way too](https://learn.microsoft.com/en-us/dynamics365/supply-chain/master-planning/planning-optimization/shelf-life). So the brains look at the whole life of a product: the wait at the factory, the trip, the time in the warehouse, the truck, and only then the store.
+
+![Only 3 of its 22 weeks are left when it reaches the store](images/shelf-life.png)
+
+*A made-up item from the test below. The oldest pieces, as the brains worked them out*
+
+**How old is everything?** If your files have batch numbers or expiry dates, the brains use those. If not, they follow what was made through the shipments, the stock and the sales, oldest first. In a test with five made-up companies that was 0.7 weeks off, for stock that was 18 weeks old on average.
+
+**How long does it keep, and since when?** The brains guess, work out what should have gone out of date in which week, and hold that against the stock that really disappeared. For 55 of 120 items enough had gone out of date to tell. All 55 times they saw if the clock starts at the factory or in the store. The shelf life was exactly right 53 times, and a week off twice.
+
+| The plan of the 41 items whose clock starts at the factory | Thrown away | Customers got what they wanted | Times it was made in three years |
+| --- | --- | --- | --- |
+| No limit | 18.6% | 97.7% | 17 |
+| Counted from the day it arrived | 18.8% | 96.7% | 17 |
+| **Counted from the day it was made** | **9.5%** | **99.8%** | 42 |
+
+The price is that smaller amounts are made more often. If that is not possible, the brains show how much will be thrown away, and what a shorter trip would save. A customer who wants a certain time left on arrival is one more limit.

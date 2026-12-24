@@ -60,6 +60,8 @@ For VN1, VN2 and M5 a separate program does a part of the work. The page also sa
 
 A number from above is harder to share out there than in made-up data. If the total of a region is right, each item in each shop is 8% to 39% off in six real files, and 32% to 134% if it is shared out evenly.
 
+They can also learn over time which methods work ([evolving](experiments/evolving)). In six real sales files a simple method got 10% better by starting with what worked on other files, and by swapping its worst versions for small changes of its best ones. This is not a part of the brains yet.
+
 Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses.
 
 **A planning system** ([drp](experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
@@ -103,6 +105,7 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Lead time | Planning with a 14-day target that was really 19 days, and the same weeks of cover for every item, needed 21% more stock | [stock-decisions](experiments/stock-decisions) |
 | Late orders | Using the shipping date spotted 80% of late orders a week or two before they were due | [lead-times](experiments/lead-times) |
 | Safety stock | A textbook formula using each item's own risk was best, about 2% better than a cleverer optimiser | [stock-decisions](experiments/stock-decisions) |
+| Shelf life | Counted from the day something was made, 9.5% was thrown away instead of 18.6%. Counted from the day it arrived, nothing got better. The brains worked out the age and the shelf life without batch numbers | [shelf-life](experiments/shelf-life) |
 
 ## Data and privacy
 
