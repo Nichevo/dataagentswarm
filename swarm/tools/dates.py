@@ -45,3 +45,16 @@ def place_in(dates, grid, late=False):
     at = grid.searchsorted(dates, "left") if late else grid.searchsorted(dates, "right") - 1
     last = grid[-1] + (grid[-1] - grid[-2] if len(grid) > 1 else DAY)
     return at, (at >= 0) & (at < len(grid)) & (True if late else np.asarray(dates < last))
+
+
+def in_weeks(x, today, how):
+    """Days put together in weeks that end today, or begin tomorrow: the "sum", the "mean" or the "last" one of each. Every week has its first day as its date.
+
+    The first or the last week is left out if its days are not all there. A day in between on which nothing was written down counts as nothing, or as no change.
+    """
+    if not len(x):
+        return x
+    begin = today + DAY
+    first, last = -(((begin - x.index[0]).days + 1) // 7), ((x.index[-1] - begin).days - 5) // 7           # one day may be missing at each end
+    weeks = x.groupby((x.index - begin).days // 7).agg(how).reindex(range(first, last + 1))
+    return (weeks.fillna(0) if how == "sum" else weeks.ffill()).set_axis([begin + pd.Timedelta(days=7 * k) for k in range(first, last + 1)])

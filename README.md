@@ -24,7 +24,9 @@ python -m swarm FILES KEEP
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
 
-<img src="docs/images/page.png" width="560" alt="The page for a made-up chain of shops. It starts with the stock that should run out, with a chart">
+![The page for a made-up chain of shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
+
+The top of the page is a dashboard. There is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
 
 To try it first, let it make up the files of a chain of shops. The other businesses are clinic, water, help desk, bike hire, farm, library and gym:
 
@@ -37,11 +39,14 @@ python -m swarm ../try/shops ../try/swarm
 
 | | |
 | --- | --- |
-| `page.html` | What stands out, what comes next, and how sure that is. Tap a line for its chart and numbers |
+| `page.html` | The dashboard, what stands out, what comes next, and how sure that is. Tap a line for its chart and numbers. It is one file that works without the internet, so you can also mail it. Everything on the dashboard is in it, for every store and item, so only give it to people who may see all of that |
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
 | `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
 | `runs` | A folder for each run, with every table that the agents wrote. `report.txt` in it says how the run went, without a single name or value out of your files |
+| `last-seen`, `good-tools` | For the swarm itself |
+
+You can have all of these files open during a run. The swarm never waits for them and never writes over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`, the page says so, and the next run puts the two together. What you type during a run counts from the next run on.
 
 ### Give it directions
 
@@ -71,7 +76,7 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
 | Looking ahead | Judge, Forecaster |
 | Learning | Examiner, Tracker, Memory |
-| Telling | Slicer, Storyteller, Story checker |
+| Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
 The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. What several agents need is in [swarm/tools](swarm/tools), and the forecast methods are in [swarm/methods](swarm/methods). To change the swarm, change one agent, or add one and put its name in the Runner.
 
@@ -85,7 +90,7 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 - **Few libraries.** Only numpy and pandas are needed. If another one is missing or does not start, the agents go around it.
 - **They average.** Different methods make different mistakes. So the average of a pattern, a model that learned from all of your numbers, and a [ready-made model](swarm/methods/ready.py) that has seen thousands of other series is tried too, and the forecast that counts averages several runs.
 - **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
-- **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
+- **Telling is separate from working out.** A storyteller writes a few plain sentences. Checkers work out every number in them, and those on the dashboard, again from your files before you see them.
 - **People decide.** The swarm explains. It never places an order.
 
 ## Read more
@@ -106,8 +111,10 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 19 agents was made to stop with an error, to crash and to hang, and was switched off. 127 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 21 agents was made to stop with an error, to crash and to hang, and was switched off. 128 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
+| Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 1,330 numbers for the made-up businesses agreed with sums in Python, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
+| Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
 | How long does it take? | For 500 items in 20 stores with three years of days, 2.5 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
@@ -125,6 +132,8 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_directions.py](tests/test_directions.py) | Each way in which a person can give directions: is it followed? |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
+| [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
+| [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |
 | [speed.py](tests/speed.py) | How long a large folder takes |
 

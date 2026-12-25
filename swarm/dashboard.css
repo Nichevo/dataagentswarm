@@ -1,0 +1,25 @@
+main.wide{max-width:1280px}.wide .text{max-width:760px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;background:var(--page);z-index:5}
+.filters button,.filters select,.closer select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:36px;max-width:100%}
+.filters button.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.filters button::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 2px 8px;border:solid var(--quiet);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.filters button.link::after{display:none}.filters button.link,.closer button.link{border:0;background:none;color:var(--blue);padding:6px 4px;font:inherit;font-size:14px;cursor:pointer}
+.wide button:focus-visible,.wide select:focus-visible,.wide input:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.pick{position:relative}.panel{position:absolute;top:calc(100% + 4px);left:0;width:280px;max-width:calc(100vw - 32px);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0003;padding:8px;z-index:9}
+.panel input[type=search]{width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--page);color:var(--ink)}
+.names{max-height:260px;overflow:auto;margin-top:6px}.names label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;font-size:14px;cursor:pointer;overflow-wrap:anywhere}.names label:hover{background:var(--wash)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:8px 0 20px}@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px}}
+.tile{text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile:hover{border-color:var(--quiet)}.tile[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.tile .what{font-size:14px;color:var(--quiet)}.tile .big{font-size:26px;font-weight:600;line-height:1.2}.tile .small{font-size:13px;color:var(--quiet)}.tile .small b{color:var(--ink);font-weight:600}
+.tile svg{display:block;width:100%;height:38px;margin:6px 0 4px}.flag{align-self:flex-start;font-size:13px;background:var(--mark);border-radius:6px;padding:2px 8px;margin-top:4px}
+.columns{display:grid;gap:8px 24px;grid-template-columns:minmax(0,1fr)}.columns h2{margin-top:0}
+.closer{min-width:0;scroll-margin-top:64px}.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.box h2{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}.row label{font-size:14px;color:var(--quiet)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--quiet)}.keys span::before{content:"";display:inline-block;width:18px;margin:0 6px 4px 0;border-top:2px solid var(--blue)}.keys .ahead::before{border-top-style:dashed}.keys .ago::before{border-color:var(--ago)}
+.split td:first-child{min-width:130px}.split th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}.split th[aria-sort=descending] button::after{content:" ↓"}.split th[aria-sort=ascending] button::after{content:" ↑"}
+.split th{white-space:normal;vertical-align:bottom}.split td button{font:inherit;color:var(--ink);background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.split td button:hover{color:var(--blue)}
+.split .bar{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--blue);margin-top:3px}
+:root{--ago:light-dark(#9a9a96,#7d7d7a)}[hidden]{display:none!important}
+@media (min-width:1000px){.filters{position:sticky;top:0}.columns{grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-rows:auto 1fr}.columns .closer{grid-area:1/1/3/2}}
+@media print{.filters,.closer button.link{display:none}}

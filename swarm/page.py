@@ -9,7 +9,8 @@ from html import escape
 import numpy as np
 import pandas as pd
 
-from .look import SCRIPT, STYLE
+from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
+from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, place, start
 
 AT_TOP = dict(out=2, late=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
@@ -64,8 +65,7 @@ class Page:
         real = real.loc[:, self.mine(n, by, group, real.columns)].sum(axis=1)
         ahead = ahead.loc[:, self.mine(n, by, group, ahead.columns)].sum(axis=1) if ahead is not None else real[:0]
         if step < 7:                            # a day is too short to see anything in
-            week = lambda s: s.groupby(run.today - pd.to_timedelta((run.today - s.index).days // 7 * 7 + 6, unit="D")).agg(["mean" if level else "sum", "size"])
-            real, ahead = (w[w["size"] >= w["size"].max()].iloc[:, 0] if len(w) else w.iloc[:, 0] for w in (week(real), week(ahead)))
+            real, ahead = (in_weeks(s, run.today, "mean" if level else "sum") for s in (real, ahead))
         real = real[real.index > run.today - pd.Timedelta(days=364 if step < 28 else 1460)]
         points = lambda s: [[f"{d:%Y-%m-%d}", float(f"{v:.5g}")] for d, v in s.items()]
         miss = self.slices.miss[(self.slices.number == number) & (self.slices.by == by) & (self.slices.group == (group or "everything"))]
@@ -112,7 +112,16 @@ class Page:
     # The rest of the page
 
     def lines(self, some):
-        return "".join(f"<details><summary>{escape(line.text)}</summary><div class=more>{self.more(line)}</div></details>" for line in some)
+        about = lambda line: f" data-number=\"{escape(line.number)}\" data-by=\"{escape(line.by)}\" data-group=\"{escape(line.group)}\""
+        return "".join(f"<details{about(line)}><summary>{escape(line.text)}</summary><div class=more>{self.more(line)}</div></details>" for line in some)
+
+    def boards(self):
+        """The numbers for the dashboard that the Dashboard checker agrees with, the ones that are connected to most others first."""
+        boards, checked = self.run.read("boards"), self.run.read("boards_checked").set_index("number")
+        self.nobody = len(boards) > 0 and not len(checked)
+        self.off = [(b, checked.why[b]) for b in boards.number if b in checked.index and checked.fine[b] != "yes"]
+        out = [json.loads((self.run.folder / b.file).read_text(encoding="utf-8")) for b in boards.itertuples() if b.number not in dict(self.off)]
+        return sorted(out, key=lambda b: (not b["ways"], -len(b["near"])))
 
     def story(self):
         """The lines that the Story checker agrees with, in their order, and those that it does not."""
@@ -179,16 +188,26 @@ class Page:
         claims = run.read("claims")
         wrong = getattr(self, "wrong", story[:0])
         first, questions, many_, forecasts = self.lines(top), self.part(self.questions), self.part(self.how_many, story), self.part(self.forecasts)
-        rest, old = (fold(f"{len(some)} {what}", self.lines(some)) if some else "" for some, what in ((rest, "more things that stand out"), (old, "things you were told last time and that are still true")))
-        problems = [*run.read("problems").what, *([f"{self.failed} parts of this page could not be made."] if self.failed else [])]
+        rest, old = (fold(f"{len(some)} {one if len(some) == 1 else more}", self.lines(some)) if some else "" for some, one, more in (
+            (rest, "more thing that stands out", "more things that stand out"), (old, "thing you were told last time and that is still true", "things you were told last time and that are still true")))
+        boards = self.part(self.boards) or []
+        problems = [*run.read("problems").what, *(f"{start(named(n))} is not on the dashboard, because the Dashboard checker does not agree with it: {why}." for n, why in getattr(self, "off", [])),
+                    *([f"{self.failed} parts of this page could not be made."] if self.failed else [])]
         check = "<p>A separate checker worked out every number in these lines again from your files, with its own sums. Only the forecasts themselves cannot be in the files.</p>" + \
-            "".join(f"<p>{escape(w.text)}<br><span class=quiet>The checker: {escape(str(w.why))}.{' A simpler line took its place.' if w.instead else ' Left out.'}</span></p>" for w in wrong.itertuples())
-        body = f"""<h1>What stands out</h1><p class=quiet>{f'Made from the files up to {date(run.today)}. Tap a line to see what is behind it.' if run.about('today') else 'The files could not be read, so there is nothing to tell this time.'}</p>
-{'<p>Nobody checked these lines, because the Story checker did not finish.</p>' if getattr(self, 'unchecked', False) else ''}{first or f'<p>{escape(self.nothing())}</p>'}
-{questions}{many_}
-<h2>If you want more</h2>
-{rest}{old}{fold('How far off the forecasts usually are', forecasts)}{fold(f'What the swarm believes, and how sure it is ({many} lines)', beliefs)}
+            "".join(f"<p>{escape(w.text)}<br><span class=quiet>The checker: {escape(str(w.why))}.{' A simpler line took its place.' if w.instead else ' Left out.'}</span></p>" for w in wrong.itertuples()) + \
+            (f"<p>Another checker did the same for the {len(boards)} numbers on the dashboard: in total, and for some names of each kind.</p>" if boards and not self.nobody else "")
+        upto = f"Made from the files up to {date(run.today)}." if run.about("today") else "The files could not be read, so there is nothing to tell this time."
+        lines = ("<p>Nobody checked these lines, because the Story checker did not finish.</p>" if getattr(self, "unchecked", False) else "") + (first or f"<p>{escape(self.nothing())}</p>")
+        if boards:
+            nobody = "<p>Nobody checked the numbers on the dashboard, because the Dashboard checker did not finish.</p>" if self.nobody else ""
+            body = f"""<h1>How it is going</h1><p class=quiet>{upto} Tap a card for a closer look. The filters work on the cards, the chart, the table and the lines.</p>{nobody}<div id=dashboard></div>
+<div class=columns><section><h2>What stands out</h2><p class=quiet id=about hidden></p>{lines}{rest}{old}{questions}</section><section class=closer id=closer></section><section id=whole>{many_}</section></div><div class=text><h2>If you want more</h2>"""
+        else:
+            body = f"""<h1>What stands out</h1><p class=quiet>{upto}{' Tap a line to see what is behind it.' if first else ''}</p>{lines}{questions}{many_}<div><h2>If you want more</h2>{rest}{old}"""
+        body += f"""{fold('How far off the forecasts usually are', forecasts)}{fold(f'What the swarm believes, and how sure it is ({many} lines)', beliefs)}
 {fold(f'How this page was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {"line was" if len(wrong) == 1 else "lines were"} changed or left out', check) if len(claims) and not self.unchecked else ''}
-{fold(f'What went wrong in this run ({len(problems)})', ''.join(f'<p>{escape(p)}</p>' for p in problems)) if problems else ''}"""
-        inside = json.dumps(self.charts).replace("</", "<\\/")
-        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>What stands out</title><style>{STYLE}</style></head><body><main>{body}</main><script type=application/json id=data>{inside}</script><script>{SCRIPT}</script></body></html>"
+{fold(f'What went wrong in this run ({len(problems)})', ''.join(f'<p>{escape(p)}</p>' for p in problems)) if problems else ''}</div>"""
+        inside = lambda x: json.dumps(x).replace("<", "\\u003c")
+        style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script>") if boards else (STYLE, SCRIPT, "")
+        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{'How it is going' if boards else 'What stands out'}</title><style>{style}</style></head>" + \
+            f"<body><main{' class=wide' if boards else ''}>{body}</main><script type=application/json id=data>{inside(self.charts)}</script>{more}<script>{script}</script></body></html>"

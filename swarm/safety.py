@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
-ONLY_NOW = ("text", "rows", "tried")        # what is only needed during a run. The last run keeps it, so that you can look
+ONLY_NOW = ("text", "rows", "tried", "board")        # what is only needed during a run. The last run keeps it, so that you can look
 
 
 class NotApart(Exception):
@@ -53,8 +53,8 @@ def good_tools(keep):
 
 def tidy(keep):
     """Older runs only keep what was found, and not the tables that it was worked out from. The newest run keeps all of it, and so does the last one with older files, to compare with."""
-    runs = sorted((f for f in (keep / "runs").iterdir() if f.is_dir()), key=lambda f: (f.name[:10], len(f.name), f.name), reverse=True)
-    last = [last_day(f) for f in runs]
+    runs = newest(keep)
+    last = [noted(f, "today") for f in runs]
     stay = runs[:1] + [f for f, day in zip(runs, last) if day and day < last[0]][:1]
     for folder in runs:
         for name in ONLY_NOW:
@@ -62,13 +62,25 @@ def tidy(keep):
                 shutil.rmtree(folder / name, ignore_errors=True)
 
 
-def last_day(folder):
-    """The last day in the files of a run, or nothing if it never got that far."""
+def newest(keep):
+    """All runs, the newest first."""
+    return sorted((f for f in (keep / "runs").iterdir() if f.is_dir()), key=lambda f: (f.name[:10], len(f.name), f.name), reverse=True)
+
+
+def noted(folder, what):
+    """Something that was written down about a run, such as the last day in its files, or nothing if it never got that far."""
     try:
         with open(folder / "about.csv", newline="", encoding="utf-8") as f:
-            return dict(row[:2] for row in csv.reader(f)).get("today", "")
+            return dict(row[:2] for row in csv.reader(f)).get(what, "")
     except OSError:
         return ""
+
+
+def not_copied(folder, keep, to):
+    """What to say if the last run is not in the second place. Otherwise nobody would find out before the copy is needed."""
+    last = next((f for f in newest(keep) if f != folder and (f / "page.html").exists()), None)
+    missing = to and last and noted(last, "copy to") == to and not (Path(to) / keep.name / "runs" / last.name / "page.html").exists()
+    return "The last run is not in the second place that was asked for with “copy to” in settings.csv. Is that disk still there?" if missing else ""
 
 
 def copy(keep, to, now):

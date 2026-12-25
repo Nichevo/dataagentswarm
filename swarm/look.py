@@ -1,4 +1,7 @@
-"""How the page looks, and the charts on it. They draw themselves in the browser, with nothing to install and nothing sent anywhere."""
+"""How the page looks, and the charts on it. They draw themselves in the browser, with nothing to install and nothing sent anywhere. The dashboard has files of its own."""
+from pathlib import Path
+
+DASHBOARD_STYLE, DASHBOARD_SCRIPT = (Path(__file__).with_name(f"dashboard.{kind}").read_text(encoding="utf-8") for kind in ("css", "js"))
 
 STYLE = """
 :root{color-scheme:light dark;--page:light-dark(#f6f6f4,#111);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--quiet:light-dark(#5f5f5f,#a5a5a5);--line:light-dark(#e4e4e0,#333);--blue:light-dark(#257de0,#338ced);--wash:light-dark(#257de01a,#338ced26);--mark:light-dark(#f2a60033,#d28e0544)}
@@ -22,9 +25,9 @@ const data=JSON.parse(document.getElementById('data').textContent),NS='http://ww
 const add=(p,tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;p.appendChild(e);return e};
 const short=v=>Math.abs(v)>=1e6?+(v/1e6).toPrecision(3)+'M':Math.abs(v)>=1e4?+(v/1e3).toPrecision(3)+'K':(+v.toPrecision(3)).toLocaleString('en');
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-function draw(box){
-  const d=data[box.dataset.chart],W=box.clientWidth,H=190,L=46,R=10,T=10,B=24;if(!W)return;box.textContent='';
-  const all=[...d.real,...d.ahead],t=all.map(p=>Date.parse(p[0])),high=Math.max(...d.real.map(p=>p[1]),...d.ahead.map(p=>p[1]*(1+d.miss)),1e-9),ten=10**Math.floor(Math.log10(high)),step=[.2,.5,1,2,5].map(k=>k*ten).find(k=>high/k<=4.2),top=high*1.05;
+function draw(box,d=data[box.dataset.chart]){                      // `ago`, the same dates a year before, is only there on the dashboard
+  const W=box.clientWidth,H=190,L=46,R=10,T=10,B=24;if(!W)return;box.textContent='';
+  const all=[...d.real,...d.ahead],t=all.map(p=>Date.parse(p[0])),high=Math.max(...d.real.map(p=>p[1]),...d.ahead.map(p=>p[1]*(1+d.miss)),...(d.ago||[]).map(p=>p[1]),1e-9),ten=10**Math.floor(Math.log10(high)),step=[.2,.5,1,2,5].map(k=>k*ten).find(k=>high/k<=4.2),top=high*1.05;
   const x=v=>L+(v-t[0])/(t[t.length-1]-t[0]||1)*(W-L-R),y=v=>H-B-Math.max(v,0)/top*(H-T-B);
   const s=add(box,'svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':d.title});
   const path=(ps,f)=>ps.map((p,i)=>(i?'L':'M')+x(Date.parse(p[0])).toFixed(1)+' '+y(f(p[1])).toFixed(1)).join('');
@@ -32,6 +35,7 @@ function draw(box){
   for(let v=0;v<=high;v+=step){add(s,'line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)'});add(s,'text',{x:L-6,y:y(v)+4,'text-anchor':'end'},short(v))}
   const years=[];for(let q=new Date(t[0]);q<=t[t.length-1];q=new Date(Date.UTC(q.getUTCFullYear(),q.getUTCMonth()+(W<460?6:3),1)))years.push(q);
   years.forEach((q,i)=>{if(x(+q)>L-1&&x(+q)<W-60||i==0)add(s,'text',{x:Math.max(x(+q),L),y:H-6},q.toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}))});
+  if(d.ago&&d.ago.length)add(s,'path',{d:path(d.ago,v=>v),fill:'none',stroke:'var(--ago)','stroke-width':2,'stroke-linejoin':'round'});
   if(d.ahead.length){const last=d.real[d.real.length-1],f=[last,...d.ahead];
     add(s,'path',{d:path(f,(v)=>v*(1+(v==last[1]?0:d.miss)))+path([...f].reverse(),(v)=>v*(1-(v==last[1]?0:d.miss))).replace('M','L')+'Z',fill:'var(--wash)'});
     add(s,'path',{d:path(f,v=>v),fill:'none',stroke:'var(--blue)','stroke-width':2,'stroke-dasharray':'5 4'})}
@@ -40,9 +44,10 @@ function draw(box){
   const tip=document.createElement('div');tip.className='tip';tip.hidden=true;box.appendChild(tip);
   const show=e=>{const px=e.clientX-box.getBoundingClientRect().left;let i=0;t.forEach((v,k)=>{if(Math.abs(x(v)-px)<Math.abs(x(t[i])-px))i=k});
     const at=x(t[i]);line.setAttribute('x1',at);line.setAttribute('x2',at);dot.setAttribute('cx',at);dot.setAttribute('cy',y(all[i][1]));line.removeAttribute('visibility');dot.removeAttribute('visibility');
-    tip.textContent='';const b=document.createElement('b');b.textContent=short(all[i][1])+(i>=d.real.length?' forecast':'');tip.append(b,day(t[i]));tip.hidden=false;tip.style.top='4px';tip.style.left=Math.min(Math.max(at+8,0),W-tip.offsetWidth-4)+'px'};
+    tip.textContent='';const b=document.createElement('b');b.textContent=short(all[i][1])+(i>=d.real.length?' forecast':'');tip.append(b,day(t[i]));
+    const ago=(d.ago||[]).find(p=>p[0]==all[i][0]);if(ago)tip.append(document.createElement('br'),'a year before: '+short(ago[1]));tip.hidden=false;tip.style.top='4px';tip.style.left=Math.min(Math.max(at+8,0),W-tip.offsetWidth-4)+'px'};
   box.onpointermove=box.onpointerdown=show;box.onpointerleave=()=>{tip.hidden=true;line.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')};
 }
-const drawAll=()=>document.querySelectorAll('.chart').forEach(b=>{if(b.closest('details').open)draw(b)});
-document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>d.querySelectorAll('.chart').forEach(draw)));addEventListener('resize',drawAll);drawAll();
+const drawAll=()=>document.querySelectorAll('.chart[data-chart]').forEach(b=>{if(b.closest('details').open)draw(b)});
+document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>d.querySelectorAll('.chart').forEach(b=>draw(b))));addEventListener('resize',drawAll);drawAll();
 """
