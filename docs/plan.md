@@ -503,7 +503,7 @@ Version 1 is built from small agents with one job each. None of them is clever b
 
 ### What changes compared with the test version
 
-The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. Version 1 has about 5,700 lines. That is less than half, but more than the 3,000 to 4,000 that I had expected.
+The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. Version 1 has about 5,600 lines. That is less than half, but more than the 3,000 to 4,000 that I had expected.
 
 |  | Agents |
 | --- | --- |

@@ -87,7 +87,7 @@ Made-up businesses are tidier than real data. So the last test was on eight publ
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On the real files between 7% off (orders at warehouses) and 83% off (single kinds of pasta in a shop). That is about as good as the test version, which was put next to 30 published methods in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 19 agents was made to stop with an error, to crash and to hang, and was switched off. 118 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, and all 10 runs with a library missing or damaged had a page too |
+| Does every run end with a page? | Yes. Each of the 19 agents was made to stop with an error, to crash and to hang, and was switched off. 118 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 8 runs with an extra library missing or damaged. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 184 lines that were true, and caught all 366 that were spoiled on purpose |
 | Does it notice a damaged file? | 90 of 93 were stopped or put right. None of 48 normal weeks was stopped |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
