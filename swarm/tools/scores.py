@@ -27,6 +27,11 @@ def better(new, old, by=CLEARLY):
     return score(new) < by * score(old)
 
 
+def mostly(new, old):
+    """Better on at least half of the days? One day on which the other went badly wrong says little."""
+    return np.mean([a[0] <= b[0] for a, b in zip(new, old)]) >= .5
+
+
 def pick(marks, locked=None):
     """The simplest method, unless a later one clearly does better. `marks` has a list of marks for each, one for each earlier day.
 
@@ -57,16 +62,20 @@ def promise(marks):
     return float(np.mean([marks[method][d][0] for d, method in enumerate(picks)]))
 
 
-def mark(forecast, real, level, step, views=()):
+def mark(forecast, real, level, step, views=(), each_step=False):
     """How far off a forecast was. Both are tables of dates x things, with nothing where there is nothing to hold it against.
 
     Each thing is marked over blocks of four weeks if it is an amount, and step by step over four weeks if it is a level.
     The totals are marked step by step, for each group in the `views`. A few giants may not decide for everyone, so no thing counts for more than `MOST`.
+    With `each_step` it only counts how far off every single number is, as in most competitions.
     """
     size, blocked = max(round(MONTH / step), 1), not level and step < MONTH
-    if level:
+    if level and not each_step:
         forecast, real = forecast[:size], real[:size]
     f, r = forecast.to_numpy(float), real.to_numpy(float)
+    if each_step:
+        off = np.nansum(np.abs(f - r)) / max(np.nansum(np.abs(r[~np.isnan(f)])), 1e-9)
+        return off, 0., off, off, off
     big = np.nansum(np.abs(r), axis=0)
     fair_ = np.minimum(max(MOST, 5 / max(len(big), 1)) * big.sum() / np.maximum(big, 1e-9), 1)
     f, r = f * fair_, r * fair_

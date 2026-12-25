@@ -25,7 +25,8 @@ python show.py gym --runs 3     # three runs, four weeks apart, so that there is
 | `connecting.py` | Finds how the files connect: what goes in and out, what goes into what, which plan belongs to what, and which outside influences matter |
 | `answering.py` | Answers "what comes next?" and "how long will it take?", and picks the method on days in the past with the rest hidden. With many things, first a quick look at a part of them |
 | `carrying.py` | One of the methods: a vote on where a number is heading |
-| `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM or scikit-learn, and is only tried if the others miss by more than 10%. What it looks at was chosen by a test: [features](../features) |
+| `sharing.py` | One of the methods: a model that learns from all things at once. It needs LightGBM or scikit-learn, and is only tried if the others miss by more than 5%. What it looks at was chosen by a test: [features](../features) |
+| `ready_made.py` | One of the methods: a small model that others have already trained on very many series. It needs onnxruntime. The file of the model is in [swarm/methods](../../swarm/methods). It is also averaged with the other methods, and has to win on earlier days |
 | `totalling.py` | One of the methods: first the total of each group, for each day, and then the single things put right so that they add up to it. It needs LightGBM or scikit-learn too, and is tried last |
 | `allocating.py` | Shares a number from above, such as a target for a region or a year, out over what is below it |
 | `guarding.py` | The first gate. Puts each new file next to the last good one before anything else looks at it |

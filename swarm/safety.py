@@ -88,7 +88,7 @@ def copy(keep, to, now):
 
 def versions():
     out = {"python": platform.python_version(), "system": platform.system()}
-    for name in ("numpy", "pandas", "lightgbm", "scikit-learn", "psutil"):
+    for name in ("numpy", "pandas", "lightgbm", "scikit-learn", "onnxruntime", "psutil"):
         try:
             out[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:

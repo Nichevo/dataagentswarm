@@ -18,7 +18,7 @@ conda activate dataagentswarm
 python -m swarm FILES KEEP
 ```
 
-- The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 85 MB on Windows, 90 MB on a Mac and 130 MB on Linux.
+- The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 100 MB on Windows or a Mac, and 150 MB on Linux. The small ready-made model (22 MB) is already in this repository.
 - `FILES` is the folder with your CSV files, such as `C:\data\files`. They are only read, and never changed. If you have Excel files, save them as CSV first.
 - `KEEP` is a private folder for everything that the swarm makes and remembers, such as `C:\data\swarm`. It is made if it is not there. This code is public, so the swarm refuses to start if one of the two folders is inside this one.
 
@@ -53,6 +53,7 @@ The swarm works things out by itself, so all of this is optional. It follows you
 | Tell it what is coming | Add a file with dates in the future, such as planned promotions, holidays or your own forecast. It checks on the past how much each one matters, and corrects a forecast that is always too high or too low |
 | Look further ahead or less far | `days ahead` in `settings.csv` |
 | Rule out a method or an agent | `not allowed` and `switched off` in `settings.csv`, separated by commas. `memory.csv` and the tables in `runs` have the names |
+| Say what counts | `what counts` in `settings.csv`. Normally it is `the total of four weeks`: those have to be right, and a forecast may not lean to one side, because stock needs that. With `every single number` it only counts how far off each day or week is, as in most competitions. It is best to say this before the first run, because a method that has the job keeps it until another one is much better |
 | Say that something is wrong | “no” in the column `yours` of that line in `memory.csv` |
 | Choose the method yourself | Its name in the column `yours` of a line that starts with `method` |
 | Say what kind of column it is | `amount` (adds up), `level` (a reading) or `ahead` (known in advance) in the column `yours` of a line that starts with `column`. If the swarm was not sure there is no line yet, so add one with `kind`, `about` and `yours` |
@@ -82,6 +83,7 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 - **Any agent can fail.** Then the others work with what there is, and the page says what is missing.
 - **They ask, and carry on.** What is too hard becomes a question for you, and the rest of the run goes on.
 - **Few libraries.** Only numpy and pandas are needed. If another one is missing or does not start, the agents go around it.
+- **They average.** Different methods make different mistakes. So the average of a pattern, a model that learned from all of your numbers, and a [ready-made model](swarm/methods/ready.py) that has seen thousands of other series is tried too, and the forecast that counts averages several runs.
 - **No cheating.** Methods are chosen on days in the past with the rest hidden. A method that has the job keeps it until another one is clearly better.
 - **Telling is separate from working out.** A storyteller writes a few plain sentences. A checker works out every number in them again from your files before you see them.
 - **People decide.** The swarm explains. It never places an order.
@@ -99,16 +101,16 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 
 ## What the tests of version 1 showed
 
-Made-up businesses are tidier than real data. So the last test was on eight public files with real sales, which brought ten mistakes to light that the made-up ones had never shown. They are repaired, but files of your own may well show the next one.
+Made-up businesses are tidier than real data. So it was also tested on eight public files with real sales, which brought ten mistakes to light that the made-up ones had never shown. They are repaired, but files of your own may well show the next one. Its forecast methods then got eleven more public files that nobody here had opened before, and came [8th among 31 methods](docs/competitions.md#eleven-files-the-swarm-had-never-seen).
 
 | Question | Result |
 | --- | --- |
-| How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On the real files between 7% off (orders at warehouses) and 83% off (single kinds of pasta in a shop). That is about as good as the test version, which was put next to 30 published methods in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 19 agents was made to stop with an error, to crash and to hang, and was switched off. 118 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 8 runs with an extra library missing or damaged. Without numpy or pandas it cannot start, and one sentence says what to type |
-| Is the story true? | The Story checker confirmed all 184 lines that were true, and caught all 366 that were spoiled on purpose |
-| Does it notice a damaged file? | 90 of 93 were stopped or put right. None of 48 normal weeks was stopped |
+| How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
+| Does every run end with a page? | Yes. Each of the 19 agents was made to stop with an error, to crash and to hang, and was switched off. 118 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
+| Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 1.8 GB of memory |
+| How long does it take? | For 500 items in 20 stores with three years of days, 2.5 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
 

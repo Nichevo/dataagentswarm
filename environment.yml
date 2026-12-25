@@ -16,4 +16,5 @@ dependencies:
   - pandas=2.3
   - libblas=*=*openblas     # numpy needs one library for its sums. This is the small one: 5 MB instead of 116 MB on Windows
   - lightgbm                # the forecast methods that learn from everything together
+  - onnxruntime             # runs the small ready-made model that comes with the swarm
   - psutil                  # how much memory each brain takes

@@ -1,5 +1,6 @@
 numpy
 pandas<3
-# not needed. The first is for the methods that learn from everything together, the second sees how much memory each brain takes
+# not needed. The first is for the methods that learn from everything together, the second for the small ready-made model, and the third sees how much memory each brain takes
 lightgbm
+onnxruntime
 psutil

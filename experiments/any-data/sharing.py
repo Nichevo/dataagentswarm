@@ -11,19 +11,22 @@ import pandas as pd
 
 import libraries
 
-THINGS, WEEKS = 100, 40                         # with fewer things or a shorter history there is too little to learn from
+THINGS, WEEKS = 100, 40                         # with a shorter history, or with fewer numbers than so many things have in so many weeks, there is too little to learn from
 EXAMPLES, EACH = 200_000, 40                    # at most this many in all, and for each thing
+AGAIN = 8                                       # with fewer things than that, each number is used about this many times, each time seen from another day
 BACK = 110                                      # weeks back to take examples from
 WINDOWS = (1, 2, 4, 8, 13, 26, 52)              # weeks
 FAR = 60                                        # steps. A promotion that is further away than that does not matter
 KINDS = {"the middle": dict(objective="quantile", alpha=.55), "the average": dict(objective="tweedie", tweedie_variance_power=1.5)}        # one model for each. What they say is averaged
+MIDDLE = dict(objective="quantile", alpha=.5)
 MODEL = dict(learning_rate=.08, num_leaves=31, min_data_in_leaf=100, feature_fraction=.6, bagging_fraction=.7, bagging_freq=1, lambda_l2=1., max_bin=127, num_threads=1, seed=0, deterministic=True, force_row_wise=True, verbose=-1)
 ROUNDS = 150
+RUNS = 3                                        # for the forecast that counts. Trying things out on earlier days takes one
 
 
 def enough(y, step):
     """Is there enough to learn from? Months are too few and too far apart."""
-    return step < 28 and y.shape[1] >= THINGS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS and libraries.can_learn()
+    return step < 28 and y.size >= THINGS * WEEKS and (y.index[-1] - y.index[0]).days >= 7 * WEEKS and libraries.can_learn()
 
 
 class Seen:
@@ -111,10 +114,16 @@ class Seen:
         return np.stack(np.broadcast_arrays(*out), axis=1).astype(np.float32), size
 
 
-def ahead(y, dates, groups=(), influences=()):
-    """What comes next for every thing, as dates x things. y is dates x things, with NaN before a thing began."""
-    seen, many, rng = Seen(y, dates, groups, influences), len(dates), np.random.default_rng(0)
-    want = min(EXAMPLES, EACH * seen.things)
+def ahead(y, dates, groups=(), influences=(), only_middle=False, runs=1):
+    """What comes next for every thing, as dates x things. y is dates x things, with NaN before a thing began. Halfway between the middle and the average of what could happen, or only the middle.
+    With several runs, each one learns from other examples, and what they say is averaged."""
+    seen = Seen(y, dates, groups, influences)
+    return pd.DataFrame(sum(one_run(seen, len(dates), only_middle, run) for run in range(runs)) / runs, dates, y.columns)
+
+
+def one_run(seen, many, only_middle, run):
+    y, rng = seen.y, np.random.default_rng(run)
+    want = min(EXAMPLES, EACH * seen.things if seen.things >= THINGS else AGAIN * y.size)
     draw = lambda size, low, high: rng.integers(low, high, size)
     i, h = draw(3 * want, 0, seen.things), draw(3 * want, 1, many + 1)
     t = seen.steps - 1 - h - draw(3 * want, 0, max(min(BACK * seen.week, seen.steps - many - 8 * seen.week), 1))
@@ -127,8 +136,8 @@ def ahead(y, dates, groups=(), influences=()):
     awake = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week)
     out = np.zeros((many, seen.things))
     if len(awake) and len(fine) > 10 * MODEL["min_data_in_leaf"]:
-        models = [libraries.learn(x, came, size, {**MODEL, **kind}, ROUNDS) for kind in KINDS.values()]
+        models = [libraries.learn(x, came, size, {**MODEL, **kind, "seed": run}, ROUNDS) for kind in ([MIDDLE] if only_middle else KINDS.values())]
         for k in range(many):
             x, size = seen.look(np.full(len(awake), seen.steps - 1), awake, np.full(len(awake), k + 1))
             out[k, awake] = np.mean([np.maximum(says(x), 0) for says in models], axis=0) * size
-    return pd.DataFrame(out, dates, y.columns)
+    return out

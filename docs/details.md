@@ -310,10 +310,10 @@ Start with one PC and one folder of CSV files. Decisions come next, once the pic
 
 ### How it would be built
 
-- **Python** for the agents, with LightGBM for the heavier forecasting. The simpler methods are a few lines of our own code each. Only numpy and pandas are really needed, and there is a way around every other library.
+- **Python** for the agents, with LightGBM and a small ready-made model for the heavier forecasting. The simpler methods are a few lines of our own code each. Only numpy and pandas are really needed, and there is a way around every other library.
 - **Plain tables in one folder**, instead of a database. That is enough for 20 stores by 1,000 items, and you can open every one of them. If your files ever get too big for that, DuckDB can [work with data larger than memory](https://duckdb.org/docs/1.4/guides/performance/how_to_tune_workloads) by using the disk.
 - **Small shared tools** that decide nothing, such as reading a table or working out a score. [The plan](plan.md) says how a mistake in one of them can’t take everything down.
-- **conda** to set it up, with two commands. On Windows that takes 83 MB. It was tried on Linux. For Windows and the Mac, we checked that all parts are there and fit together.
+- **conda** to set it up, with two commands. On Windows that takes 102 MB. It was tried on Linux. For Windows and the Mac, we checked that all parts are there and fit together.
 - **A web page on your own PC** for the living picture. It is one file that needs no internet, and the test version already makes it.
 - **Its own public repo for the code.** Your real data stays on your PC and is never uploaded. The code is built and tested with made-up and public files only, and nobody has to see yours.
 
