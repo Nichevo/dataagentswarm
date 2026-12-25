@@ -2,9 +2,11 @@
 
     python vn1.py practice       the four earlier stretches. This never opens the file with the outcome
     python vn1.py final          writes files/vn1_forecast.csv. Neither does this
-    python vn1.py score          compares it with what was sold, and with the best five teams
+    python vn1.py brains         the brains of ../any-data do it alone, from one CSV file with sales. Writes files/vn1_brains.csv. About two minutes
+    python vn1.py score          compares them with what was sold, and with the best five teams
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -49,6 +51,23 @@ def forecast(sales, price, things, dates):
     return items, items * np.clip((clients[client] + total) / 2, .5, 2)
 
 
+def brains(sales):
+    """The brains get the sales of each week as text, from the first sale on, and nothing else."""
+    sys.path.insert(0, str(Path(__file__).parents[1] / "any-data"))
+    from answering import Forecaster
+    from connecting import Data, connect
+    from reading import read as understand
+    sold, who = sales.to_numpy(float).T, sales.index.to_frame(index=False).astype(str)
+    week, item = np.nonzero(np.cumsum(sold > 0, 0) > 0)
+    rows = who.iloc[item].reset_index(drop=True).assign(week=np.asarray(sales.columns)[week], units=sold[week, item].astype(int).astype(str))
+    data = Data(*understand({"sales": rows}))
+    number = data.numbers("amount", "level")[0]
+    f = Forecaster(data, connect(data), ahead=7 * AHEAD)
+    said = f.answer(data, number).reindex(columns=pd.MultiIndex.from_frame(who[list(number.things)])).fillna(0)
+    print(f"They chose: {f.picks[number]}")
+    return pd.DataFrame(said.to_numpy()[:AHEAD].T, sales.index, [str(day.date()) for day in said.index[:AHEAD]])
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "practice"
     sales, price = read("Sales"), read("Price")
@@ -64,9 +83,12 @@ if __name__ == "__main__":
         days = [str((dates[-1] + pd.Timedelta(weeks=h)).date()) for h in range(1, AHEAD + 1)]
         for name, f in zip(("vn1_without_the_last_step.csv", "vn1_forecast.csv"), forecast(Y, P, things, dates)):
             pd.DataFrame(f.T, sales.index, days).to_csv(FILES / name)
+    elif what == "brains":
+        brains(sales).to_csv(FILES / "vn1_brains.csv")
     else:
         real = read("Sales", (2,))
-        for file in (*sorted((FOLDER / "Top 5 forecasts").glob("*.csv")), FILES / "vn1_forecast.csv", FILES / "vn1_without_the_last_step.csv"):
+        ours = [f for name in ("vn1_forecast.csv", "vn1_without_the_last_step.csv", "vn1_brains.csv") if (f := FILES / name).exists()]
+        for file in (*sorted((FOLDER / "Top 5 forecasts").glob("*.csv")), *ours):
             f = pd.read_csv(file).set_index(KEYS).reindex(real.index)
             say(file.stem, *score(f.to_numpy(float), real.to_numpy(float)))
         say("repeating the last week", *score(np.repeat(Y[-1:].T, AHEAD, 1), real.to_numpy(float)))

@@ -1,0 +1,85 @@
+The published test weeks played again on 25 December 2026, once with the two kinds of features that sharing.py got last ("before and after" and "its own answer") and once without them. Nothing else differs.
+It is a second look at the same weeks. Some repairs were made after mistakes that the first look had shown, so only the difference between "with" and "without" is a fair test.
+
+with     departments 1     miss  11.6%  lean  +1.1%  pattern of each one, with a vote on where it is heading, with what came a year ago
+with     drug stores 1     miss   9.1%  lean  -4.1%  what all of them teach
+with     drug stores 2     miss  10.9%  lean  -3.8%  pattern of each one, with calendar.promo, with what the totals say
+with     drug stores 3     miss  11.5%  lean  +4.8%  pattern of each one, with calendar.promo
+with     drug stores 4     miss  10.3%  lean  -0.2%  pattern of each one, with calendar.promo
+with     drug stores 5     miss  11.5%  lean  -4.9%  pattern of each one, with calendar.promo, with calendar.state_holiday: a
+with     drug stores 6     miss  18.2%  lean  -5.2%  pattern of each one, with calendar.promo, with what came a year ago
+with     drug stores 7     miss   8.5%  lean  -0.1%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago
+with     drug stores 8     miss  13.6%  lean  -1.6%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago
+with     drug stores 9     miss   7.7%  lean  -0.9%  pattern of each one, with a vote on where it is heading, with what came a year ago, with calendar.promo, with what all of them teach
+with     drug stores 10    miss  10.7%  lean  +3.1%  pattern of each one, with calendar.promo, with a vote on where it is heading, with what comes back every year
+with     online grocer 1   miss  32.4%  lean  -6.2%  what all of them teach
+with     supermarkets 1    miss  14.1%  lean  -6.0%  what all of them teach
+with     supermarkets 2    miss  23.6%  lean  -0.6%  what all of them teach
+with     supermarkets 3    miss  23.5%  lean  -4.8%  what all of them teach
+with     supermarkets 4    miss  14.2%  lean  -1.7%  pattern of each store, with a vote on where it is heading, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+with     supermarkets 5    miss  13.9%  lean  -7.8%  pattern of each store, with holidays.holiday, with a vote on where it is heading, with promotions.items_on_promotion, with what all of them teach
+with     supermarkets 6    miss  15.0%  lean  +4.0%  pattern of each store, with what all of them teach, with what the totals say
+with     supermarkets 7    miss  13.8%  lean  -0.5%  pattern of each store, with what all of them teach
+with     supermarkets 8    miss  12.9%  lean  -0.9%  pattern of each store, with promotions.items_on_promotion, with holidays.holiday, with what all of them teach
+with     supermarkets 9    miss  12.0%  lean  +3.4%  pattern of each store, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+with     supermarkets 10   miss  14.1%  lean  +1.0%  what all of them teach
+
+without  departments 1     miss  11.6%  lean  +1.1%  pattern of each one, with a vote on where it is heading, with what came a year ago
+without  drug stores 1     miss  10.7%  lean  -5.0%  pattern of each one, with calendar.promo, with what all of them teach
+without  drug stores 2     miss  10.9%  lean  -3.8%  pattern of each one, with calendar.promo, with what the totals say
+without  drug stores 3     miss  11.5%  lean  +4.8%  pattern of each one, with calendar.promo
+without  drug stores 4     miss  10.3%  lean  -0.2%  pattern of each one, with calendar.promo
+without  drug stores 5     miss  11.5%  lean  -4.9%  pattern of each one, with calendar.promo, with calendar.state_holiday: a
+without  drug stores 6     miss  18.2%  lean  -5.2%  pattern of each one, with calendar.promo, with what came a year ago
+without  drug stores 7     miss   8.5%  lean  -0.1%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago
+without  drug stores 8     miss  13.6%  lean  -1.6%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago
+without  drug stores 9     miss   8.9%  lean  -1.1%  pattern of each one, with a vote on where it is heading, with what came a year ago, with calendar.promo, with what all of them teach
+without  drug stores 10    miss  10.7%  lean  +3.1%  pattern of each one, with calendar.promo, with a vote on where it is heading, with what comes back every year
+without  online grocer 1   miss  35.6%  lean  -1.4%  pattern of each one, with prices.discount, with calendar.orders, with calendar.holiday
+without  supermarkets 1    miss  14.1%  lean  -6.5%  what all of them teach
+without  supermarkets 2    miss  24.2%  lean  -0.3%  what all of them teach
+without  supermarkets 3    miss  25.1%  lean  -1.2%  what all of them teach
+without  supermarkets 4    miss  14.2%  lean  -1.5%  pattern of each store, with a vote on where it is heading, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+without  supermarkets 5    miss  14.2%  lean  -8.6%  pattern of each store, with holidays.holiday, with a vote on where it is heading, with promotions.items_on_promotion, with what all of them teach
+without  supermarkets 6    miss  16.5%  lean  +4.0%  pattern of each store, with what the totals say
+without  supermarkets 7    miss  13.7%  lean  -0.8%  pattern of each store, with what all of them teach
+without  supermarkets 8    miss  12.9%  lean  -0.9%  pattern of each store, with promotions.items_on_promotion, with holidays.holiday, with what all of them teach
+without  supermarkets 9    miss  12.0%  lean  +3.1%  pattern of each store, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+without  supermarkets 10   miss  14.0%  lean  +1.1%  what all of them teach
+
+Next to the published results
+
+with them
+supermarkets    10 of 10 stretches  brains 0.157  better than 19 of 30  best 0.138 (Chronos-2)
+drug stores     10 of 10 stretches  brains 0.112  better than 26 of 30  best 0.100 (TabPFN-TS)
+online grocer   1 of 1 stretches  brains 0.324  better than 23 of 30  best 0.270 (TabPFN-TS)
+departments     1 of 1 stretches  brains 0.116  better than 19 of 30  best 0.093 (TabPFN-TS)
+
+without them
+supermarkets    10 of 10 stretches  brains 0.161  better than 16 of 30  best 0.138 (Chronos-2)
+drug stores     10 of 10 stretches  brains 0.115  better than 25 of 30  best 0.100 (TabPFN-TS)
+online grocer   1 of 1 stretches  brains 0.356  better than 21 of 30  best 0.270 (TabPFN-TS)
+departments     1 of 1 stretches  brains 0.116  better than 19 of 30  best 0.093 (TabPFN-TS)
+
+M5, the last month (WRMSSE)
+
+M5 the brains, with them     0.575    averaged with the separate model of m5.py  0.585
+M5 the brains, without them  0.575    averaged with the separate model of m5.py  0.585
+In no store of the M5 was the model with the features chosen, so nothing could change. The table in the README says 0.605 for that average, from an older version.
+
+
+With the features, and with the new rule: the model that learns from everything gets a turn if the others are more than 5% off, and no longer 10%
+
+departments 1     miss  11.6%  lean  +1.1%  pattern of each one, with a vote on where it is heading, with what came a year ago
+drug stores 1     miss   9.1%  lean  -4.1%  what all of them teach
+drug stores 2     miss   8.5%  lean  -0.2%  what all of them teach
+drug stores 3     miss   9.7%  lean  +3.4%  what all of them teach
+drug stores 4     miss   8.5%  lean  +3.2%  what all of them teach
+drug stores 5     miss   8.8%  lean  -0.4%  what all of them teach
+drug stores 6     miss  16.3%  lean  -3.1%  pattern of each one, with calendar.promo, with what came a year ago, with what all of them teach
+drug stores 7     miss   8.0%  lean  -0.2%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago, with what all of them teach
+drug stores 8     miss   9.8%  lean  -1.7%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago, with what all of them teach
+drug stores 9     miss   7.7%  lean  -0.9%  pattern of each one, with a vote on where it is heading, with what came a year ago, with calendar.promo, with what all of them teach
+drug stores 10    miss   8.4%  lean  +0.3%  what all of them teach
+
+drug stores     10 of 10 stretches  brains 0.095  better than 30 of 30  best 0.100 (TabPFN-TS)

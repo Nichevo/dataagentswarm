@@ -133,6 +133,20 @@ So a good start counts for more than evolving, and evolving on its own can go wr
 
 The good start and a record for each kind of item fit in version 1. Evolving can wait for version 2, as it needs some months of forecasts to learn from.
 
+## How you give directions
+
+You never have to, because the brains work things out by themselves. But if you know something that no file says, version 1 listens in these ways. Each one was tried on made-up shops, and the brains followed it.
+
+| You want to | Do this |
+| --- | --- |
+| Look at one part, such as one family or region | Put only those files in a folder, and give it a private folder of its own |
+| Tell what is coming | Add a file with dates in the future: planned promotions, holidays, or your own forecast. The brains check on the past how much it matters, and correct a forecast that is always too high or too low |
+| Look further ahead, or rule out a method or an agent | Change `settings.csv` |
+| Overrule what they learned | Write “no” or what is right in the column `yours` of `memory.csv`. That holds in later runs too |
+| Answer a question | Fill in the last column of `questions.csv` |
+
+**What is not possible yet.** You cannot say “focus on these stores”, “keep this total” or “this new group sells like that one”. The proposal is one small file, `directions.csv`, with a line for each wish, and every line is optional. The page would then show what each direction changed, and later whether the forecast was better with it. It is meant as the first part of version 2.
+
 ## How it finds out what is really happening
 
 Rules say how things should work. The files say what really happened. The brains keep comparing the two: what was forecast and what was sold, what was asked for and what was sent, what was promised and what arrived. Where there is a gap, they follow it back.
@@ -302,6 +316,21 @@ A model such as LightGBM only knows what it is given. Those clues are called fea
 
 Files with promotions and holidays that are known in advance gain the most, and the web shops have none in their file. In the Walmart shop, 62% of the items sell less than one piece a day, and better clues don’t change that. For the whole swarm, the drug stores went from 15.2% off to 13.9% and the supermarkets from 14.8% to 14.3%. For the online grocer and the departments it made no real difference, because this model is only one of several methods.
 
+**Dates and the past matter most.** A sales file only says what was sold, and perhaps which days have a promotion. The rest has to be made: the week of the year, the weekday, the averages of the last weeks, the same weekday of earlier weeks, and the same week a year ago. This is how far off the model was when it got them one after another:
+
+| Sales file | Only what the file says | And the date | And the past | And what is near |
+| --- | --- | --- | --- | --- |
+| **Supermarkets** | 23.6% | 17.6% | 12.7% | 12.5% |
+| **Drug stores** | 13.3% | 11.2% | 9.6% | 8.7% |
+| **Departments of Walmart** | 14.1% | 13.8% | 8.5% | 8.5% |
+| **Online grocer** | 24.9% | 23.2% | 20.7% | 19.7% |
+| **Web shops** | 47.0% | 48.0% | 41.5% | 41.5% |
+| **One Walmart shop** | 74.8% | 72.4% | 70.2% | 70.2% |
+
+**Would a feature for growth help?** I tried three more kinds: how fast something grows, what the season will do between now and then, and the day of the year as a smooth line. They did not bring more, also not for a quarter or half a year ahead. What is there already holds the season and most of the growth, because the model sees last year at this time, and forecasts how many times the recent level it will be. So the brains did not get them.
+
+**The model did not always get its turn.** Learning from everything takes time, so the brains only tried it if their other methods were more than 10% off. That rule cost more than any feature brought. In the drug stores, ten tests went from 11.2% to 9.5% off without it. Now the model gets a turn from 5% on.
+
 **Can an agent find good clues by itself?** Yes, and it did about as well as the two that I picked from all six files. But it needs 5 to 12 minutes for a file, so it is something to do now and then, and it is not a part of the brains yet. It also learned to only add. When it took clues away that seemed useless on three earlier stretches, the supermarkets got 4% worse on the newest weeks.
 
 ## How it gets from a total to single items
@@ -328,6 +357,33 @@ A target for a region or a year is of little use in a store. So the brains share
 **Two targets that cannot both be true.** If the regions add up to something else than the families, the brains do not hide that. They use one, say which, and ask you.
 
 **From the top down, or from the bottom up?** Without a target, the brains can forecast the total and share that out, or forecast each item and add those up. Purely from the top down was seldom best. On small files, halfway between the two was. On 35 parts of real sales files it was closer 13 times and further off 3 times, by 2% on average. So that is what they use, unless it did worse on earlier weeks. For large files, a model of the totals does this job.
+
+## Five years ahead, down to raw materials
+
+Some companies plan with one number for each product group and year, five years ahead, for all stores together. By then most of what is sold are items that do not exist yet, some groups have yet to start, and some stores have many more items.
+
+![From one number a year to a range for each raw material](images/five-years.png)
+
+*From a yearly forecast to raw materials*
+
+This is a test on made-up companies, and it is not in version 1. In twelve companies that nothing was chosen on, this is how far off it was:
+
+|  | Year 1 | Year 3 | Year 5 | Year 5, if split like last year |
+| --- | --- | --- | --- | --- |
+| Everything together | 2% | 5% | 7% | 15% |
+| What to make in a quarter | 3% | 5% | 7% | 11% |
+| A group in a month | 5% | 10% | 14% | 30% |
+| A group in a store | 9% | 16% | 21% | 42% |
+| One raw material | 7% | 17% | 23% | 31% |
+| An item of today in a store | 28% | 88% | no use | no use |
+
+**Single items are of use for a year or two.** After that, nobody knows which of them are still sold. So the brains keep a part of each group for new items, and that part grows with each year. Stores, months and materials still add up.
+
+**Old forecasts are the most valuable file.** They show how far off the yearly numbers usually are, and in which direction. That took the total of the fifth year from 15% to 7% off.
+
+**A direction is worth it if it says something no file knows.** Four main materials for each new group took one raw material in the fifth year from 30% to 23% off. Only saying that a new group is made like another one did not help. Everything you can add is optional.
+
+**One raw material stays uncertain,** because nobody knows the recipes of future items. So each one gets a low, a likely and a high amount. The brains go back to earlier years to see how far apart these must be. What was really needed was in between in 79% of all cases, and the aim was 80%.
 
 ## How it tells the story
 
@@ -476,13 +532,13 @@ Short history is harder. With six months of it, the average miss went from 9.9% 
 
 ## How it does against the best forecasters
 
-Made-up data is tidier than real data. So the brains also played five forecasting competitions afterwards, with real files, and with the real weeks kept hidden until the end.
+Made-up data is tidier than real data. So the brains also played five forecasting competitions and eight public files with real numbers. This is where they stand on 25 December 2026.
 
-![Level with the winner or better in two competitions, 5 to 16% behind in three](images/competitions.png)
+![Level with the best or better in 4 of 13, 5 to 14% behind in 6, further behind in 3](images/competitions.png)
 
-*How far off each one was, compared with the winner of the competition*
+*How far off each one was, compared with the best. That is the winner for M3, M4, M5, VN1 and VN2, and the best of 30 published methods for the others*
 
-They are good at weekly orders and at series of all kinds, and still behind with large files of sales. In VN1 even a method that only repeats the last week did better, because my last step made the total too high. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
+They are level with the best or better in 4 of the 13, and 5 to 14% behind in 6 more. The blue dots are on weeks that had been used before, so they are a hint and not a proof. The first fair test is the one that counts, and there VN1 and most of the large sales files were further behind. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
 
 **On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
 

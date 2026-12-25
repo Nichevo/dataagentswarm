@@ -21,6 +21,16 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 | Does the memory help? | A number changes method 0.5 times a year instead of 5, and a run takes 2 seconds instead of 8. That cost 0.2 points of accuracy |
 | Is the story true? | The checker caught 1,958 of 1,985 mistakes that were put in on purpose |
 
+**Five years ahead** ([long-range](../experiments/long-range)): twelve made-up companies with only a yearly forecast for each product group. By the fifth year most items are new, and some groups and stores have grown. This is not a part of version 1
+
+| Question | Result |
+| --- | --- |
+| Is the total right in the fifth year? | 6.9% off. The forecast as it was given would have been 14.6% off. The difference is what the brains learned from earlier forecasts |
+| What does each store sell of a group in the fifth year? | 20.9% off, and 41.6% if everything is split like last year |
+| How much has to be made in a quarter of the fifth year? | 7.3% off, and 10.7% if everything is split like last year |
+| How much of one raw material? | 23.1% off in the fifth year. What was really needed was between low and high in 79% of all cases, and the aim was 80% |
+| Do directions from a person help? | Four main materials for each new group do: without them one raw material is 30.0% off in the fifth year. “It is made like that group” does not |
+
 **Counting, m³ and containers** ([counting](../experiments/counting)): twelve made-up companies. This is not a part of the brains yet
 
 | Question | Result |
@@ -32,23 +42,23 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 **Real data** ([competitions](../experiments/competitions)): files on which many teams have tried their best. Lower is better
 
-| Competition | A simple method | The brains | The winner |
-| --- | --- | --- | --- |
-| VN2, weekly orders | 4,334 | **3,633** | 3,763 |
-| M3, series of all kinds | 15.83 | **13.34** | 13.35 |
-| M4, series of all kinds | 14.00 | **12.37** | 11.76 |
-| M5, daily sales of Walmart | 0.671 | **0.605** | 0.520 |
-| VN1, weekly sales of 15,000 products | 50.7% | **54.0%** | 46.4% |
+| Competition | A simple method | First fair test | Latest, on the same weeks | The winner |
+| --- | --- | --- | --- | --- |
+| VN2, weekly orders | 4,334 | **3,633** | not played again | 3,763 |
+| M3, series of all kinds | 15.83 | **13.34** | not played again | 13.35 |
+| M4, series of all kinds | 14.00 | **12.37** | not played again | 11.76 |
+| M5, daily sales of Walmart | 0.671 | **0.605** | 0.575 | 0.520 |
+| VN1, weekly sales of 15,000 products | 50.7% | **54.0%** | 46.9% | 46.4% |
 
-For VN1, VN2 and M5 a separate program does a part of the work. The page also says what went wrong in VN1.
+In the first test a separate program did a part of the work for VN1, VN2 and M5. The latest results of VN1 and M5 are from the brains alone. Those weeks had been used by then, so the latest numbers are a hint and not a proof.
 
 A number from above is harder to share out there than in made-up data. If the total of a region is right, each item in each shop is 8% to 39% off in six real files, and 32% to 134% if it is shared out evenly.
 
-The model that learns from everything together got two new kinds of clues, such as how long it is until the next promotion ([features](../experiments/features)). On weeks that nothing was chosen on, its miss got 12% smaller for drug stores, 4% for an online grocer and 1.5% for supermarkets. Three other files stayed the same.
+The model that learns from everything together got two new kinds of clues, such as how long it is until the next promotion ([features](../experiments/features)). On weeks that nothing was chosen on, its miss got 12% smaller for drug stores, 4% for an online grocer and 1.5% for supermarkets. Three other files stayed the same. Features made out of the dates and the past matter far more: together they took the supermarkets from 23.6% off to 12.7%, and the departments of Walmart from 14.1% to 8.5%. Three more kinds, for growth and season, brought nothing on top of that.
 
 They can also learn over time which methods work ([evolving](../experiments/evolving)). In six real sales files a simple method got 10% better by starting with what worked on other files, and by swapping its worst versions for small changes of its best ones. This is not a part of the brains yet.
 
-Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses.
+Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses. In a second look at the same weeks they were closer, but those weeks had been used by then. [All 13 sets by name](competitions.md), next to the best.
 
 **A planning system** ([drp](../experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
 

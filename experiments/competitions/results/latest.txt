@@ -1,0 +1,77 @@
+The latest run of every set, on 25 December 2026: the brains alone, and the model that learns from everything gets a turn if the others are more than 5% off.
+It is a second look at weeks that had been used before, so it is a hint and not a proof. The first fair test of the eight files is in eight-files.txt.
+M3, M4 and VN2 were not played again.
+
+VN1 (python vn1.py brains, then python vn1.py score). They chose what all of them teach
+
+1st place of the competition                  46.37%   miss  45.25   lean  +1.12
+2nd place of the competition                  46.57%   miss  46.26   lean  -0.31
+3rd place of the competition                  47.58%   miss  46.00   lean  +1.58
+4th place of the competition                  47.74%   miss  47.54   lean  -0.20
+5th place of the competition                  48.08%   miss  44.99   lean  +3.09
+vn1_forecast                                  53.99%   miss  46.90   lean  +7.09
+vn1_without_the_last_step                     46.43%   miss  44.41   lean  -2.02
+vn1_brains                                    46.90%   miss  44.47   lean  -2.43
+repeating the last week                       50.70%   miss  50.13   lean  -0.56
+
+M5, the last month, WRMSSE (python m5.py brains, for each shop): 0.575. The winner 0.520
+
+The eight files (python stores.py)
+
+Rossmann, drug stores 1              miss   9.1%  lean  -4.1%  what all of them teach
+Rossmann, drug stores 2              miss   8.5%  lean  -0.2%  what all of them teach
+Rossmann, drug stores 3              miss   9.7%  lean  +3.4%  what all of them teach
+Rossmann, drug stores 4              miss   8.5%  lean  +3.2%  what all of them teach
+Rossmann, drug stores 5              miss   8.8%  lean  -0.4%  what all of them teach
+Rossmann, drug stores 6              miss  16.3%  lean  -3.1%  pattern of each one, with calendar.promo, with what came a year ago, with what all of them teach
+Rossmann, drug stores 7              miss   8.0%  lean  -0.2%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago, with what all of them teach
+Rossmann, drug stores 8              miss   9.8%  lean  -1.7%  pattern of each one, with a vote on where it is heading, with calendar.promo, with what came a year ago, with what all of them teach
+Rossmann, drug stores 9              miss   7.7%  lean  -0.9%  pattern of each one, with a vote on where it is heading, with what came a year ago, with calendar.promo, with what all of them teach
+Rossmann, drug stores 10             miss   8.4%  lean  +0.3%  what all of them teach
+Favorita, supermarkets 1             miss  14.1%  lean  -6.0%  what all of them teach
+Favorita, supermarkets 2             miss  23.6%  lean  -0.6%  what all of them teach
+Favorita, supermarkets 3             miss  23.5%  lean  -4.8%  what all of them teach
+Favorita, supermarkets 4             miss  14.2%  lean  -1.6%  pattern of each store, with a vote on where it is heading, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+Favorita, supermarkets 5             miss  13.9%  lean  -7.8%  pattern of each store, with holidays.holiday, with a vote on where it is heading, with promotions.items_on_promotion, with what all of them teach
+Favorita, supermarkets 6             miss  15.0%  lean  +4.0%  pattern of each store, with what all of them teach, with what the totals say
+Favorita, supermarkets 7             miss  13.8%  lean  -0.5%  pattern of each store, with what all of them teach
+Favorita, supermarkets 8             miss  12.9%  lean  -0.9%  pattern of each store, with promotions.items_on_promotion, with holidays.holiday, with what all of them teach
+Favorita, supermarkets 9             miss  12.0%  lean  +3.4%  pattern of each store, with holidays.holiday, with promotions.items_on_promotion, with what all of them teach
+Favorita, supermarkets 10            miss  14.1%  lean  +1.0%  what all of them teach
+Rohlik sales, online grocer 1        miss  32.4%  lean  -6.2%  what all of them teach
+Walmart stores, departments 1        miss  11.6%  lean  +1.1%  pattern of each one, with a vote on where it is heading, with what came a year ago
+Recruit, restaurants 1               miss  36.9%  lean  -1.9%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+Recruit, restaurants 2               miss  35.7%  lean  -4.7%  pattern of each one, with a vote on where it is heading, with what all of them teach, with half of the way to what the total says
+Recruit, restaurants 3               miss  36.8%  lean  +0.2%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+Recruit, restaurants 4               miss  40.1%  lean -13.4%  pattern of each one, with half of the way to what the total says
+Recruit, restaurants 5               miss  43.9%  lean +18.2%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+Recruit, restaurants 6               miss  34.3%  lean  -1.7%  what all of them teach
+Recruit, restaurants 7               miss  34.1%  lean  -5.9%  pattern of each one, with what all of them teach
+Recruit, restaurants 8               miss  36.3%  lean  +2.5%  what all of them teach
+Pasta sales, pasta 1                 miss  74.2%  lean  +1.4%  pattern of each brand, with a vote on where it is heading, with what all of them teach, with what the totals say
+Pasta sales, pasta 2                 miss  77.7%  lean -17.6%  pattern of each group found in item, with a vote on where it is heading, with what all of them teach
+Pasta sales, pasta 3                 miss  74.7%  lean  +4.6%  pattern of each one, with a vote on where it is heading, with what all of them teach
+Pasta sales, pasta 4                 miss  73.9%  lean  +0.5%  pattern of each one, with a vote on where it is heading, with what all of them teach
+Pasta sales, pasta 5                 miss  72.0%  lean -19.7%  what all of them teach
+Pasta sales, pasta 6                 miss  76.8%  lean  -9.9%  pattern of each one, with a vote on where it is heading, with what all of them teach
+Pasta sales, pasta 7                 miss  79.8%  lean -11.7%  pattern of each one, with a vote on where it is heading, with what all of them teach, with what the totals say
+Pasta sales, pasta 8                 miss  71.8%  lean  +6.3%  pattern of each one, with a vote on where it is heading, with what all of them teach, with what the totals say
+Pasta sales, pasta 9                 miss  84.1%  lean  +9.4%  pattern of each one, with a vote on where it is heading, with what the totals say
+Pasta sales, pasta 10                miss  69.0%  lean -18.8%  what all of them teach
+Hermes, fashion 1                    miss  12.3%  lean  -1.5%  what all of them teach
+Rohlik orders, warehouse orders 1    miss   8.4%  lean  -8.3%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+Rohlik orders, warehouse orders 2    miss   7.0%  lean  -0.3%  recent average, with half of the way to what the total says
+Rohlik orders, warehouse orders 3    miss   8.8%  lean  -8.0%  recent average, with half of the way to what the total says
+Rohlik orders, warehouse orders 4    miss   7.7%  lean  -3.9%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+Rohlik orders, warehouse orders 5    miss   8.6%  lean  +4.3%  pattern of each one, with a vote on where it is heading, with half of the way to what the total says
+
+Next to the published results of 30 methods
+
+Rossmann, drug stores                miss   9.5%  better than 30 of 30   the best  10.0% (TabPFN-TS)
+Favorita, supermarkets               miss  15.7%  better than 19 of 30   the best  13.8% (Chronos-2)
+Rohlik sales, online grocer          miss  32.4%  better than 23 of 30   the best  27.0% (TabPFN-TS)
+Walmart stores, departments          miss  11.6%  better than 19 of 30   the best   9.3% (TabPFN-TS)
+Recruit, restaurants                 miss  37.3%  better than 12 of 30   the best  35.4% (Lingjiang2.0)
+Pasta sales, pasta                   miss  75.4%  better than  8 of 30   the best  68.9% (TiRex)
+Hermes, fashion                      miss  12.3%  better than 24 of 30   the best  11.6% (TimesFM-3)
+Rohlik orders, warehouse orders      miss   8.1%  better than  5 of 30   the best   5.5% (TimesFM-3)
