@@ -72,6 +72,23 @@ Then three things were repaired, see below, and the new version got three more f
 
 Before the first round, practice days of the same files had already shown more: a plain list of holidays, returns that are larger than the sales, and a shop that is missing in the list of shops each stopped the brains with an error. And they were judged on the total of a month only, and never on the right day.
 
+## A second look, with and without the newest features
+
+On 25 December 2026 the model that learns from everything got two new kinds of [features](../features): what is near a day, and how each item reacts. So the same published weeks were played twice more, with them and without them, and nothing else was different. After that, one rule was changed ([every run](results/with-and-without.txt)):
+
+| | The first time | Without them | With them | With the new rule | The best |
+| --- | --- | --- | --- | --- | --- |
+| **Online grocer** | 35.6% | 35.6% | 32.4% | **32.4%** | 27.0% |
+| **Supermarkets** | 16.4% | 16.1% | 15.7% | **15.7%** | 13.8% |
+| **Drug stores** | 13.9% | 11.5% | 11.2% | **9.5%** | 10.0% |
+| **Walmart**, 2,936 departments | 16.5% | 11.6% | 11.6% | **11.6%** | 9.3% |
+| **M5**, the brains alone | 0.642 | 0.575 | 0.575 | **0.575** | 0.520 |
+
+- **The features help if that model is chosen, and if something is known in advance.** The online grocer gained most. For the departments and the M5 the brains chose other methods, so nothing could change. VN1 has no promotions or holidays in its files.
+- **The rule cost more than the features brought.** That model only got a turn if the other methods were more than 10% off, because learning takes time. In eight of the ten drug store tests the others were just good enough to keep it out, and in all eight it was better. Now it gets a turn from 5% on.
+- **This is not proof.** These weeks had been used before. Some repairs were made because of mistakes that the first look had shown, and the rule was found by looking at these very tests. So the 9.5% is a hint and not a result, although it is lower than each of the 30 published methods. Only the difference between with and without the features is a fair test.
+- **In the M5 the separate program is no longer needed.** The average with it is 0.585, and the brains alone have 0.575. Most of that comes from what the totals say.
+
 ## Sharing a number from above out
 
 A target for a region or for a year has to be broken down before a shop can use it. How well can that be done? Here the total of each region is the real one, so whatever is off comes from the sharing out. It is how far off each item is in each shop, per four weeks, on four stretches of the past. The way to share out is always picked on the other three.

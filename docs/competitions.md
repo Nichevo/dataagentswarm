@@ -58,6 +58,24 @@ The numbers are the share missed, day by day and thing by thing. “Before” is
 | Forecasting a whole year ahead stopped with an error | Repaired |
 | Two of the seven warehouses had only just opened a year earlier. Their growth looked like a season | Repaired after the last test, so there is no proof yet |
 
+## A second look, on 25 December
+
+The two newest kinds of features helped in three of five sets, and only a little. The same weeks were played with them and without them, and nothing else was different. After that, one rule was changed, see below.
+
+| File | The first time | Without them | With them | With the new rule | The best |
+| --- | --- | --- | --- | --- | --- |
+| **Online grocer** | 35.6% | 35.6% | 32.4% | 32.4% | 27.0% |
+| **Supermarkets** | 16.4% | 16.1% | 15.7% | 15.7% | 13.8% |
+| **Drug stores** | 13.9% | 11.5% | 11.2% | 9.5% | 10.0% |
+| **Walmart**, by department | 16.5% | 11.6% | 11.6% | 11.6% | 9.3% |
+| **M5**, the brains alone | 0.642 | 0.575 | 0.575 | 0.575 | 0.520 |
+
+**The rule.** The model that learns from everything only got a turn if the other methods were more than 10% off, because learning takes time. In eight of the ten drug store tests the others were just good enough to keep it out, and there it was clearly better. Now it gets a turn from 5% on. In the other files the others were always more than 10% off, so nothing changes there.
+
+**This is not proof.** These weeks had been used before. Some repairs were made because of mistakes that the first look had shown, and the rule was found by looking at these very tests. So the 9.5% is a hint and not a result, although it is lower than each of the 30 published methods. Only the difference between with and without the features is a fair test.
+
+VN1 can gain nothing from these features, because its files have no promotions or holidays. In the M5 the brains alone are now better than their average with my separate program, which is 0.585. Most of that comes from what the totals say.
+
 ## What still holds us back
 
 In VN1 and M5 it is mostly the total, and not the single products. In M4 it is how the brains choose between their methods.
