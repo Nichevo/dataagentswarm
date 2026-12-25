@@ -17,8 +17,9 @@ from made_up import HERE, as_known, business, put
 MISSING, DAMAGED = "raise ModuleNotFoundError('No module named here')", "raise OSError('cannot load library')"
 FAILS = "def __getattr__(name):\n    if name.startswith('__'):\n        raise AttributeError(name)\n    raise RuntimeError('it does not work')"
 WAYS = {"lightgbm is missing": dict(lightgbm=MISSING), "lightgbm is damaged": dict(lightgbm=DAMAGED), "lightgbm fails when it is used": dict(lightgbm=FAILS),
+        "onnxruntime is missing": dict(onnxruntime=MISSING), "onnxruntime is damaged": dict(onnxruntime=DAMAGED), "onnxruntime fails when it is used": dict(onnxruntime=FAILS),
         "lightgbm and scikit-learn are missing": dict(lightgbm=MISSING, sklearn=MISSING), "psutil is missing": dict(psutil=MISSING), "psutil is damaged": dict(psutil=DAMAGED),
-        "psutil fails when it is used": dict(psutil=FAILS), "all of them are missing": dict(lightgbm=MISSING, sklearn=MISSING, psutil=MISSING, scipy=MISSING),
+        "psutil fails when it is used": dict(psutil=FAILS), "all of them are missing": dict(lightgbm=MISSING, sklearn=MISSING, psutil=MISSING, scipy=MISSING, onnxruntime=MISSING),
         "numpy is missing": dict(numpy=MISSING), "pandas is damaged": dict(pandas=DAMAGED)}
 
 

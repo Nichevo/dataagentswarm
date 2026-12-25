@@ -1,6 +1,6 @@
-"""Eight files with real sales that nobody had looked at while the brains were made: supermarkets, drug stores, an online grocer, departments of Walmart, visitors of
-restaurants, and later also pasta, the orders of a few warehouses, and fashion. They are part of a public test, fev-bench, that says which days have to be forecast
-and how far off 30 well-known methods were.
+"""Nineteen public files with real numbers, in two groups. TESTS starts with eight files with sales, visitors and orders, that nobody had looked at while the brains were made. UNSEEN has
+eleven more, about other things too, that were only opened when the ready-made model and the averages were done. They are part of a public test, fev-bench, that says which days have
+to be forecast and how far off 30 well-known methods were.
 
     python download.py stores
     python stores.py supermarkets 0          practice: the stretch just before the first one of the test. -1 is the one before that, and so on
@@ -8,7 +8,8 @@ and how far off 30 well-known methods were.
     python stores.py score                   how far off the forecasts of the test were, next to the published ones
 
 The brains get what a person would put in the folder at the end of the last day: a few CSV files, with names that they do not know, and with what is known in
-advance filled in for the days to come. They are told nothing else, except the date.
+advance filled in for the days to come. They are told nothing else, except the date and what counts: this test counts how far off every single number is. With AIM=ours in front of
+the command, what counts is what the brains normally go by: that four weeks together are right, and that a forecast does not lean to one side.
 """
 import json
 import os
@@ -25,6 +26,7 @@ import pyarrow.parquet as parquet
 from download import FILES
 
 BRAINS = Path(os.environ.get("BRAINS", Path(__file__).parent.parent / "any-data"))         # another folder can hold an older version, to compare with
+AIM = {} if os.environ.get("AIM") == "ours" else dict(each_step=True)
 FOLDER, SAID = FILES / "stores", FILES / "stores" / os.environ.get("SAID", "said")
 
 
@@ -37,6 +39,7 @@ class Test:
     first: int | str                            # where the first one starts: steps before the end of each series, or the last day that is known
     step: int = 1                               # days
     published: str = ""                         # the name of the task in the published results
+    column: str = ""                            # what a person would call the number, if the file does not say
 
 
 TESTS = {
@@ -49,6 +52,20 @@ TESTS = {
     "warehouse orders": Test("rohlik_orders_1D", "orders", 61, 5, "2023-05-01", published="rohlik_orders_1D"),
     "fashion": Test("hermes", "target", 52, 1, 52, step=7, published="hermes"),
 }
+UNSEEN = {                                      # picked by their names, and only opened when the methods were done. What the number is called there does not matter, so it has a name of its own here
+    "shop visits": Test("favorita_transactions_1D", "transactions", 28, 10, 280, published="favorita_transactions_1D", column="receipts"),
+    "hospital days": Test("hospital_admissions_1D", "target", 28, 20, 560, published="hospital_admissions_1D", column="admissions"),
+    "hospital weeks": Test("hospital_admissions_1W", "target", 13, 16, 208, step=7, published="hospital_admissions_1W", column="admissions"),
+    "patients": Test("hospital", "target", 12, 4, 48, step=31, published="hospital", column="patients"),
+    "road speed": Test("LOOP_SEATTLE_1D", "target", 28, 10, 280, published="LOOP_SEATTLE_1D", column="speed"),
+    "road traffic": Test("M_DENSE_1D", "target", 28, 10, 280, published="M_DENSE_1D", column="vehicles"),
+    "solar power": Test("solar_1D", "target", 28, 10, 280, published="solar_1D", column="power"),
+    "electricity days": Test("ercot_1D", "target", 28, 20, 560, published="ercot_1D", column="load"),
+    "electricity weeks": Test("ercot_1W", "target", 13, 20, 260, step=7, published="ercot_1W", column="load"),
+    "spending": Test("us_consumption_1M", "target", 12, 10, 120, step=31, published="us_consumption_1M", column="spending"),
+    "tourism": Test("australian_tourism", "target", 8, 2, 16, step=92, published="australian_tourism", column="trips"),
+}
+TESTS |= UNSEEN
 
 
 def load(test):
@@ -87,6 +104,8 @@ def things(name, facts):
         return pd.DataFrame(dict(warehouse=facts.id))
     if name == "fashion":
         return pd.DataFrame(dict(style=facts.id))
+    if name in UNSEEN:
+        return pd.DataFrame(dict(store=text("store_nbr", "S"))) if name == "shop visits" else pd.DataFrame(dict(name=facts.id.astype(str)))
     return pd.DataFrame(dict(restaurant=facts.id))
 
 
@@ -122,6 +141,11 @@ def files(name, test, facts, rows, known, ahead):
                     web=each(**{c: rows[c] for c in ("precipitation", "snow", "user_activity_1", "user_activity_2")})[past])
     if name == "fashion":
         return dict(sales=each(sales=rows.target, followed=rows.external)[past], styles=alone("country", "category"))
+    if name == "shop visits":
+        return dict(visits=each(receipts=rows.transactions)[past], stores=alone("city", "state", "type", "cluster"),
+                    holidays=pd.DataFrame(dict(date=day, holiday=rows.holiday)).dropna().drop_duplicates(), oil=pd.DataFrame(dict(date=day, oil_price=rows.oil_price))[past].drop_duplicates())
+    if name in UNSEEN:
+        return dict(numbers=each(**{test.column: rows.target})[past])
     return dict(visits=each(visitors=rows.target)[past], restaurants=alone(genre=about.air_genre_name, area=about.air_area_name))
 
 
@@ -136,8 +160,8 @@ def play(name, stretch):
     known, ahead = cut(test, rows, stretch)
     clock = rows.timestamp[known].max() + pd.Timedelta(days=test.step - 1)
     data = Data(*read(files(name, test, facts, rows, known, ahead), clock))
-    n = next(n for n in data.numbers("amount", "level") if n.column in ("sales", "orders", "visitors"))
-    brains = Forecaster(data, connect(data), ahead=test.ahead * test.step)
+    n = next(n for n in data.numbers("amount", "level") if n.column in ("sales", "orders", "visitors", test.column))
+    brains = Forecaster(data, connect(data), ahead=test.ahead * test.step, **AIM)
     said, who, real = brains.answer(data, n), things(name, facts)[list(n.things)], rows[ahead]
     days = pd.DatetimeIndex(sorted(real.timestamp.unique()))
     said = said.reindex(days).reindex(columns=pd.MultiIndex.from_frame(who) if len(n.things) > 1 else pd.Index(who.iloc[:, 0])).to_numpy()

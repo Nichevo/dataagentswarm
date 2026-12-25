@@ -18,7 +18,7 @@ AFTER = [["Slicer", "Tracker", "Measurer"], ["Memory"], ["Storyteller"], ["Story
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
-SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": ""}
+SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks"}
 
 
 def settings(keep):
@@ -53,7 +53,7 @@ def run(files, keep, now=None, tell=print, at_once=None):
     folder.mkdir(parents=True)
     with open(folder / "about.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 ("not allowed", set_["not allowed"])])
+                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"])])
     for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
         if (keep / mine).exists():
             shutil.copy(keep / mine, folder / theirs)

@@ -289,7 +289,11 @@ To see it, run the example in [experiments/drp](../experiments/drp), open the pa
 
 **A group or one by one.** The same test decides how much things should share: one pattern for everything, one for each family, one for each group that the brains found to move alike, or one each. The page then tells you which numbers you can rely on for single items and which only for the group.
 
-**What all of them teach together.** The winners of forecasting competitions let one model learn from thousands of products at once. That is now one of the methods. It takes the most time, so it only gets a turn if there are at least 100 things with 40 weeks of history.
+**What all of them teach together.** The winners of forecasting competitions let one model learn from thousands of products at once. That is now one of the methods. It takes the most time, so it only gets a turn if there is enough to learn from, such as 100 things with 40 weeks of history.
+
+**What a ready-made model says.** A small model by Amazon, Chronos-3 tiny, comes with the swarm. It has already learned from thousands of series of all kinds, so it can also help when your own files say little. It runs on your PC, and nothing is sent anywhere. It has to win on earlier weeks, like every other method.
+
+**The average of those three.** A pattern, a model that learned from your files and a ready-made one make different mistakes. So their averages are tried too, and the average often wins. The forecast that counts is also the average of three runs of the model that learned from your files.
 
 **What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
 
@@ -526,23 +530,23 @@ Most tests used made-up businesses, because then we know what is true: shops, a 
 | **Does a strange file stop a run?** | No. All 12 runs with one ended with a page, and with a question where one was needed |
 | **Do they make use of a new file or column?** | Yes. In 38 cases they learned as much from it on the first run as brains that had it from the start |
 | **Can they count, and turn pieces into m³ and containers?** | All 4,362 counts were right, and the m³ of the stock 1% off. The containers of the next eight weeks were 6.8% off, and 14.1% if all of the production plan were made |
-| **Does a missing library stop a run?** | No. All 8 runs without one ended with a page that says what is missing |
+| **Does a missing library stop a run?** | No. All 11 runs without one ended with a page. Without numpy or pandas it cannot start, and one sentence says what to type |
 
 Short history is harder. With six months of it, the average miss went from 9.9% to 13.9%. The full results are in the [details](details.md).
 
 ## How it does against the best forecasters
 
-Made-up data is tidier than real data. So the brains also played five forecasting competitions and eight public files with real numbers. This is where they stand on 25 December 2026.
+Made-up data is tidier than real data. So the brains also played five forecasting competitions and nineteen public files with real numbers. This is where they stand in 13 of them on 25 December 2026, and the other eleven come after that.
 
-![Level with the best or better in 4 of 13, 5 to 14% behind in 6, further behind in 3](images/competitions.png)
+![Better than the best or within 1% in 6 of 13, 2 to 8% behind in 5, further behind in 2](images/competitions.png)
 
 *How far off each one was, compared with the best. That is the winner for M3, M4, M5, VN1 and VN2, and the best of 30 published methods for the others*
 
-They are level with the best or better in 4 of the 13, and 5 to 14% behind in 6 more. The blue dots are on weeks that had been used before, so they are a hint and not a proof. The first fair test is the one that counts, and there VN1 and most of the large sales files were further behind. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
+They are better than the best or within 1% of it in 6 of the 13, and 2 to 8% behind in 5 more. Further behind they are only in M5 (11%) and Rohlik sales (19%). The blue dots are on weeks that had been used before, so they are a hint and not a proof. The first fair test is the one that counts, and there VN1 and most of the large sales files were further behind. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
 
-**On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
+**On files that nobody here had seen.** The newest version, with a small ready-made model in it, got eleven more public files that nobody had opened before, from hospitals to solar power. Over all eleven it came 8th, next to 30 well-known methods. The seven ahead of it are all large ready-made models. It was better than a naive forecast on every one of them.
 
-**Version 1 on the same files.** It got the eight files as a person would put them in a folder, for the weeks just before that test. It did as well as the test version: 8.6% off for the drug stores, 13.9% for the supermarkets, 19.0% for the departments of Walmart and 37.3% for the restaurants. It also brought ten mistakes to light that made-up files had never shown, such as a list in which the stores are simply numbered from 1. They are repaired.
+**Version 1 on the same files.** It got them as a person would put them in a folder, and did as well as the test version: 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the restaurants and 69.1% for the pasta. The first tries also brought ten mistakes to light that made-up files had never shown, such as a list in which the stores are simply numbered from 1. They are repaired.
 
 ## Small agents, tied together
 
@@ -580,7 +584,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 118 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 127 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -590,17 +594,18 @@ Python programs lean on libraries that other people wrote. One can be missing on
 | --- | --- | --- |
 | **numpy and pandas** | Reading tables and doing sums | Nothing works. The swarm stops with one sentence that says what to type |
 | **LightGBM** | The methods that learn from everything together | scikit-learn does the same work, if you have it. If not, the simpler methods do it alone |
+| **onnxruntime** | The small ready-made model | The other methods do it alone |
 | **psutil** | Seeing how much memory each agent takes | At most two agents work at once |
 
-**Two went out, because they added too little.** SciPy did three sums that are now a few lines of our own code. It still comes along with LightGBM, but nothing else needs it. A second one kept the history of your plans, and Python can do that by itself, just as fast. On Windows, setting up the swarm now takes 37 packages and 83 MB, instead of 105 packages and 293 MB.
+**Two went out, because they added too little.** SciPy did three sums that are now a few lines of our own code. It still comes along with LightGBM, but nothing else needs it. A second one kept the history of your plans, and Python can do that by itself, just as fast. On Windows, setting up the swarm then took 37 packages and 83 MB, instead of 105 packages and 293 MB. With onnxruntime, which came later for the ready-made model, it is 45 packages and 102 MB.
 
 **LightGBM stays, because it earns its place.** Without it, the forecast for the supermarkets was 17.7% off instead of 14.8%, for the online grocer 22.3% instead of 20.9%, and for the drug stores 15.8% instead of 15.2%. scikit-learn did about as well in its place, so one spare is enough.
 
-**Does it work?** I took LightGBM, scikit-learn, SciPy and psutil away, damaged them, and let LightGBM fail in the middle of its work. Before, four of those eight runs ended without a page. Now every run ends with one, and it says what is missing and what to type.
+**Does it work?** I took LightGBM, onnxruntime, scikit-learn, SciPy and psutil away, damaged them, and let them fail in the middle of their work. In the test version, four of eight such runs ended without a page. Now every run ends with one, and it says what is missing and what to type.
 
 ## What to build first
 
-Version 1 is built. It was tested on made-up businesses and on eight public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
+Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
 1. **Version 1: see clearly.** The nineteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.

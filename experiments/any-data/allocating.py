@@ -15,14 +15,14 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from answering import CLEARLY, MONTH, TOGETHER, TOTALS, Forecaster, as_at, begun, pick, picks_apart, shape_of_week, taken_into_account
+from answering import CLEARLY, MODELS as ALL_AT_ONCE, MONTH, TOTALS, Forecaster, as_at, begun, pick, picks_apart, shape_of_week, taken_into_account
 from connecting import Number, name_of
 from reading import Grid, ends, next_date
 
 MEMORY = {"the newest weeks count most": 28, "the last months count most": 91, "the whole year counts": 364}      # days after which something counts for half
 EVENLY, YEAR_AGO, OWN = "evenly", "the same time last year", "their own forecasts"
 A_YEAR_BEFORE, LAST_YEAR = "the same time a year before", "the last 12 months"          # what a number from above is held against
-MODELS = TOGETHER, TOTALS                       # what only looks a few months ahead
+MODELS = *ALL_AT_ONCE, TOTALS                    # what only looks a few months ahead
 SHAPE = ", with the shape of the year"
 FEW = 8                                         # steps of history that are needed before anything can be tried
 ONE_YEAR = .5                                   # how much of the shape of a year is believed when only one year is known, so that nobody can tell if it comes back
@@ -359,7 +359,7 @@ class Allocator:
             return self.ask.answer(data, n).reindex(dates)
         far = self.far.setdefault(days, Forecaster(self.data, self.ask.found, self.ask.memory, False, days, self.ask.allowed, 0))
         base, *extra = self.ask.pick(n).split(", with ")
-        name = ", with ".join(["pattern of everything" if base == TOGETHER else base, *(e for e in extra if e not in MODELS)])
+        name = ", with ".join(["pattern of everything" if base in MODELS else base, *(e for e in extra if e not in MODELS)])
         tools = far.tools(data, n, far.dates(data, n), taken_into_account(name, self.ask.could_matter(n)))
         return tools[name if name in tools else next(iter(tools))]().reindex(dates)
 

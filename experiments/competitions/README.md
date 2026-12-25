@@ -6,27 +6,65 @@ In a competition everybody gets the same files, and the real numbers are only sh
 
 All 13 sets, by the name of their competition or file, on 25 December 2026. Lower is better. The picture is in [Competitions and lessons](../../docs/competitions.md).
 
-| | What | Scored on | First fair test | Latest | The best | The latest next to the best |
+| | What | Scored on | Naive | First fair test | Latest | The best | What the best was | The latest next to the best |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **M3** | 2,829 series of all kinds | sMAPE | 15.83 | 13.34 | 12.67 | 13.35 | Theta, a classical method | 5% better |
+| **M4** | 85,500 series of all kinds | sMAPE | 14.00 | 12.37 | 12.35 | 11.76 | ES-RNN by Uber: smoothing with a neural network | 5% behind |
+| **M5** | daily sales of Walmart, 30,490 items | WRMSSE | 0.847 | 0.605 | 0.575 | 0.520 | The average of six LightGBM models | 11% behind |
+| **VN1** | weekly sales of 15,053 products | miss plus lean | 50.7% | 54.0% | 45.9% | 46.4% | Not told in full. Most of the top 20 used LightGBM and averages | 1% better |
+| **VN2** | weekly orders for 599 products | cost | 4,334 | 3,633 | not played again | 3,763 | One CatBoost model and an ordering rule | 3% better |
+| **Rossmann** | 1,115 drug stores | share missed | 26.9% | 13.9% | 9.2% | 10.0% | TabPFN-TS, ready-made | 7% better |
+| **Favorita** | 54 supermarkets, 33 product groups | share missed | 25.2% | 16.4% | 14.7% | 13.8% | Chronos-2, ready-made | 6% behind |
+| **Recruit** | visitors of 817 restaurants | share missed | 48.3% | 37.1% | 36.1% | 35.4% | Lingjiang2.0, ready-made | 2% behind |
+| **Rohlik sales** | 4,116 items of an online grocer | share missed | 43.5% | 35.6% | 32.0% | 27.0% | TabPFN-TS, ready-made | 19% behind |
+| **Rohlik orders** | orders of 7 warehouses | share missed | 8.3% | 8.8% | 5.5% | 5.5% | TimesFM-3, ready-made | 1% behind |
+| **Walmart stores** | 2,936 departments | share missed | 19.7% | 16.5% | 10.0% | 9.3% | TabPFN-TS, ready-made | 8% behind |
+| **Hermes** | 10,000 fashion styles | share missed | 36.1% | 12.5% | 12.2% | 11.6% | TimesFM-3, ready-made | 5% behind |
+| **Pasta sales** | 118 products | share missed | 102.1% | 75.4% | 69.1% | 68.9% | TiRex, ready-made | level |
+
+- **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so they are a hint and not a proof. The proof is [below](#eleven-files-that-nobody-had-looked-at). [Every run](results/latest.txt).
+- **What “naive” is.** Repeating the last season for the last eight: the same day of the week before, or the same week of the year before. For M3 and M4 it is Naive2, for M5 and VN1 the last week again and again. For VN2 it is the benchmark of the organiser, which is not naive.
+- **What “the best” is.** For the M and VN competitions it is the winner. For the other eight it is the best of 30 published methods in [fev-bench](https://arxiv.org/abs/2509.26468), which has other days and another score than the competitions on Kaggle that most of these files come from. All eight are ready-made models: trained in advance on huge numbers of other series.
+- **All of it is now played by the brains alone**, except VN2. The first time, M5 and VN1 each had a program of their own.
+- **VN1 was a kind stretch.** On four earlier stretches the brains were 50.7% off on average, and before the newest changes 50.9%. So the newest step, from 46.9% to 45.9%, was mostly luck with the stretch.
+- **The M4 was played without the ready-made model**, because that one was [trained on it](https://huggingface.co/amazon/chronos-3-tiny/blob/main/TRAINING_DATA.md). The other sets are not on that list, and the makers took every series of fev-bench out.
+
+## Why the brains were behind, and what was done
+
+| What held them back | What was done |
+| --- | --- |
+| **No ready-made model**, while the best method on all eight public files was one | They have a small one now, [ready_made.py](../any-data/ready_made.py): Chronos-3 tiny by Amazon (Apache 2.0), as one 8-bit file of 22 MB. It needs no PyTorch, no graphics card and no internet. It has to win on earlier weeks like any other method |
+| **The wrong pick with few things**, such as 7 warehouses | With up to 100 things the ready-made model always gets a turn. The model that learns from the files now also works with a few long series |
+| **Another aim.** These tests only count how far off each number is. The brains also avoid a lean, because stock needs that | `what counts` is a setting now. Here it is “every single number” for the public files, the M3 and the M4 |
+
+**Averages.** The forecast that counts is now the average of three runs of the model that learns from the files. On 14 earlier stretches of 7 files that was 1.0% less off, and five runs 1.4%. The average of that model, the ready-made one and a pattern is also tried, and has to win on earlier weeks. Averaging with the forecasts of one and two weeks before made it 1.5% worse.
+
+**Tried, and not built:**
+
+- **A larger ready-made model.** The one that is six times as large takes 5 to 6 times as long. Averaged with the model that learned from the files, it was 2% to 5% less off on large sales files, and about the same on the others. Its file is 143 MB, which is more than GitHub takes.
+- **The ready-made model for the totals of the M5.** On the month before the last one it was worse: 0.684, and the brains had 0.567.
+
+## Eleven files that nobody had looked at
+
+The weeks above had been used before. So the finished version got eleven more files from the same public test, picked by their names and opened for the first time. Each stretch was played once ([every run](results/eleven-files.txt)):
+
+| | Ahead | Naive | The brains | The best | What the best was | Better than |
 | --- | --- | --- | --- | --- | --- | --- |
-| **M3** | 2,829 series of all kinds | sMAPE | 13.34 | not played again | 13.35 | level |
-| **M4** | 85,500 series of all kinds | sMAPE | 12.37 | not played again | 11.76 | 5% behind |
-| **M5** | daily sales of Walmart, 30,490 items | WRMSSE | 0.605 | 0.575 | 0.520 | 11% behind |
-| **VN1** | weekly sales of 15,053 products | miss plus lean | 54.0% | 46.9% | 46.4% | 1% behind |
-| **VN2** | weekly orders for 599 products | cost | 3,633 | not played again | 3,763 | 3% better |
-| **Rossmann** | 1,115 drug stores | share missed | 13.9% | 9.5% | 10.0% | 5% better |
-| **Favorita** | 54 supermarkets, 33 product groups | share missed | 16.4% | 15.7% | 13.8% | 14% behind |
-| **Recruit** | visitors of 817 restaurants | share missed | 37.1% | 37.3% | 35.4% | 5% behind |
-| **Rohlik sales** | 4,116 items of an online grocer | share missed | 35.6% | 32.4% | 27.0% | 20% behind |
-| **Rohlik orders** | orders of 7 warehouses | share missed | 8.8% | 8.1% | 5.5% | 49% behind |
-| **Walmart stores** | 2,936 departments | share missed | 16.5% | 11.6% | 9.3% | 24% behind |
-| **Hermes** | 10,000 fashion styles | share missed | 12.5% | 12.3% | 11.6% | 6% behind |
-| **Pasta sales** | 118 products | share missed | 75.4% | 75.4% | 68.9% | 9% behind |
+| Visits to supermarkets | 28 days | 14.6% | **6.4%** | 6.1% | Chronos-2 | 29 of 30 |
+| Hospital admissions, by day | 28 days | 76.2% | **53.7%** | 53.2% | Toto-2.0 | 8 of 30 |
+| Hospital admissions, by week | 13 weeks | 29.3% | **21.4%** | 21.2% | Chronos-2 | 11 of 30 |
+| Patients, by month | 12 months | 9.5% | **9.1%** | 8.6% | TabPFN-TS-3 | 21 of 30 |
+| Speed on roads | 28 days | 4.5% | **3.7%** | 3.5% | t0-beta | 20 of 30 |
+| Traffic on roads | 28 days | 14.2% | **9.2%** | 8.3% | Chronos-2 | 26 of 30 |
+| Solar power | 28 days | 30.9% | **24.2%** | 23.8% | Chronos-2 | 26 of 30 |
+| Electricity, by day | 28 days | 12.5% | **7.8%** | 7.3% | TimesFM-3 | 21 of 30 |
+| Electricity, by week | 13 weeks | 14.4% | **6.4%** | 5.8% | Toto-2.0 | 15 of 30 |
+| Spending of households | 12 months | 5.8% | **3.0%** | 2.2% | Toto-2.0 | 6 of 30 |
+| Tourism | 8 quarters | 11.3% | **9.7%** | 9.1% | Chronos-2 | 24 of 30 |
 
-- **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so they are a hint and not a proof. [Every run](results/latest.txt).
-- **What “the best” is.** For the M and VN competitions it is the winner. For the other eight it is the best of 30 published methods in [fev-bench](https://arxiv.org/abs/2509.26468), which has other days and another score than the competitions on Kaggle that most of these files come from.
-- **VN1 and M5 are now played by the brains alone.** The first time each had a program of its own. In VN1 the 46.9% would have been third place. It was a kind stretch too: on four earlier ones the brains were 50.9% off on average.
-
-The rest of this page has the first fair tests, one by one, and what was learned from them.
+- **Over all eleven together the brains are 8th of 31.** The seven ahead of them are all large ready-made models, and most of those were run on a graphics card. Every method that is fitted to the files, and all classical ones, are behind them.
+- **No single method is always the best.** “The best” is picked from 30 when the outcome is known. The best one over all eleven, Chronos-2, is up to 11% behind it.
+- **Two things were repaired after this test**, for few things and short histories. The eleven files were then played again, and nearly nothing changed. So the table also holds for the version in this repository.
 
 ## The first test: five competitions
 
@@ -186,7 +224,7 @@ The last month is no proof, as it had been used before.
 
 ## What the brains took over
 
-The model that learns from all things at once is now one of their methods: [sharing.py](../any-data/sharing.py), "what all of them teach". They try it like any other method, and it has to win. On the four practice stretches of VN1 it brought them from 59.3% to 52.3%, and with the other changes to 50.9%. It takes long to learn, so it gets its turn last, and only if the other methods still miss by more than 5%. There have to be at least 100 things with 40 weeks of history, it needs LightGBM, and a rule in `methods.csv` can switch it off.
+The model that learns from all things at once is now one of their methods: [sharing.py](../any-data/sharing.py), "what all of them teach". They try it like any other method, and it has to win. On the four practice stretches of VN1 it brought them from 59.3% to 52.3%, and with the other changes to 50.9%. It takes long to learn, so it gets its turn last, and only if the other methods still miss by more than 5%. There has to be enough to learn from, such as 100 things with 40 weeks of history, it needs LightGBM, and a rule in `methods.csv` can switch it off.
 
 ## Run it yourself
 
@@ -194,11 +232,16 @@ The files of the competitions are not ours to share, so they are not in this rep
 
 ```
 pip install -r requirements.txt
-python download.py vn1 vn2 m5 stores
+python download.py vn1 vn2 m5 stores series
+
+python series.py m3 yearly             # and quarterly, monthly
+python series.py m4 yearly 0           # the first 5,000 of them, and so on
+python series.py score
 
 python vn1.py practice
 python vn1.py final
 python vn1.py brains
+python vn1.py earlier                  # the brains on four earlier stretches
 python vn1.py score
 
 python vn2.py
@@ -219,8 +262,9 @@ python from_above.py                   # all six files, about eight minutes
 | `learning.py` | One model for all series: what it can see, what it learns from, and what it says. For VN1 and VN2 |
 | `vn1.py` | Five models, averaged, and put right with a forecast of each client and the total. And the brains alone |
 | `vn2.py` | Three models and the benchmark, averaged. Then 400 futures for each product, drawn from what came of forecasts like this one, and the smallest order that is enough in 72% of them |
-| `m5.py` | One model for all products, averaged with the brains |
-| `stores.py` | The brains on the eight sales files, next to the published results. Each stretch is in [results](results/eight-files.txt) |
+| `m5.py` | One model for all products, the brains, and the average of both |
+| `series.py` | The brains on the short series of the M3 and M4 |
+| `stores.py` | The brains on nineteen public files, next to the published results. Each stretch is in [results](results) |
 | `from_above.py` | Shares the real total of each region out over its shops and items. What it printed is in [results](results/from-above.txt) |
 
 ## Sources
@@ -229,5 +273,6 @@ python from_above.py                   # all six files, about eight minutes
 - Vandeput, N. (2025). [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/), and [what the winner did](https://arxiv.org/html/2601.18919v1).
 - Makridakis, S., Spiliotis, E. and Assimakopoulos, V. (2022). [M5 accuracy competition: results, findings and conclusions](https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf).
 - M4: the two best methods, [ES-RNN](https://www.uber.com/blog/m4-forecasting-competition) and [FFORMA](https://arxiv.org/pdf/2205.04216).
+- The ready-made model: [Chronos-3](https://huggingface.co/amazon/chronos-3-tiny), and [what it was trained on](https://huggingface.co/amazon/chronos-3-tiny/blob/main/TRAINING_DATA.md).
 - Shchur, O. and others (2025). [fev-bench: a realistic benchmark for time series forecasting](https://arxiv.org/abs/2509.26468), with its [results](https://huggingface.co/spaces/autogluon/fev-bench) and [files](https://huggingface.co/datasets/autogluon/fev_datasets).
 - The series of M3, M4 and M5 come from [datasets on Hugging Face](https://huggingface.co/datasets/autogluon/chronos_datasets).

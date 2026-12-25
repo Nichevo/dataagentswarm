@@ -2,5 +2,6 @@ numpy
 pandas<3
 scipy
 lightgbm
+onnxruntime
 pyarrow
 psutil

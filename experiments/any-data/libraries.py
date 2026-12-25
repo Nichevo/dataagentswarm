@@ -12,6 +12,7 @@ NEEDED = ("numpy", "pandas")
 WAY_AROUND = {                                  # what it is for, and what happens without it
     "lightgbm": ("one model that learns from all things together", "scikit-learn does the same work, a little slower"),
     "sklearn": ("the spare for LightGBM", "nothing changes, as long as LightGBM is there"),
+    "onnxruntime": ("a small model that others have already trained", "nothing is missing, except that the brains cannot choose this method"),
     "psutil": ("how much memory each brain takes", "at most two brains work at once, and nobody watches the memory"),
 }
 BOTH = "the simpler methods do it alone. With thousands of items the forecast can be further off"

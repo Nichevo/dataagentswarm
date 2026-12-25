@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
+EACH_STEP = "every single number"               # the other thing that can count, in place of the total of four weeks
 LARGE = 200_000                                 # rows. A larger table of yours is only kept in the quick format, which other programs cannot open
 # What each table in the folder holds. @ is a date and # a number. The first word of each group is the agent that writes it.
 HOLDS = {
@@ -146,6 +147,11 @@ class Folder:
     def ahead(self):
         """How many days to look ahead."""
         return int(self.about("days ahead", 84))
+
+    @property
+    def each_step(self):
+        """What counts. Normally that four weeks together are right and that a forecast does not lean to one side, because stock needs that. A person can choose that every single number counts, as in most competitions."""
+        return self.about("what counts").strip().lower() == EACH_STEP
 
     def note(self, name, value):
         """Something about the whole run, such as the last day that the files know about."""

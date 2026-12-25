@@ -11,7 +11,7 @@ A method that already has the job keeps it, unless another one is much better, o
 import numpy as np
 import pandas as pd
 
-from ..tools.scores import ABOUT, CLEARLY, MUCH, PROVEN, better, fair, mark, pick, promise, score
+from ..tools.scores import ABOUT, CLEARLY, MUCH, PROVEN, better, fair, mark, mostly, pick, promise, score
 from ..tools.tables import Number
 from ..tools.wanted import went_short
 
@@ -20,7 +20,8 @@ PATTERN = "pattern of "
 STEPS = 8                                       # of history. With less there is nothing to go by
 A_WEEK, WEEKS = 3, 26                           # rows with a date each: at least so many a week, for so long
 A_THING = 12                                    # of those rows for each thing, on average. Otherwise it is forecast for fewer kinds of things
-LEFT = .05                                      # a model that learns from all things only gets a turn if the best of the others misses by more than this
+LEFT = .05                                      # a model that learns from all things only gets a turn if the best of the others misses by more than this. Half of it for a ready-made one
+FEW = 100                                       # with no more things than this, a ready-made one answers in a second or two, so it always gets a turn
 SURE = .01                                      # and a model of the totals only if the totals of the groups are off by more than this
 CLOSE = 1.03                                    # what is no more than 3% worse than the best in a quick look, is worth a detailed one
 BROKEN, SMALL = 2, .05                          # a method that misses by twice what it promised, and by more than a few points, has to win its job again
@@ -79,7 +80,7 @@ def judge(run, number, slot, late=False):
     offers = run.read("offers", slot)
     kinds = dict(zip(offers.method, offers.kind)) or {SIMPLE: "simple"}
     locked = (had.yours or had.says) if had is not None else ""
-    steps = decide(kinds, locked if locked and set(locked.split(", with ")) <= set(kinds) else None, lambda m: review(run, had, m))
+    steps = decide(kinds, locked if locked and set(locked.split(", with ")) <= set(kinds) else None, lambda m: review(run, had, m), run.wide(n).shape[1] <= FEW)
     asked = None
     while True:
         try:
@@ -142,7 +143,7 @@ def marked(run, n, tries, marks):
             held = short.reindex(index=said.index, columns=said.columns, fill_value=False)
             said, came = said.mask(held), came.mask(held)
         views = [g.to_numpy(int) for _, g in groups.reindex(said.columns).fillna(0).items()]
-        out.append((str(n), method, day, quick, *mark(said, came, level, step, [v for v in ([np.zeros(said.shape[1], int)] + views if views else [])]), where(run, str(n), method, day, quick == "yes")))
+        out.append((str(n), method, day, quick, *mark(said, came, level, step, [v for v in ([np.zeros(said.shape[1], int)] + views if views else [])], run.each_step), where(run, str(n), method, day, quick == "yes")))
     return pd.DataFrame(out, columns=marks.columns)
 
 
@@ -156,7 +157,7 @@ def review(run, had, marks):
     return pd.isna(had.checked) or (run.today - had.checked).days < AGAIN
 
 
-def decide(kinds, locked, fine):
+def decide(kinds, locked, fine, few=False):
     """The search for the best method, as a list of questions. It yields what it wants to see tried, as (method, whether a quick look will do), and gets the marks of each.
 
     `kinds` says what is on offer. Returns the method, why, and all marks.
@@ -167,10 +168,10 @@ def decide(kinds, locked, fine):
         if look[locked] and fine(look[locked]):
             return locked, "it already had the job", look
     quick = "quick" in kinds.values()
-    best, marks = yield from search(kinds, quick)
+    best, marks = yield from search(kinds, quick, few)
     if quick and marks:
-        close = worth_a_look(marks, best)
-        first, marks = [m for m in kinds if kinds[m] == "all together" and any(m in tool for tool in close)], {}
+        close = worth_a_look(marks, best, [k for k in kinds if kinds[k] in ("all together", "ready-made")])
+        first, marks = [m for m in kinds if kinds[m] in ("all together", "ready-made") and any(m in tool for tool in close)], {}
         for some in filter(None, (first, [tool for tool in close if tool not in first])):         # what takes long to learn is learned once, and the others use it
             marks |= dict(zip(some, (yield [(tool, False) for tool in some])))
         marks = fair(marks)
@@ -185,7 +186,8 @@ def decide(kinds, locked, fine):
     if extra and marks:
         ways = [f"{best}, with {k}" for k in extra]
         marks |= {tool: m for tool, m in zip(ways, (yield [(tool, False) for tool in ways])) if m and len(m) == len(marks[best])}
-        for tool, by in zip(ways, (ABOUT, MUCH)):               # half of the way, and then all of it
+        by_a_model = any(kinds.get(k) in ("all together", "ready-made") for k in best.split(", with "))              # those know enough about the total
+        for tool, by in zip(ways, (CLEARLY if by_a_model else ABOUT, MUCH)):               # half of the way, and then all of it
             if tool in marks and better(marks[tool], marks[best], by):
                 best = tool
     if locked and look[locked] and marks and locked != best:
@@ -195,12 +197,14 @@ def decide(kinds, locked, fine):
     return best, "it did best on earlier days" if marks else "nothing could be tried", marks
 
 
-def search(kinds, quick):
+def search(kinds, quick, few):
     """Starts with the simple methods. Then takes one more thing into account at a time, for as long as that clearly helps."""
     of = lambda *kind: [k for k in kinds if kinds[k] in kind]
     simple = of("simple") or [SIMPLE]
     marks = fair(dict(zip(simple, (yield [(tool, quick) for tool in simple]))))
     best = pick({tool: m[-3:] for tool, m in marks.items()}) or simple[0]
+    if not marks and of("ready-made"):                         # with too little history to try anything, one that has seen thousands of others is the best guess
+        return of("ready-made")[0], marks
     could, shape = of("extra", "known") if marks else [], pick({tool: m for tool, m in marks.items() if tool.startswith(PATTERN)})
     takes, going, named = [], True, lambda shape, takes: ", with ".join([shape, *takes])
     while going and shape:
@@ -220,30 +224,34 @@ def search(kinds, quick):
         tried = {named(other, takes): m for other, m in zip(close, (yield [(named(other, takes), quick) for other in close])) if m and len(m) == len(marks[shape])}
         marks |= tried
         best = min((best, *tried), key=lambda tool: score(marks[tool]))
-    for together in of("all together") if marks else ():
-        if max(np.mean(marks[best], axis=0)[[0, -1]]) <= LEFT:
-            break
-        start, tries = marks[best], [together] + ([f"{best}, with {together}"] if best.startswith(PATTERN) else [])
-        for tool in tries:                                      # one after the other, because the second one uses what was learned for the first
-            m, = yield [(tool, quick)]
-            if m and len(m) == len(start):
-                marks[tool] = m
-                if better(m, start) and score(m) < score(marks[best]):
-                    best = tool
+    left = max(np.mean(marks[best], axis=0)[[0, -1]]) if marks else 0
+    models = [k for k in of("all together", "ready-made") if left > (LEFT if kinds[k] == "all together" else 0 if few else LEFT / 2)]
+    alone = {}
+    for k in models:                                            # they take long, so they come last, and only if there is much left to win. One after the other, because each takes a lot of memory
+        m, = yield [(k, quick)]
+        alone |= {k: m} if m and len(m) == len(marks[best]) else {}
+    twins = [k for k in alone if kinds[k] == "ready-made"]      # the same model, with and without what is known in advance. Only the better one goes on
+    worse = max(twins, key=lambda k: score(alone[k])) if len(twins) > 1 else None
+    alone = {k: m for k, m in alone.items() if k != worse}
+    if alone:                                                   # each one averaged with the best of the others, all of them averaged, and that with the models only
+        some = [[k] for k in alone] + [list(alone)] * (len(alone) > 1)
+        ways = ([named(best, takes) for takes in some] if best.startswith(PATTERN) else []) + ([named(some[-1][0], some[-1][1:])] if len(alone) > 1 else [])
+        tried = alone | {tool: m for tool, m in zip(ways, (yield [(tool, quick) for tool in ways])) if m and len(m) == len(marks[best])}
+        marks |= tried
+        ahead = min(tried, key=lambda tool: score(tried[tool]))
+        best = ahead if better(tried[ahead], marks[best]) and mostly(tried[ahead], marks[best]) else best
     return best, marks
 
 
-def worth_a_look(marks, best, most=3):
+def worth_a_look(marks, best, models, most=3):
     """After a quick look: the methods that deserve a detailed one. The best few, and the ones that did best for the things one by one, and for the totals of groups. A part of the things says less about those."""
     different = {best: marks[best]}                             # one more thing to take into account that changed nothing makes no other method
     for tool, m in marks.items():
         if tool != best and not any(np.allclose(m, other) for other in different.values()):
             different[tool] = m
     close = sorted((tool for tool, m in different.items() if score(m) <= CLOSE * score(marks[best])), key=lambda tool: score(marks[tool]))[:most]
-    learned = "what all of them teach"
-    if learned not in best:                                     # this one takes long, so it only gets a detailed look if it did best in the quick one
-        different = {tool: m for tool, m in different.items() if learned not in tool}
-        close = [tool for tool in close if tool in different]
+    different = {tool: m for tool, m in different.items() if all(k in best for k in models if k in tool)}          # these take long, so one only gets a detailed look if it did best in the quick one
+    close = [tool for tool in close if tool in different]
     parts = {tool: np.mean(m, axis=0) for tool, m in different.items()}
     leaders = [min(parts, key=lambda tool: parts[tool][k] + (abs(parts[tool][1]) if k == 0 else 0)) for k in range(len(parts[best])) if k != 1]
     return [tool for tool in marks if tool in {best, *close, *leaders}]

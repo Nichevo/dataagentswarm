@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from answering import EVERY_YEAR, YEAR_AGO, IN_ADVANCE, TOGETHER, TOTALS, VOTE, HALFWAY, DOWN, score, skills
+from answering import EVERY_YEAR, YEAR_AGO, IN_ADVANCE, MODELS, READY, TOGETHER, TOLD, TOTALS, VOTE, HALFWAY, DOWN, score, skills
 
 SAFE = "pattern of everything"                  # the one that every number gets first
 ALONE, ON_TOP = "by itself", "on top"
@@ -22,7 +22,7 @@ FIRST_ROUND = .3                                # of all the work
 LEANS = ("what comes in and goes out", "what it goes into or comes from")                # methods that use a connection, and start from the answer for another number
 STAGES = 2                                      # on average, this many more things are taken into account one after the other
 DETAILED = "a detailed look"                    # after a quick look at a part of the things: the best few methods, on everything
-SHARED = TOGETHER, TOTALS                      # one model for all things. It takes long, and is only tried after everything else
+SHARED = *MODELS, TOTALS                        # one model for all things. It takes long, and is only tried after everything else
 START, LOADING = .05, 3000                      # seconds for each try, and rows that take as long as getting ready does
 WEIGHT, MOST = 50, 500                          # tries that the numbers below count for, and how many are remembered at most, so that new ones keep counting
 WORDS = {"first": "first", "not now": "not now", "later": "not now", "look again": "look again", "again": "look again"}
@@ -31,14 +31,14 @@ WORDS = {"first": "first", "not now": "not now", "later": "not now", "look again
 HELPS = {("recent average", ALONE): (.004, 2.5), ("stays as it is", ALONE): (.056, 1), (SAFE, ALONE): (.001, 1), ("pattern of each group", ALONE): (.001, 1),
          ("pattern of each group it found", ALONE): (.002, 2), ("pattern of each one", ALONE): (.001, 1.2), ("the plan, corrected", ALONE): (.297, 1),
          ("what it goes into or comes from", ALONE): (.144, 2), ("what comes in and goes out", ALONE): (.043, 6.5),
-         (EVERY_YEAR, ON_TOP): (.015, 2), (YEAR_AGO, ON_TOP): (.01, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (TOTALS, ON_TOP): (.02, 60), (HALFWAY, ON_TOP): (.006, 1.2), (DOWN, ON_TOP): (.006, 1.2), (DETAILED, ON_TOP): (.005, 2)}
+         (EVERY_YEAR, ON_TOP): (.015, 2), (YEAR_AGO, ON_TOP): (.01, 2), (VOTE, ON_TOP): (.024, 2.2), (IN_ADVANCE, ON_TOP): (.217, 1.2), (TOGETHER, ON_TOP): (.05, 100), (READY, ON_TOP): (.05, 30), (TOLD, ON_TOP): (.05, 60), (TOTALS, ON_TOP): (.02, 60), (HALFWAY, ON_TOP): (.006, 1.2), (DOWN, ON_TOP): (.006, 1.2), (DETAILED, ON_TOP): (.005, 2)}
 COLUMNS = ["order", "about", "what to do", "why", "tries in the first round", "tries that can wait", "seconds expected", "seconds taken", "tries left out", "what came of it", "yours"]
 
 
 def kind(tool):
     """The method that a tool is about, and whether it is used by itself or on top of another one."""
     method = skills(tool)[-1]
-    return method, ON_TOP if ", with " in tool or method == TOGETHER else ALONE
+    return method, ON_TOP if ", with " in tool or method in MODELS else ALONE
 
 
 class Planner:
@@ -87,7 +87,7 @@ class Planner:
         """The methods that could be tried for it. The ones with a model for all things together take long, and are only tried after everything else. So they always wait, and do not count here."""
         it = self.numbers[n]
         it["quick"], it["job"] = before["quick"], before["locked"]
-        it["tries"] = [kind(tool) for tool in before["simple"] if tool != TOGETHER]
+        it["tries"] = [kind(tool) for tool in before["simple"] if tool not in MODELS]
         it["tries"] += [(k if k in (EVERY_YEAR, YEAR_AGO, VOTE) else IN_ADVANCE, ON_TOP) for k in before["could"] if k not in SHARED] * STAGES
         it["tries"] += [(DETAILED, ON_TOP)] * 3 if it["quick"] else []
 
@@ -138,7 +138,7 @@ class Planner:
         return self.two
 
     def about(self, n, tool, quick):
-        return (DETAILED, ON_TOP) if self.numbers[n]["quick"] and not quick and TOGETHER not in tool else kind(tool)
+        return (DETAILED, ON_TOP) if self.numbers[n]["quick"] and not quick and not any(m in tool for m in MODELS) else kind(tool)
 
     def can_wait(self, n, tool, quick):
         return self.two and tool != self.numbers[n]["job"] and (n, *self.about(n, tool, quick)) not in self.now

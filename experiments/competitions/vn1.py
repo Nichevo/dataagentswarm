@@ -2,7 +2,8 @@
 
     python vn1.py practice       the four earlier stretches. This never opens the file with the outcome
     python vn1.py final          writes files/vn1_forecast.csv. Neither does this
-    python vn1.py brains         the brains of ../any-data do it alone, from one CSV file with sales. Writes files/vn1_brains.csv. About two minutes
+    python vn1.py brains         the brains of ../any-data do it alone, from one CSV file with sales. Writes files/vn1_brains.csv. About four minutes
+    python vn1.py earlier        and the same on the four earlier stretches. Or on one of them, with its day behind it
     python vn1.py score          compares them with what was sold, and with the best five teams
 """
 import sys
@@ -85,6 +86,11 @@ if __name__ == "__main__":
             pd.DataFrame(f.T, sales.index, days).to_csv(FILES / name)
     elif what == "brains":
         brains(sales).to_csv(FILES / "vn1_brains.csv")
+    elif what == "earlier":
+        for day in sys.argv[2:] or PRACTICE:
+            t = dates.get_loc(day)
+            say(f"{day} the brains", *score(brains(sales.iloc[:, :t + 1]).to_numpy().T, Y[t + 1:t + 1 + AHEAD]))
+            say(f"{day} repeating the last week", *score(np.repeat(Y[t:t + 1], AHEAD, 0), Y[t + 1:t + 1 + AHEAD]))
     else:
         real = read("Sales", (2,))
         ours = [f for name in ("vn1_forecast.csv", "vn1_without_the_last_step.csv", "vn1_brains.csv") if (f := FILES / name).exists()]

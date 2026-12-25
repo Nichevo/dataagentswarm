@@ -10,12 +10,14 @@ which is worked out here in two lines, with nothing that others use.
 import numpy as np
 import pandas as pd
 
-from ..methods import linked, pattern, together, totals
+from ..methods import linked, pattern, ready, together, totals
 from ..methods.learn import can_learn
-from ..methods.seen import seen as look, some_things, ways_to_group
+from ..methods.seen import seen as look, some_things, told_ahead, ways_to_group
 from ..tools.folder import at_once
 
 RECENT, STAYS, PATTERN, PLAN, MIX, BALANCE, TOGETHER = "recent average", "stays as it is", "pattern of ", "the plan, corrected", "what it goes into or comes from", "what comes in and goes out", "what all of them teach"
+READY, TOLD = "what a ready-made model says", "a ready-made model that knows what is coming"             # the same model, see methods/ready.py. It only sees the numbers themselves, or what is known in advance too
+MODELS = TOGETHER, READY, TOLD                  # each of them answers for all things at once, and can be averaged with any other
 TOTALS, HALFWAY, DOWN = "what the totals say", "half of the way to what the total says", "all of the way to what the total says"
 IN_ADVANCE = "what is known in advance"         # the name for all holidays, promotions, prices and so on together, for a person who wants to switch them off
 FEW = 4                                         # with fewer things the total says little that they do not
@@ -33,11 +35,18 @@ def offer(run, number, slot):
     simple += [method for method, kind in ((PLAN, "plan for"), (MIX, "goes into"), (BALANCE, "in and out")) if linked.links(run, n, kind)]
     out = [(number, method, "simple") for method in simple]
     out += [(number, name, "known" if what is not None else "extra") for name, what in pattern.extras(run, n).items()]
-    if not level and together.enough(y, step) and not can_learn():
-        run.write("notes", ["The methods that learn from everything together were left out, because LightGBM cannot be used here. To get it, type: conda install -c conda-forge lightgbm"], slot)
+    learns, asks = not level and together.enough(y, step), ready.enough(y, step, run.ahead)
+    if learns and can_learn():
+        out.append((number, TOGETHER, "all together"))
+    if asks and ready.can_ask():
+        something = told_ahead(run, n) or any(run.table(name).columns("named") for name in run.names())
+        out += [(number, READY, "ready-made")] + ([(number, TOLD, "ready-made")] if something else [])
     if not level:
-        out += [(number, TOGETHER, "all together")] if together.enough(y, step) and can_learn() else []
         out += [(number, TOTALS, "totals")] if totals.enough(y, step) else [(number, HALFWAY, "total"), (number, DOWN, "total")] if y.shape[1] >= FEW else []
+    missing = [f"{what} left out, because {library} cannot be used here. To get it, type: conda install -c conda-forge {library.lower()}" for what, library, needed, there in (
+        ("The methods that learn from everything together were", "LightGBM", learns, can_learn()), ("The small ready-made model was", "onnxruntime", asks, ready.can_ask())) if needed and not there]
+    if missing:
+        run.write("notes", missing, slot)
     not_allowed = {x.strip().lower() for x in run.about("not allowed").split(",") if x.strip()}
     kept = [o for o in out if not {o[1].lower(), *([IN_ADVANCE] if o[2] == "known" else [])} & not_allowed]
     if some_things(run, n) is not None:
@@ -92,14 +101,17 @@ def the_base(seen, base, takes):
         return linked.from_mix(seen, leaned_on)
     if base == BALANCE:
         return linked.from_balance(seen, leaned_on)
-    if base == TOGETHER:
-        return all_together(seen)
-    group = base[len(PATTERN):]
-    said = pattern.answer(seen, group if group in ("everything", "each one") else group[len("each "):], [k for k in takes if k != TOGETHER])
-    return (said + all_together(seen)) / 2 if TOGETHER in takes else said                # what one model learned from everything, and what the thing itself did, are both right about something
+    models = [k for k in (base, *takes) if k in MODELS]
+    said = [by_a_model(seen, k) for k in models]
+    if base not in MODELS:
+        group = base[len(PATTERN):]
+        said.append(pattern.answer(seen, group if group in ("everything", "each one") else group[len("each "):], [k for k in takes if k not in models]))
+    return sum(said) / len(said)                                # what a model learned from very many things, and what the thing itself did, are both right about something
 
 
-def all_together(seen):
-    """This takes long to learn, so it is only done once for each day."""
-    said = seen.run.tried(str(seen.n), TOGETHER, seen.quick)
-    return together.answer(seen) if said is None else said
+def by_a_model(seen, which):
+    """This takes long, so it is only done once for each day."""
+    said = seen.run.tried(str(seen.n), which, seen.quick)
+    if said is not None:
+        return said
+    return together.answer(seen) if which == TOGETHER else ready.ahead(pattern.begun(seen.y), seen.dates, together.what_is_known(seen)[0] if which == TOLD else (), seen.run.each_step)

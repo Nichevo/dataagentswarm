@@ -1,9 +1,11 @@
-"""How does the swarm do with real sales files that anybody can download? It gets what a person would put in the folder, and nothing else.
+"""How does the swarm do with real files that anybody can download? It gets what a person would put in the folder, and nothing else.
 
     python experiments/competitions/download.py stores
     python tests/test_public.py pasta restaurants
+    python tests/test_public.py pasta --stretches 1 2 3 4 5 6 7 8 9 10 --alone
 
-It forecasts the stretch just before the published test, so this is practice, and not a mark to be proud of. Next to it is what the experiments make of the same days.
+Normally it forecasts the stretch just before the published test, so that is practice, and not a mark to be proud of. Next to it is what the experiments make of the same days.
+Stretches from 1 on are the ones of the published test. What counts is how far off every single number is, as it is there.
 """
 import argparse
 import sys
@@ -18,6 +20,7 @@ sys.path.insert(0, str(HERE / "experiments" / "competitions"))
 import numpy as np                                      # noqa: E402
 import pandas as pd                                     # noqa: E402
 import stores                                           # noqa: E402
+from swarm.tools.folder import EACH_STEP                # noqa: E402
 
 
 def version_1(name, stretch):
@@ -30,9 +33,9 @@ def version_1(name, stretch):
         files = put({k: v.astype(object).where(v.notna(), "") for k, v in stores.files(name, test, facts, rows, known, ahead).items()}, folder / "files")
         del facts, rows                                 # the swarm needs the memory
         began = time.time()
-        run = whole(files, folder / "keep", [("days ahead", test.ahead * test.step)], tomorrow)
+        run = whole(files, folder / "keep", [("days ahead", test.ahead * test.step), ("what counts", EACH_STEP)], tomorrow)
         took = time.time() - began
-        n = next(n for n in run.numbers("amount", "level") if n.column in ("sales", "orders", "visitors"))
+        n = next(n for n in run.numbers("amount", "level") if n.column in ("sales", "orders", "visitors", test.column))
         said, method = run.forecast(str(n)), run.read("chosen").set_index("number").method[str(n)]
         fine, wrong = run.read("checked").fine, run.read("problems").what
     facts, rows = stores.load(test)
@@ -50,18 +53,22 @@ def main():
     warnings.filterwarnings("ignore")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="+")
-    parser.add_argument("--stretch", type=int, default=0)
+    parser.add_argument("--stretches", type=int, nargs="+", default=[0])
     parser.add_argument("--alone", action="store_true", help="without the experiments next to it")
     args = parser.parse_args()
     for name in args.names:
-        said, came, how, wrong = version_1(name, args.stretch)
-        there = ~np.isnan(said)
-        miss, lean = stores.off(np.where(there, said, np.nan), np.where(there, came, np.nan))
-        print(f"{name}: version 1 is {miss:.1%} off ({lean:+.1%}), and says nothing about {1 - there[~np.isnan(came)].mean():.0%} of the numbers. {how}", *wrong, sep="\n    ", flush=True)
-        if args.alone:
-            continue
-        said, came, tool, seconds = stores.play(name, args.stretch)
-        print(f"    the experiments are {stores.off(said, came)[0]:.1%} off ({tool}, {seconds:.0f} s)", flush=True)
+        misses = []
+        for stretch in args.stretches:
+            said, came, how, wrong = version_1(name, stretch)
+            there = ~np.isnan(said)
+            miss, lean = stores.off(np.where(there, said, np.nan), np.where(there, came, np.nan))
+            misses.append(miss)
+            print(f"{name} {stretch}: version 1 is {miss:.1%} off ({lean:+.1%}), and says nothing about {1 - there[~np.isnan(came)].mean():.0%} of the numbers. {how}", *wrong, sep="\n    ", flush=True)
+            if not args.alone:
+                said, came, tool, seconds = stores.play(name, stretch)
+                print(f"    the experiments are {stores.off(said, came)[0]:.1%} off ({tool}, {seconds:.0f} s)", flush=True)
+        if len(misses) > 1:
+            print(f"{name}: {np.mean(misses):.1%} off on average", flush=True)
 
 
 if __name__ == "__main__":

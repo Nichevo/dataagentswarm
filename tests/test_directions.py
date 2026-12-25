@@ -68,10 +68,12 @@ def main():
         memory.loc[len(memory) + 1000, ["kind", "about", "yours"]] = "column", "exchange rate.euro", "amount"        # a line that a person adds
         memory = memory.fillna("")
         memory.to_csv(folder / "a" / "memory.csv", index=False)
-        directed = whole(folder / "plain", folder / "a", [("days ahead", "28"), ("switched off", "Measurer"), ("not allowed", "what comes in and goes out")], NOW)
+        directed = whole(folder / "plain", folder / "a", [("days ahead", "28"), ("switched off", "Measurer"), ("not allowed", "what comes in and goes out"), ("what counts", "every single number")], NOW)
         check("it looks as far ahead as was asked", len(week(directed)) == 4 < len(a), f"{len(week(directed))} weeks, {len(a)} before")
         check("an agent that is switched off does not start", "Measurer" in started(plain) and "Measurer" not in started(directed))
         check("a method that is not allowed is not used", "comes in and goes out" in method(plain, "stock.on_hand") and "comes in and goes out" not in method(directed, "stock.on_hand"), method(directed, "stock.on_hand"))
+        lean = lambda run: run.read("chosen").lean.abs().max()
+        check("what counts is every single number", lean(directed) == 0 < lean(plain))
         check("a method that a person picked has the job", method(directed) == "pattern of each one")
         used = {(r.number, f"{r.kind}: {r.other}") for r in directed.read("connections").itertuples()}
         check("a line with “no” in the memory is not used", (about, says) not in used, f"{about} {says}")

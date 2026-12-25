@@ -168,13 +168,17 @@ def brains(end, store):
 
 def results(end):
     things, y, price, calendar = read()
-    score, real, one = Score(things, y[:, :end], price, calendar), y[:, end:end + AHEAD], np.load(FILES / f"m5_model_{end}.npy")
-    many = np.zeros_like(one)
+    score, real, model = Score(things, y[:, :end], price, calendar), y[:, end:end + AHEAD], FILES / f"m5_model_{end}.npy"
+    many = np.zeros(real.shape)
     for store, who in things.groupby("store_id").groups.items():
         many[who] = pickle.loads((FILES / f"m5_brains_{end}_{store}.pkl").read_bytes()).reindex(columns=things.item_id[who]).fillna(0).to_numpy().T
-    for name, f in (("one model for all products", one), ("the brains", many), ("the average of both", (one + many) / 2)):
+    ways = {"the last day again and again": np.repeat(y[:, end - 1:end], AHEAD, 1), "the last week again and again": np.tile(y[:, end - 7:end], AHEAD // 7), "the brains": many}
+    if model.exists():                          # the separate model, if it was made
+        one = np.load(model)
+        ways |= {"one model for all products": one, "the average of both": (one + many) / 2}
+    for name, f in ways.items():
         s = score(f, real)
-        print(f"{name:28}{s.mean():.4f}   total {f.sum() / real.sum():.3f}   levels {' '.join(f'{v:.3f}' for v in s)}")
+        print(f"{name:32}{s.mean():.4f}   total {f.sum() / real.sum():.3f}   levels {' '.join(f'{v:.3f}' for v in s)}")
 
 
 if __name__ == "__main__":
