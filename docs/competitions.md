@@ -2,15 +2,40 @@
 
 In a forecasting competition everybody gets the same files, and the real numbers are only shown afterwards. That makes it the fairest test there is, and the winners have to tell how they did it. This page shows how the brains do, what the winners have in common, and what we took from them.
 
-## How the brains do
+## Where we stand now
 
-The brains did well with weekly orders and with series of all kinds. They are behind with large files of sales, but closer than before.
+The brains are level with the best or better in 4 of the 13, and 5 to 14% behind in 6 more. VN1 made a large step: 46.9% off, and the winner had 46.4%.
 
-![Level with the winner or better in two competitions, 5 to 16% behind in three](images/competitions.png)
+![Level with the best or better in 4 of 13, 5 to 14% behind in 6, further behind in 3](images/competitions.png)
 
-*How far off each one was, compared with the winner. M3 and M4 were not done again after the first test, so there is no “before”.*
+*Every competition and public file so far, on 25 December 2026. For M3, M4, M5, VN1 and VN2 the best is the winner. For the others it is the best of 30 published methods.*
 
-| Competition | Scored on (lower is better) | A simple method | Before | Now | The winner |
+|  | Scored on (lower is better) | First fair test | Latest | The best |
+| --- | --- | --- | --- | --- |
+| **M3** | average percentage error | 13.34 | not played again | 13.35 |
+| **M4** | average percentage error | 12.37 | not played again | 11.76 |
+| **M5** | error on all levels, from item to total | 0.605 | 0.575 | 0.520 |
+| **VN1** | miss plus lean | 54.0% | 46.9% | 46.4% |
+| **VN2** | cost of stock and shortages, in euros | 3,633 | not played again | 3,763 |
+| **Rossmann**, drug stores | share missed | 13.9% | 9.5% | 10.0% |
+| **Favorita**, supermarkets | share missed | 16.4% | 15.7% | 13.8% |
+| **Recruit**, restaurants | share missed | 37.1% | 37.3% | 35.4% |
+| **Rohlik sales**, online grocer | share missed | 35.6% | 32.4% | 27.0% |
+| **Rohlik orders**, warehouses | share missed | 8.8% | 8.1% | 5.5% |
+| **Walmart stores**, departments | share missed | 16.5% | 11.6% | 9.3% |
+| **Hermes**, fashion | share missed | 12.5% | 12.3% | 11.6% |
+| **Pasta sales** | share missed | 75.4% | 75.4% | 68.9% |
+
+- **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so the latest numbers are a hint and not a proof.
+- **VN1 and M5 are now played by the brains alone.** The first time I had written a separate program for each. In VN1 the 46.9% would have been third place. It was a kind stretch too: on four earlier ones the brains were 50.9% off on average.
+- **Rossmann, Favorita, Recruit, Rohlik and Walmart stores come from Kaggle competitions.** Here they are scored as in a public test with other days, so “the best” is the best of 30 methods there, and not the winner on Kaggle. Hermes and the pasta sales are public files from that same test.
+- **We are furthest behind in three cases.** Few series to learn from (Rohlik orders), a long way ahead (Walmart stores), and the days around Christmas (Rohlik sales).
+
+## The first test: five competitions
+
+These are the results of the first fair test, with what was built until 24 December. The brains did well with weekly orders and with series of all kinds. They were behind with large files of sales, but closer than before.
+
+| Competition | Scored on (lower is better) | A simple method | Before | First fair test | The winner |
 | --- | --- | --- | --- | --- | --- |
 | **VN2** | cost of stock and shortages, in euros | 4,334 | not possible yet | 3,633 | 3,763 |
 | **M3** | average percentage error | 15.83 |  | 13.34 | 13.35 |
@@ -20,7 +45,7 @@ The brains did well with weekly orders and with series of all kinds. They are be
 
 There is a difference between the competitions that you should know. In M3 and M4 the brains did everything by themselves. For M5, VN1 and VN2 I built a separate program for each competition, with a new model that learns from all products at once. In M5 its forecast is averaged with the one of the brains.
 
-**Why VN1 went wrong.** The brains came out behind a method that only repeats the last week. The forecasts for the products were as good as those of the winners. My last step changed them, so that they would add up to a separate forecast of the total. That had helped in three of four practice stretches, but this time the total was 8% too high. Without that step the result would have been 46.4%, as good as the winner. I only know that afterwards, so it does not count.
+**Why VN1 went wrong.** The brains came out behind a method that only repeats the last week. The forecasts for the products were as good as those of the winners. My last step changed them, so that they would add up to a separate forecast of the total. That had helped in three of four practice stretches, but this time the total was 8% too high. Without that step the result would have been 46.4%, as good as the winner. I only know that afterwards, so it does not count. On 25 December the brains played VN1 again by themselves. They did not pick that step, and came to 46.9%.
 
 **What we do with it.** The model that learns from all products is now one of the methods that the brains can choose. In four practice stretches of VN1 it brought them from 59.3% to 52.3% on average, and with the other changes to 50.9%. The step with the total is a method of its own now, see below. It has to win on earlier weeks, and in VN1 it does not.
 
@@ -32,16 +57,16 @@ The competitions were used while building, so they cannot prove anything about a
 
 *Each grey dot is one of 30 published methods. Three of them were more than 3.3 times as far off as the best, and are left out.*
 
-| File | Repeating the last week | Before | Now | The best |
+| File | Repeating the last week | Before | First fair test | The best |
 | --- | --- | --- | --- | --- |
-| **Drug stores** | 26.9% | 24.7% | 13.9% | 10.0% |
-| **Supermarkets** | 25.2% | 19.1% | 16.4% | 13.8% |
-| **Restaurants**, visitors | 48.3% | 38.2% | 37.1% | 35.4% |
-| **Online grocer** | 43.5% | 32.9% | 35.6% | 27.0% |
-| **Walmart**, by department | 19.7% | stopped with an error | 16.5% | 9.3% |
-| **Fashion** | 36.1% | stopped with an error | 12.5% | 11.6% |
-| **Pasta** | 102.1% | 75.0% | 75.4% | 68.9% |
-| **Warehouse orders** | 8.3% | 9.4% | 8.8% | 5.5% |
+| **Rossmann, drug stores** | 26.9% | 24.7% | 13.9% | 10.0% |
+| **Favorita, supermarkets** | 25.2% | 19.1% | 16.4% | 13.8% |
+| **Recruit, restaurants**, visitors | 48.3% | 38.2% | 37.1% | 35.4% |
+| **Rohlik sales, online grocer** | 43.5% | 32.9% | 35.6% | 27.0% |
+| **Walmart stores**, by department | 19.7% | stopped with an error | 16.5% | 9.3% |
+| **Hermes, fashion** | 36.1% | stopped with an error | 12.5% | 11.6% |
+| **Pasta sales** | 102.1% | 75.0% | 75.4% | 68.9% |
+| **Rohlik orders, warehouses** | 8.3% | 9.4% | 8.8% | 5.5% |
 
 The numbers are the share missed, day by day and thing by thing. “Before” is the version without the changes of 24 December.
 
@@ -64,10 +89,10 @@ The two newest kinds of features helped in three of five sets, and only a little
 
 | File | The first time | Without them | With them | With the new rule | The best |
 | --- | --- | --- | --- | --- | --- |
-| **Online grocer** | 35.6% | 35.6% | 32.4% | 32.4% | 27.0% |
-| **Supermarkets** | 16.4% | 16.1% | 15.7% | 15.7% | 13.8% |
-| **Drug stores** | 13.9% | 11.5% | 11.2% | 9.5% | 10.0% |
-| **Walmart**, by department | 16.5% | 11.6% | 11.6% | 11.6% | 9.3% |
+| **Rohlik sales, online grocer** | 35.6% | 35.6% | 32.4% | 32.4% | 27.0% |
+| **Favorita, supermarkets** | 16.4% | 16.1% | 15.7% | 15.7% | 13.8% |
+| **Rossmann, drug stores** | 13.9% | 11.5% | 11.2% | 9.5% | 10.0% |
+| **Walmart stores**, by department | 16.5% | 11.6% | 11.6% | 11.6% | 9.3% |
 | **M5**, the brains alone | 0.642 | 0.575 | 0.575 | 0.575 | 0.520 |
 
 **The rule.** The model that learns from everything only got a turn if the other methods were more than 10% off, because learning takes time. In eight of the ten drug store tests the others were just good enough to keep it out, and there it was clearly better. Now it gets a turn from 5% on. In the other files the others were always more than 10% off, so nothing changes there.

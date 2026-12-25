@@ -133,6 +133,20 @@ So a good start counts for more than evolving, and evolving on its own can go wr
 
 The good start and a record for each kind of item fit in version 1. Evolving can wait for version 2, as it needs some months of forecasts to learn from.
 
+## How you give directions
+
+You never have to, because the brains work things out by themselves. But if you know something that no file says, version 1 listens in these ways. Each one was tried on made-up shops, and the brains followed it.
+
+| You want to | Do this |
+| --- | --- |
+| Look at one part, such as one family or region | Put only those files in a folder, and give it a private folder of its own |
+| Tell what is coming | Add a file with dates in the future: planned promotions, holidays, or your own forecast. The brains check on the past how much it matters, and correct a forecast that is always too high or too low |
+| Look further ahead, or rule out a method or an agent | Change `settings.csv` |
+| Overrule what they learned | Write “no” or what is right in the column `yours` of `memory.csv`. That holds in later runs too |
+| Answer a question | Fill in the last column of `questions.csv` |
+
+**What is not possible yet.** You cannot say “focus on these stores”, “keep this total” or “this new group sells like that one”. The proposal is one small file, `directions.csv`, with a line for each wish, and every line is optional. The page would then show what each direction changed, and later whether the forecast was better with it. It is meant as the first part of version 2.
+
 ## How it finds out what is really happening
 
 Rules say how things should work. The files say what really happened. The brains keep comparing the two: what was forecast and what was sold, what was asked for and what was sent, what was promised and what arrived. Where there is a gap, they follow it back.
@@ -518,13 +532,13 @@ Short history is harder. With six months of it, the average miss went from 9.9% 
 
 ## How it does against the best forecasters
 
-Made-up data is tidier than real data. So the brains also played five forecasting competitions afterwards, with real files, and with the real weeks kept hidden until the end.
+Made-up data is tidier than real data. So the brains also played five forecasting competitions and eight public files with real numbers. This is where they stand on 25 December 2026.
 
-![Level with the winner or better in two competitions, 5 to 16% behind in three](images/competitions.png)
+![Level with the best or better in 4 of 13, 5 to 14% behind in 6, further behind in 3](images/competitions.png)
 
-*How far off each one was, compared with the winner of the competition*
+*How far off each one was, compared with the best. That is the winner for M3, M4, M5, VN1 and VN2, and the best of 30 published methods for the others*
 
-They are good at weekly orders and at series of all kinds, and still behind with large files of sales. In VN1 even a method that only repeats the last week did better, because my last step made the total too high. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
+They are level with the best or better in 4 of the 13, and 5 to 14% behind in 6 more. The blue dots are on weeks that had been used before, so they are a hint and not a proof. The first fair test is the one that counts, and there VN1 and most of the large sales files were further behind. The reasons, the lessons from the winners and from Nicolas Vandeput, and what the brains took over from them are in [competitions and lessons](competitions.md).
 
 **On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
 

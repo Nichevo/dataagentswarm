@@ -43,6 +43,23 @@ python -m swarm ../try/shops ../try/swarm
 | `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
 | `runs` | A folder for each run, with every table that the agents wrote. `report.txt` in it says how the run went, without a single name or value out of your files |
 
+### Give it directions
+
+The swarm works things out by itself, so all of this is optional. It follows you in these ways today:
+
+| You want to | Do this |
+| --- | --- |
+| Look at one part, such as one family or region | Put only those files in a folder, and give it a private folder of its own |
+| Tell it what is coming | Add a file with dates in the future, such as planned promotions, holidays or your own forecast. It checks on the past how much each one matters, and corrects a forecast that is always too high or too low |
+| Look further ahead or less far | `days ahead` in `settings.csv` |
+| Rule out a method or an agent | `not allowed` and `switched off` in `settings.csv`, separated by commas. `memory.csv` and the tables in `runs` have the names |
+| Say that something is wrong | “no” in the column `yours` of that line in `memory.csv` |
+| Choose the method yourself | Its name in the column `yours` of a line that starts with `method` |
+| Say what kind of column it is | `amount` (adds up), `level` (a reading) or `ahead` (known in advance) in the column `yours` of a line that starts with `column`. If the swarm was not sure there is no line yet, so add one with `kind`, `about` and `yours` |
+| Answer a question | The last column of `questions.csv` |
+
+What you change in the memory also holds in later runs. You cannot ask for something in words yet, such as “focus on these stores”, “keep this total” or “this new group sells like that one”.
+
 ### How it is put together
 
 Every agent is one file in [swarm/agents](swarm/agents) with one job. The first lines of the file say what it reads, what it writes and what it cares about. Agents never call each other. They read plain tables from the folder of the run and write their own, and [folder.py](swarm/tools/folder.py) has a list of all those tables.
@@ -103,6 +120,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |
 | [test_weeks.py](tests/test_weeks.py) | Several weeks in a row: does it remember, and does it listen to a person? |
+| [test_directions.py](tests/test_directions.py) | Each way in which a person can give directions: is it followed? |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |

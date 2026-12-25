@@ -2,11 +2,37 @@
 
 In a competition everybody gets the same files, and the real numbers are only shown afterwards. So it is a fair test, and the winners tell how they did it. This folder has the recipes, and what came out.
 
-## Results
+## Where it stands now
+
+All 13 sets, by the name of their competition or file, on 25 December 2026. Lower is better. The picture is in [Competitions and lessons](../../docs/competitions.md).
+
+| | What | Scored on | First fair test | Latest | The best | The latest next to the best |
+| --- | --- | --- | --- | --- | --- | --- |
+| **M3** | 2,829 series of all kinds | sMAPE | 13.34 | not played again | 13.35 | level |
+| **M4** | 85,500 series of all kinds | sMAPE | 12.37 | not played again | 11.76 | 5% behind |
+| **M5** | daily sales of Walmart, 30,490 items | WRMSSE | 0.605 | 0.575 | 0.520 | 11% behind |
+| **VN1** | weekly sales of 15,053 products | miss plus lean | 54.0% | 46.9% | 46.4% | 1% behind |
+| **VN2** | weekly orders for 599 products | cost | 3,633 | not played again | 3,763 | 3% better |
+| **Rossmann** | 1,115 drug stores | share missed | 13.9% | 9.5% | 10.0% | 5% better |
+| **Favorita** | 54 supermarkets, 33 product groups | share missed | 16.4% | 15.7% | 13.8% | 14% behind |
+| **Recruit** | visitors of 817 restaurants | share missed | 37.1% | 37.3% | 35.4% | 5% behind |
+| **Rohlik sales** | 4,116 items of an online grocer | share missed | 35.6% | 32.4% | 27.0% | 20% behind |
+| **Rohlik orders** | orders of 7 warehouses | share missed | 8.8% | 8.1% | 5.5% | 49% behind |
+| **Walmart stores** | 2,936 departments | share missed | 16.5% | 11.6% | 9.3% | 24% behind |
+| **Hermes** | 10,000 fashion styles | share missed | 12.5% | 12.3% | 11.6% | 6% behind |
+| **Pasta sales** | 118 products | share missed | 75.4% | 75.4% | 68.9% | 9% behind |
+
+- **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so they are a hint and not a proof. [Every run](results/latest.txt).
+- **What “the best” is.** For the M and VN competitions it is the winner. For the other eight it is the best of 30 published methods in [fev-bench](https://arxiv.org/abs/2509.26468), which has other days and another score than the competitions on Kaggle that most of these files come from.
+- **VN1 and M5 are now played by the brains alone.** The first time each had a program of its own. In VN1 the 46.9% would have been third place. It was a kind stretch too: on four earlier ones the brains were 50.9% off on average.
+
+The rest of this page has the first fair tests, one by one, and what was learned from them.
+
+## The first test: five competitions
 
 Lower is better everywhere.
 
-| Competition | Scored on | A simple method | The brains before | Now | The winner |
+| Competition | Scored on | A simple method | The brains before | First fair test | The winner |
 | --- | --- | --- | --- | --- | --- |
 | **VN2**, weekly orders for 599 products in shops | cost of stock and missed sales, weeks 3 to 8 | 4,334 | not possible | **3,633** | 3,763 |
 | **M3**, 2,829 series of all kinds | sMAPE | 15.83 | | **13.34** | 13.35 |
@@ -33,7 +59,7 @@ What to know before you believe this table:
 | **The recipe** | **53.99%** | 46.90% | +7.09% |
 | The brains as they were | 65.00% | 59.93% | +5.07% |
 
-The last step puts the forecasts of the products right, so that they add up to a forecast of each client and of the total. In three of the four practice stretches that helped. This time the forecast of the total was 8% too high, and it pulled everything up. The brains do not use this step.
+The last step puts the forecasts of the products right, so that they add up to a forecast of each client and of the total. In three of the four practice stretches that helped. This time the forecast of the total was 8% too high, and it pulled everything up. The brains have such a step too, but it has to win on earlier weeks, and in VN1 it did not.
 
 ## Eight files with real sales that the brains had never seen
 
@@ -41,21 +67,21 @@ The competitions above were used while building, so they cannot prove anything a
 
 Here the brains did everything by themselves. They got a few CSV files for each test, and nothing else except the date. "Before" is the version without the changes of 24 December 2026. All numbers are the share missed, day by day and thing by thing.
 
-| | Ahead | Repeating the last week | Before | Now | Better than | The best |
+| | Ahead | Repeating the last week | Before | First fair test | Better than | The best |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Drug stores**, 1,115 shops | 48 days | 26.9% | 24.7% | **13.9%** | 23 of 30 | 10.0% |
-| **Supermarkets**, 54 shops with 33 product groups | 28 days | 25.2% | 19.1% | **16.4%** | 15 of 30 | 13.8% |
-| **Restaurants**, visitors of 817 | 28 days | 48.3% | 38.2% | **37.1%** | 13 of 30 | 35.4% |
-| **Online grocer**, 4,116 items around Christmas | 14 days | 43.5% | **32.9%** | 35.6% | 21 of 30 | 27.0% |
-| **Walmart**, 2,936 departments | 39 weeks | 19.7% | error | **16.5%** | 9 of 30 | 9.3% |
+| **Rossmann**, 1,115 drug stores | 48 days | 26.9% | 24.7% | **13.9%** | 23 of 30 | 10.0% |
+| **Favorita**, 54 supermarkets with 33 product groups | 28 days | 25.2% | 19.1% | **16.4%** | 15 of 30 | 13.8% |
+| **Recruit**, visitors of 817 restaurants | 28 days | 48.3% | 38.2% | **37.1%** | 13 of 30 | 35.4% |
+| **Rohlik sales**, 4,116 items of an online grocer around Christmas | 14 days | 43.5% | **32.9%** | 35.6% | 21 of 30 | 27.0% |
+| **Walmart stores**, 2,936 departments | 39 weeks | 19.7% | error | **16.5%** | 9 of 30 | 9.3% |
 
 Then three things were repaired, see below, and the new version got three more files that nobody here had looked at:
 
-| | Ahead | Repeating the last week | Before | Now | Better than | The best |
+| | Ahead | Repeating the last week | Before | First fair test | Better than | The best |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Fashion**, 10,000 styles | 52 weeks | 36.1% | error | **12.5%** | 22 of 30 | 11.6% |
-| **Pasta**, 118 products | 28 days | 102.1% | **75.0%** | 75.4% | 8 of 30 | 68.9% |
-| **Orders of 7 warehouses** | 61 days | 8.3% | 9.4% | **8.8%** | 4 of 30 | 5.5% |
+| **Hermes**, 10,000 fashion styles | 52 weeks | 36.1% | error | **12.5%** | 22 of 30 | 11.6% |
+| **Pasta sales**, 118 products | 28 days | 102.1% | **75.0%** | 75.4% | 8 of 30 | 68.9% |
+| **Rohlik orders**, 7 warehouses | 61 days | 8.3% | 9.4% | **8.8%** | 4 of 30 | 5.5% |
 
 - **Everything was chosen on earlier days, and each test was played once.** The numbers in the tables were not changed afterwards.
 - **The brains are in the middle, not at the top.** They do best when there are many things and a calendar that says what is coming. The best methods are all models that learned from far more data than one company has, or were tuned for longer.
@@ -78,10 +104,10 @@ On 25 December 2026 the model that learns from everything got two new kinds of [
 
 | | The first time | Without them | With them | With the new rule | The best |
 | --- | --- | --- | --- | --- | --- |
-| **Online grocer** | 35.6% | 35.6% | 32.4% | **32.4%** | 27.0% |
-| **Supermarkets** | 16.4% | 16.1% | 15.7% | **15.7%** | 13.8% |
-| **Drug stores** | 13.9% | 11.5% | 11.2% | **9.5%** | 10.0% |
-| **Walmart**, 2,936 departments | 16.5% | 11.6% | 11.6% | **11.6%** | 9.3% |
+| **Rohlik sales** | 35.6% | 35.6% | 32.4% | **32.4%** | 27.0% |
+| **Favorita** | 16.4% | 16.1% | 15.7% | **15.7%** | 13.8% |
+| **Rossmann** | 13.9% | 11.5% | 11.2% | **9.5%** | 10.0% |
+| **Walmart stores** | 16.5% | 11.6% | 11.6% | **11.6%** | 9.3% |
 | **M5**, the brains alone | 0.642 | 0.575 | 0.575 | **0.575** | 0.520 |
 
 - **The features help if that model is chosen, and if something is known in advance.** The online grocer gained most. For the departments and the M5 the brains chose other methods, so nothing could change. VN1 has no promotions or holidays in its files.
@@ -160,7 +186,7 @@ The last month is no proof, as it had been used before.
 
 ## What the brains took over
 
-The model that learns from all things at once is now one of their methods: [sharing.py](../any-data/sharing.py), "what all of them teach". They try it like any other method, and it has to win. On the four practice stretches of VN1 it brought them from 59.3% to 52.3%, and with the other changes to 50.9%. It takes long to learn, so it gets its turn last, and only if the other methods still miss by more than 10%. There have to be at least 100 things with 40 weeks of history, it needs LightGBM, and a rule in `methods.csv` can switch it off.
+The model that learns from all things at once is now one of their methods: [sharing.py](../any-data/sharing.py), "what all of them teach". They try it like any other method, and it has to win. On the four practice stretches of VN1 it brought them from 59.3% to 52.3%, and with the other changes to 50.9%. It takes long to learn, so it gets its turn last, and only if the other methods still miss by more than 5%. There have to be at least 100 things with 40 weeks of history, it needs LightGBM, and a rule in `methods.csv` can switch it off.
 
 ## Run it yourself
 
@@ -172,6 +198,7 @@ python download.py vn1 vn2 m5 stores
 
 python vn1.py practice
 python vn1.py final
+python vn1.py brains
 python vn1.py score
 
 python vn2.py
@@ -190,7 +217,7 @@ python from_above.py                   # all six files, about eight minutes
 | File | What it does |
 | --- | --- |
 | `learning.py` | One model for all series: what it can see, what it learns from, and what it says. For VN1 and VN2 |
-| `vn1.py` | Five models, averaged, and put right with a forecast of each client and the total |
+| `vn1.py` | Five models, averaged, and put right with a forecast of each client and the total. And the brains alone |
 | `vn2.py` | Three models and the benchmark, averaged. Then 400 futures for each product, drawn from what came of forecasts like this one, and the smallest order that is enough in 72% of them |
 | `m5.py` | One model for all products, averaged with the brains |
 | `stores.py` | The brains on the eight sales files, next to the published results. Each stretch is in [results](results/eight-files.txt) |
