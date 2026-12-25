@@ -47,6 +47,13 @@ def place_in(dates, grid, late=False):
     return at, (at >= 0) & (at < len(grid)) & (True if late else np.asarray(dates < last))
 
 
+def share_within(dates, step, first, last):
+    """How much of each step lies between two days, both of them included. Nothing for a day that is not known means that there is no such limit."""
+    start, end = dates.to_numpy(), (ends(dates, step) + DAY).to_numpy()
+    low, high = (np.maximum(start, np.datetime64(first)) if pd.notna(first) else start), (np.minimum(end, np.datetime64(last + DAY)) if pd.notna(last) else end)
+    return np.clip((high - low) / (end - start), 0, 1)
+
+
 def in_weeks(x, today, how):
     """Days put together in weeks that end today, or begin tomorrow: the "sum", the "mean" or the "last" one of each. Every week has its first day as its date.
 

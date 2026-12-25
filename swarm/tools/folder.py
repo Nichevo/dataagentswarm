@@ -22,11 +22,17 @@ HOLDS = {
     "about": "name value",
     # A person. Questions of earlier runs, with the answers, from questions.csv in the private folder
     "answers": "about question answer",
+    # The same person. The lines of directions.csv
+    "asked": "line# do number who value first until",
     # Reader. The rows of your files are in the folder `rows`
     "tables": "file shape step# rows# first@ last@",
     "columns": "file column kind sure",
     # Guard
     "guarded": "file what then",
+    # Listener, and the Adjuster for what came of it. The adjusted forecasts are in the folder `tried` too
+    "directions": "line# do number by group value amount# first@ until@ said wrong",
+    "directed": "number file",
+    "followed": "line# do number by group said instead asks words more wrong",
     # List checker
     "mistakes": "file thing thing_column column value probably sure# why used",
     # Linker, Join checker

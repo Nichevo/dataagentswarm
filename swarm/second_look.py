@@ -19,7 +19,8 @@ class Own:
         self.columns = {f: [c for g, c in self.kind if g == f] for f, _ in self.kind}
         self.shape = {t.file: t.shape for t in run.read("tables").itertuples()}
         self.numbers = {n.number: n for n in run.read("numbers").itertuples()}
-        self.chosen = {c.number: c for c in run.read("chosen").itertuples()}
+        directed = {d.number: d.file for d in run.read("directed").itertuples()}            # with what a person wants different about the forecast
+        self.chosen = {c.number: c._replace(file=directed.get(c.number, c.file)) for c in run.read("chosen").itertuples()}
 
     def once(self, key, make):
         if key not in self.kept:

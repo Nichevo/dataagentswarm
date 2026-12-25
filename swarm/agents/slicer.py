@@ -1,6 +1,6 @@
 """Slicer: cuts every forecast in every way that the files know of, and picks the cut that tells the most.
 
-Reads   numbers, chosen, marks, and the forecasts of the methods that got the job
+Reads   numbers, chosen, marks, directions, and the forecasts of the methods that got the job
 Writes  slices: for each group, the last weeks, the next weeks, the same weeks a year ago, and how far off the forecast was
 Cares   about the place where a change really is
 
@@ -32,20 +32,23 @@ def work(run):
 def slices(run, n, ahead):
     y, level = run.history(n).reindex(columns=ahead.columns).fillna(0), run.is_level(n)
     add = lambda x: x.mean() if level else x.sum()
+    focus = run.read("directions").query("do == 'focus on'").pipe(lambda d: d[d.number == str(n)])
     then = ahead.index - pd.Timedelta(days=364)
     was = y[(y.index >= then[0] - pd.Timedelta(days=run.step(n) / 2)) & (y.index <= then[-1] + pd.Timedelta(days=run.step(n) / 2))]
     table = pd.DataFrame(dict(last=add(y.tail(len(ahead))), next=add(ahead), year_ago=add(was) if len(was) >= .9 * len(ahead) else np.nan), ahead.columns)
     names = pd.Index([", ".join(map(str, c)) if isinstance(c, tuple) else str(c) for c in ahead.columns])
-    ways, misses = {way: g for way, g in run.groups(n).items()}, missed(run, n)
-    top, out = tells_most(table["last"].to_numpy(), table.next.to_numpy(), pd.DataFrame(ways, run.wide(n).columns).reindex(ahead.columns)) if ways and not level else None, []
-    groups = {"": np.full(len(names), "everything")} | {way: pd.Series(g, run.wide(n).columns).reindex(ahead.columns).fillna("").to_numpy(object) for way, g in ways.items()}
+    ways, misses = run.groups(n, ahead.columns), missed(run, n)
+    top, out = tells_most(table["last"].to_numpy(), table.next.to_numpy(), pd.DataFrame(ways, ahead.columns)) if ways and not level else None, []
+    groups = {"": np.full(len(names), "everything")} | ways
     if top and top[0] not in groups:
         groups[top[0]] = top[2]
+    for way, some in focus[~focus.by.isin([*groups, "|".join(n.things)])].groupby("by"):                 # two names at once, because a person asked for them
+        groups[way] = np.select([run.belongs(n, way, g, ahead.columns) for g in some.group], list(some.group), "")
     if len(names) > 1:
         groups["|".join(n.things)] = names.to_numpy(object)
     for way, group in groups.items():
         single = way == "|".join(n.things) and way != ""
-        total = table.groupby(group).sum(min_count=1)
+        total = table.groupby(group).sum(min_count=1).drop(index="", errors="ignore")
         total["share"] = total["last"] / max(table["last"].sum(), 1e-9)
         total = total.sort_values("last", ascending=False).head(THINGS if single else GROUPS)
         off = pd.DataFrame(misses(group), columns=["group", "miss", "one_by_one", "lean"]).set_index("group") if misses else pd.DataFrame(columns=["miss", "one_by_one", "lean"])

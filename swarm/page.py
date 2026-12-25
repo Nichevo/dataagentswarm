@@ -13,7 +13,7 @@ from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
 from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, place, start
 
-AT_TOP = dict(out=2, late=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
+AT_TOP = dict(asked=5, focus=3, out=2, late=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
 TOP, ASK = 8, 3                                 # lines and questions
 TO_DO = dict(out="Look at these first, while there is still time to do something about it.", late="When you plan, count on the usual delay and not on the promised date.",
              change="Check that whatever it needs, and whatever depends on it, is ready for this.", group="Decide on the total where you can. For each single one, keep more in hand.",
@@ -50,20 +50,12 @@ class Page:
 
     # A chart
 
-    def mine(self, n, by, group, columns):
-        """Which columns belong to a group."""
-        use = np.ones(len(columns), bool)
-        ways = {c: columns.get_level_values(k).astype(str).to_numpy() for k, c in enumerate(n.things)} | {way: pd.Series(g, self.run.wide(n).columns).reindex(columns).astype(str).to_numpy() for way, g in self.run.groups(n).items()}
-        for way, value in zip(by.split("|"), [group] if "|" not in by else group.split(", ")) if by else ():
-            use &= ways[way] == value
-        return use
-
     def chart(self, number, by="", group="", since=None, title=""):
         """A number through time: what happened, and what is forecast."""
         run, n = self.run, self.run.number(number)
         level, step, real, ahead = run.is_level(n), run.step(n), run.history(n), run.forecast(number)
-        real = real.loc[:, self.mine(n, by, group, real.columns)].sum(axis=1)
-        ahead = ahead.loc[:, self.mine(n, by, group, ahead.columns)].sum(axis=1) if ahead is not None else real[:0]
+        real = real.loc[:, run.belongs(n, by, group, real.columns)].sum(axis=1)
+        ahead = ahead.loc[:, run.belongs(n, by, group, ahead.columns)].sum(axis=1) if ahead is not None else real[:0]
         if step < 7:                            # a day is too short to see anything in
             real, ahead = (in_weeks(s, run.today, "mean" if level else "sum") for s in (real, ahead))
         real = real[real.index > run.today - pd.Timedelta(days=364 if step < 28 else 1460)]
@@ -83,10 +75,10 @@ class Page:
 
     def more(self, line):
         out = [f"<p>{escape(TO_DO[line.kind])}</p>"] if line.kind in TO_DO else []
-        if line.kind in ("out", "jumped", "change", "expected", "new", "group"):
+        if line.kind in ("asked", "focus", "out", "jumped", "change", "expected", "new", "group"):
             since = self.run.read("changes").query("what == 'jumped' and number == @line.number and by == @line.by and group == @line.group").since if line.kind == "jumped" else []
             out.append(self.part(self.chart, line.number, line.by, line.group, since.iloc[0] if len(since) else None, line.text))
-        if line.kind in ("change", "group"):
+        if line.kind in ("change", "focus", "group"):
             out.append(self.part(self.cut, line))
         if line.kind == "late":
             out.append(self.part(self.waiting, line))
@@ -112,7 +104,7 @@ class Page:
     # The rest of the page
 
     def lines(self, some):
-        about = lambda line: f" data-number=\"{escape(line.number)}\" data-by=\"{escape(line.by)}\" data-group=\"{escape(line.group)}\""
+        about = lambda line: "" if line.kind == "asked" else f" data-number=\"{escape(line.number)}\" data-by=\"{escape(line.by)}\" data-group=\"{escape(line.group)}\""
         return "".join(f"<details{about(line)}><summary>{escape(line.text)}</summary><div class=more>{self.more(line)}</div></details>" for line in some)
 
     def boards(self):
@@ -122,6 +114,12 @@ class Page:
         self.off = [(b, checked.why[b]) for b in boards.number if b in checked.index and checked.fine[b] != "yes"]
         out = [json.loads((self.run.folder / b.file).read_text(encoding="utf-8")) for b in boards.itertuples() if b.number not in dict(self.off)]
         return sorted(out, key=lambda b: (not b["ways"], -len(b["near"])))
+
+    def focus(self, boards):
+        """What the dashboard begins with, as pairs of a way to split the numbers and a name."""
+        ways = {(b["number"], w["column"]): w["key"] for b in boards for w in b["ways"]}
+        pairs = [(ways.get((r.number, by)), name) for r in self.run.read("directions").query("do == 'focus on' and wrong == ''").itertuples() for by, name in zip(r.by.split("|"), r.group.split(", ") if "|" in r.by else [r.group])]
+        return [list(p) for p in dict.fromkeys(pairs) if p[0]]
 
     def story(self):
         """The lines that the Story checker agrees with, in their order, and those that it does not."""
@@ -140,6 +138,20 @@ class Page:
             return ""
         more = f" {len(q) - ASK} more are in there too." if len(q) > ASK else ""
         return "<h2>Questions for you</h2>" + "".join(f"<p>{escape(x)}</p>" for x in q.question.head(ASK)) + f"<p class=quiet>{escape('Nothing waits for your answer. You can write it in questions.csv, behind the question, and the next run will use it.' + more)}</p>"
+
+    def directions(self, story):
+        """What became of each line of directions.csv: those that could not be followed in sight, and the others behind a fold."""
+        d, followed = self.run.read("directions"), self.run.read("followed")
+        said, wrong, refused = {}, {}, {start(x) for x in getattr(self, "wrong", story[:0]).text}
+        for r in [*followed.itertuples(), *d.itertuples()]:
+            where, text = (wrong, f"Not followed. {r.wrong}") if r.wrong else (said, "" if start(r.said) in refused else start(r.said))
+            if text and text not in where.setdefault(r.line, []):
+                where[r.line].append(text)
+        kinds = dict(zip(d.line, d.do))
+        wrong |= {line: ["Something went wrong with this one, so it may not have been followed."] for line in kinds if line not in said and line not in wrong}
+        show = lambda some: "".join(f"<p><span class=quiet>Line {line:.0f}, {escape(kinds[line])}.</span> {escape(' '.join(some[line]))}</p>" for line in sorted(some))
+        good = {line: text for line, text in said.items() if line not in wrong}
+        return "<h2>Your directions</h2>" + show(wrong) + fold(f"{len(good)} {'line was' if len(good) == 1 else 'lines were'} followed", show(good)) if len(d) else ""
 
     def how_many(self, story):
         """The table with counts and measures."""
@@ -180,14 +192,14 @@ class Page:
         run, story = self.run, self.part(self.story)
         story = story if isinstance(story, pd.DataFrame) else run.read("story")[:0]
         told, seen, top, rest = story[story.told == "yes"], Counter(), [], []
-        for line in story[(story.told != "yes") & (story.kind != "count")].itertuples():
+        for line in story[((story.told != "yes") | story.kind.isin(["asked", "focus"])) & ~story.kind.isin(["count", "yours"])].itertuples():
             (top if seen[line.kind] < AT_TOP.get(line.kind, 1) and len(top) < TOP else rest).append(line)
             seen[line.kind] += line in top
-        old = list(told[told.kind != "count"].itertuples())
+        old = list(told[~told.kind.isin(["count", "yours", "asked", "focus"])].itertuples())
         beliefs, many = self.part(self.beliefs) or ("", 0)
         claims = run.read("claims")
         wrong = getattr(self, "wrong", story[:0])
-        first, questions, many_, forecasts = self.lines(top), self.part(self.questions), self.part(self.how_many, story), self.part(self.forecasts)
+        first, questions, many_, forecasts = self.lines(top), self.part(self.questions) + self.part(self.directions, story), self.part(self.how_many, story), self.part(self.forecasts)
         rest, old = (fold(f"{len(some)} {one if len(some) == 1 else more}", self.lines(some)) if some else "" for some, one, more in (
             (rest, "more thing that stands out", "more things that stand out"), (old, "thing you were told last time and that is still true", "things you were told last time and that are still true")))
         boards = self.part(self.boards) or []
@@ -208,6 +220,6 @@ class Page:
 {fold(f'How this page was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {"line was" if len(wrong) == 1 else "lines were"} changed or left out', check) if len(claims) and not self.unchecked else ''}
 {fold(f'What went wrong in this run ({len(problems)})', ''.join(f'<p>{escape(p)}</p>' for p in problems)) if problems else ''}</div>"""
         inside = lambda x: json.dumps(x).replace("<", "\\u003c")
-        style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script>") if boards else (STYLE, SCRIPT, "")
+        style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script><script type=application/json id=focus>{inside(self.part(self.focus, boards) or [])}</script>") if boards else (STYLE, SCRIPT, "")
         return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{'How it is going' if boards else 'What stands out'}</title><style>{style}</style></head>" + \
             f"<body><main{' class=wide' if boards else ''}>{body}</main><script type=application/json id=data>{inside(self.charts)}</script>{more}<script>{script}</script></body></html>"

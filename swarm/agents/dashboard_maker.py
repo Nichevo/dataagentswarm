@@ -50,6 +50,8 @@ def pack(run, n, near):
     level, step = run.is_level(n), run.step(n)
     whole = run.history(n)
     ahead = run.forecast(str(n))
+    if ahead is not None:                                       # with what is new, and is only in the forecast because a person asked for it
+        whole = whole.reindex(columns=whole.columns.append(ahead.columns.difference(whole.columns, sort=False)), fill_value=0.)
     ahead = whole[:0] if ahead is None else ahead.reindex(columns=whole.columns).fillna(0)
     out = runs_out(run, whole, ahead) if level and n.things else {}
     real, ahead = (in_weeks(x, run.today, "last" if level else "sum") if step < 7 else x for x in (whole, ahead))

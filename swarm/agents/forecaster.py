@@ -74,6 +74,8 @@ def answer(run, number, method, day, quick=""):
 
 def leaned_on(seen, other):
     """What the method that got the job says about a number that this one leans on, at the end of the same day."""
+    if seen.run.today == seen.now.today and str(other) in set(seen.now.read("directed").number):
+        return seen.now.forecast(str(other))                    # with what a person wants different about it
     chosen = seen.now.read("chosen")
     method = next(iter(chosen.method[chosen.number == str(other)]), RECENT)
     said = seen.run.tried(str(other), method)

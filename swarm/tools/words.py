@@ -35,6 +35,12 @@ def place(by, group):
     return " in ".join(one_of(c, v) for c, v in reversed(list(zip(columns, values))))
 
 
+def subject(r):
+    """What a line of a person is about: "sales (units) of family 1, from 1 Jul 2026 to 31 Aug 2026"."""
+    who = f" of {place(r.by, r.group)}" if r.by and r.group != "each" else ""
+    return f"{named(r.number)}{who}" + (f", from {date(r.first)}" if pd.notna(r.first) else "") + (f"{' to' if pd.notna(r.first) else ', until'} {date(r.until)}" if pd.notna(r.until) else "")
+
+
 def kinds(things):
     """ "items", or "pairs of store and item"."""
     return plural(things[0]) if len(things) == 1 else f"{'pairs' if len(things) == 2 else 'combinations'} of {' and '.join(c.replace('_', ' ') for c in things)}"
