@@ -167,7 +167,7 @@ class Factory(Company):
             self.mrp = plan | dict(stock=self.have.copy(), asked=asked.copy(), booked=self.booked[:, t:t + asked.shape[1]].copy(), overdue=self.overdue.copy(), decided=self.decided[:, t:t + 4].copy(), t=t)
         self.have = self.have + self.coming[:, t]
         self.overdue = self.overdue + self.booked[:, t] - self.coming[:, t]
-        came, used, begun = self.coming[:, t].copy(), np.zeros(n), np.zeros(n)
+        came, used, begun, short = self.coming[:, t].copy(), np.zeros(n), np.zeros(n), np.zeros(n)
         for k, name in enumerate(LEVELS):
             system, mine = self.parts[name][0], np.flatnonzero(self.level == k)
             self.decided[mine, t + system.fixed] = plan["start"][mine, system.fixed]
@@ -184,6 +184,7 @@ class Factory(Company):
                 begin = begin * ~stopped
             want = begin @ self.really[mine]
             share = np.minimum(1, np.where(want > 0, self.have / np.maximum(want, 1e-9), 1))
+            short += share < .98
             runs = np.array([share[self.recipe[p] > 0].min() for p in mine])
             begin = np.floor(begin * runs * 10) / 10
             begun[mine] = begin
@@ -195,7 +196,7 @@ class Factory(Company):
         sent = np.minimum(np.floor(self.have[:items]), np.round(asked[:, 0]))
         self.have[:items] -= sent
         used[:items] = sent
-        self.weeks.append(dict(stock=self.have.copy(), came=came, used=used, started=begun))
+        self.weeks.append(dict(stock=self.have.copy(), came=came, used=used, started=begun, short=short))
         return sent
 
     # What the company hands over

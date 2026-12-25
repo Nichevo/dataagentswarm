@@ -18,11 +18,14 @@ months         100.0%   100.0%     0.0%      100.0%   100.0%     0.0%      100.0
 
 The next half year (months: the next year): what is really bought. Marks are after a sixth, a third, half and all of it
                    inside the range             the plan is off           the middle is off                    how wide   served
-cases           91%   93%   94%   87%      2.2%  3.4%  5.1% 10.2%      1.4%  1.6%  2.6%  4.6%      6.1%  9.4% 12.6% 15.8%   99.5%
-cover           71%   80%   80%   82%      3.8%  4.6%  6.7% 12.0%      3.1%  3.6%  4.7%  5.9%      7.4% 13.2% 15.9% 22.6%   99.7%
-min max         96%   97%   90%   90%      3.1%  4.7%  6.5% 11.5%      2.1%  2.7%  5.7%  6.1%     11.6% 18.5% 22.0% 27.3%   99.3%
-orders          87%   76%   91%   83%      2.0%  3.5%  5.2%  9.8%      1.5%  2.3%  3.0%  3.7%      5.3%  9.6% 12.3% 17.7%   99.9%
-months          94%   88%   79%   67%      1.2%  1.7%  4.5%  9.9%      0.6%  1.4%  3.0%  6.5%      2.2%  4.7%  5.7% 12.1%   99.9%
+cases           91%   93%   94%   87%      2.2%  3.4%  5.1% 10.2%      1.4%  1.6%  2.6%  4.6%      5.4%  8.8% 12.0% 15.8%   99.5%
+cover           71%   80%   79%   82%      3.8%  4.6%  6.7% 12.0%      3.1%  3.6%  4.7%  5.9%      7.1% 12.8% 15.2% 22.6%   99.7%
+min max         95%   97%   90%   90%      3.1%  4.7%  6.5% 11.5%      2.1%  2.7%  5.7%  6.1%     11.2% 18.3% 21.7% 27.3%   99.3%
+orders          87%   76%   91%   83%      2.0%  3.5%  5.2%  9.8%      1.5%  2.3%  3.0%  3.7%      5.2%  9.2% 11.8% 17.7%   99.9%
+months          94%   88%   79%   67%      1.2%  1.7%  4.5%  9.9%      0.6%  1.4%  3.0%  6.5%      2.0%  4.4%  5.4% 12.1%   99.9%
+
+The plan is outside the range after half or all of the time: 310 times. It really was too low or too high 93% of these times, and the middle of the range was closer 84% of them
+Weeks in which production is short of a material, told and real: hardly any risk 0.2% and 0.3% of 9403, some risk 12.9% and 11.5% of 960, high risk 56.1% and 48.2% of 697
 
 Where the range comes from, and in a company without surprises in usage and suppliers
                sales      usage    batches  suppliers   |      sales      usage    batches  suppliers
@@ -32,4 +35,4 @@ min max          64%        14%        12%        10%   |        74%        13% 
 orders           79%         8%         7%         6%   |        83%         9%         8%         0%
 months           93%         7%         0%         0%   |        95%         5%         0%         0%
 
-Seconds to learn the rules, and to play 60 futures: cases 0.5 and 1.5. cover 0.9 and 2.7. min max 1.4 and 1.9. orders 2.8 and 2.9. months 0.3 and 1.2.
+Seconds to learn the rules, and to play 60 futures: cases 0.4 and 1.4. cover 0.7 and 2.1. min max 1.0 and 1.4. orders 2.1 and 2.4. months 0.3 and 1.1.

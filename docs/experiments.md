@@ -72,6 +72,15 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Is their advice any good? | The stock went the promised way 80 out of 80 times. Bad advice that was mixed in was turned down 116 of 116 times |
 | Do they catch mistakes in lists and files? | 310 of 320 mistakes in lists, and 575 of 580 damaged files |
 
+**From a sales forecast to what must be bought** ([forecast-to-materials](../experiments/forecast-to-materials)): 20 made-up companies with stores, a warehouse, production, recipes and suppliers, with every name hidden. This is not a part of version 1
+
+| Question | Result |
+| --- | --- |
+| Do they learn the whole chain from the files? | Lead times and recipes were all right. With another forecast, 85% to 100% of the purchase orders were the same as the company's own, but only 62% where production lines run full |
+| Is the range right? | It should hold what is really bought 80% of the time, and it held 86% |
+| Is it better than the company's own plan? | After half a year the plan was 10.7% off, and the middle of the range 5.4% |
+| Are they right when they say that a plan is too low or too high? | Yes, 93% of 310 times |
+
 **Running the brains** ([running](../experiments/running)): on one PC with 4 cores
 
 | Question | Result |

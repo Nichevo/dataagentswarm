@@ -127,7 +127,7 @@ class Futures:
     """What happened in each future: futures x parts x weeks."""
     bought: np.ndarray                                  # what is ordered or started
     stock: np.ndarray
-    asked: np.ndarray                                   # what should have been used
+    short: np.ndarray                                   # was there too little of it for what production wanted to make?
     used: np.ndarray
     sales: np.ndarray                                   # futures x things that are sold (as parts) x weeks: what customers wanted
     served: np.ndarray                                  # futures: the share of it that they got
@@ -166,7 +166,7 @@ def play(chain, h, many=60, weeks=26, look=36, on=SURPRISES, seed=0):
     many_rows = lambda rule, size: averaged(some(rule, np.tile(np.arange(size), many)), shown)
     sells, feeds, made, bought = many_rows(sells, len(rows)), many_rows(feeds, len(hub)), m.recipe.any(axis=1), chain.bought
     use, get = (lambda: rng.normal(1, h.spread[0], (many, parts)) * h.usage if "usage" in on else np.repeat(h.usage[None], many, axis=0)), (lambda: rng.normal(1, h.spread[1], (many, parts)) * h.batches if "batches" in on else np.repeat(h.batches[None], many, axis=0))
-    log, served = {k: np.zeros((many, parts, weeks)) for k in ("bought", "stock", "asked", "used")}, np.zeros(len(shelf))
+    log, served = {k: np.zeros((many, parts, weeks)) for k in ("bought", "stock", "short", "used")}, np.zeros(len(shelf))
     trucks = [np.asarray(x) for x in h.trucks]
     asks = np.flatnonzero(m.asked >= 0)
     of_hub = np.array([list(hub).index(r) for r in m.asked[asks]])
@@ -199,7 +199,7 @@ def play(chain, h, many=60, weeks=26, look=36, on=SURPRISES, seed=0):
                 begin[:, mine] = np.floor(begin[:, mine] * runs * 10) / 10
                 take = np.minimum(begin[:, mine] @ m.recipe[mine] * usage, have)
                 have = have - take
-                log["asked"][:, :, t] += want
+                log["short"][:, :, t] += share < .98
                 log["used"][:, :, t] += take
         log["bought"][:, :, t] = begin
         amount = np.round(begin / m.more, 1)
@@ -225,7 +225,7 @@ def play(chain, h, many=60, weeks=26, look=36, on=SURPRISES, seed=0):
         log["stock"][:, :, t] = have
     customers = np.zeros((many, parts, weeks))
     customers[:, asks] = np.einsum("ir,frw->fiw", to_hub, wanted.reshape(many, len(rows), weeks))[:, of_hub]
-    return Futures(log["bought"], log["stock"], log["asked"], log["used"], customers, served.reshape(many, -1).sum(axis=1) / np.maximum(customers.sum(axis=(1, 2)), 1e-9))
+    return Futures(log["bought"], log["stock"], log["short"], log["used"], customers, served.reshape(many, -1).sum(axis=1) / np.maximum(customers.sum(axis=(1, 2)), 1e-9))
 
 
 # What it means for a person
@@ -238,7 +238,8 @@ def ranges(x):
     """Low, middle and high of a total that builds up over the weeks: 3 x parts x weeks."""
     low, middle, high = np.quantile(x.cumsum(axis=2), [LOW, .5, HIGH], axis=0)
     low, high = middle - (middle - low) * WIDER, middle + (high - middle) * WIDER
-    return np.stack([np.maximum.accumulate(np.maximum(low, 0), axis=1), middle, high])
+    low = np.maximum.accumulate(np.maximum(low, 0), axis=1)                                             # what is ordered stays ordered, so neither end can fall
+    return np.stack([low, middle, np.minimum.accumulate(high[:, ::-1], axis=1)[:, ::-1]])
 
 
 def blame(chain, h, weeks=26, many=60, seed=0, **more):

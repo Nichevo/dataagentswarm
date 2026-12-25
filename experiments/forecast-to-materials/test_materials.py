@@ -73,7 +73,7 @@ def other_forecasts(company, chain, true, rows):
 
 def what_happened(company, true):
     first = len(company.weeks) - company.system.times[1]
-    return np.array([w["started"] for w in company.weeks[first:]]).T[true]
+    return (np.array([w[k] for w in company.weeks[first:]]).T[true] for k in ("started", "short"))
 
 
 def one(job):
@@ -94,13 +94,21 @@ def one(job):
     h = habits(tables, chain, past, weeks)
     futures = play(chain, h, 60, weeks)
     out["seconds"].append(time.time() - clock)
-    real, bought, plan = what_happened(company, true), chain.bought, chain.parts.column(chain.parts.start)
+    (real, short), bought, plan = what_happened(company, true), chain.bought, chain.parts.column(chain.parts.start)
     total, marks = np.maximum(real[bought].sum(axis=1), 1e-9), [weeks // 6 - 1, weeks // 3 - 1, weeks // 2 - 1, weeks - 1]
     low, middle, high = ranges(futures.bought)[:, bought][:, :, marks]
     happened, planned = (x[bought].cumsum(axis=1)[:, marks] for x in (real, plan))
     out["range"] = dict(marks=[k + 1 for k in marks], inside=((happened >= low - .5) & (happened <= high + .5)).mean(axis=0).tolist(), served=float(futures.served.mean()),
                         plan=(np.abs(planned - happened) / total[:, None]).mean(axis=0).tolist(), middle=(np.abs(middle - happened) / total[:, None]).mean(axis=0).tolist(), width=((high - low) / total[:, None]).mean(axis=0).tolist(),
                         raw=[x.tolist() for x in ((happened - middle) / total[:, None], (low - middle) / total[:, None], (high - middle) / total[:, None])])
+    # Is the plan really too low or too high when it is outside the range (in whole batches)? And is production short of a part as often as it is said?
+    which, rule, _ = chain.parts.rules[-1]
+    size = np.maximum(rule.size, 1)[np.argsort(which)][:, None]
+    outside = [(planned < np.floor(low / size) * size - .5)[:, 2:], (planned > np.ceil(high / size) * size + .5)[:, 2:]]
+    better, right = np.abs(middle - happened) < np.abs(planned - happened), [happened > planned, happened < planned]
+    out["alarms"] = [int(np.sum(outside)), int(sum((x & r[:, 2:]).sum() for x, r in zip(outside, right))), int(sum((x & better[:, 2:]).sum() for x in outside))]
+    told, short = (futures.short[:, bought] > 0).mean(axis=0), short[bought][:, :weeks] > 0
+    out["short"] = [[int(x.sum()), float(told[x].sum()), int(short[x].sum())] for x in (told < .05, (told >= .05) & (told < .3), told >= .3)]
     out["blame"] = dict(zip(SURPRISES, np.nanmean(blame(chain, h, weeks, 30)[:, bought], axis=1).tolist()))
     # The same company without two of the surprises, and with a list of recipes that is wrong
     calm = Factory(name, seed, usage=False, late=False)
@@ -132,6 +140,9 @@ def show(results):
     for n in names:
         rs = [r for m, _, r in results if m == n]
         print(f"{n:9}" + "".join("  " + " ".join(f"{x:5.0%}" if k == "inside" else f"{x:5.1%}" for x in mean(lambda r: r["range"][k], rs)).rjust(26) for k in ("inside", "plan", "middle", "width")) + f"{mean(lambda r: r['range']['served'], rs):8.1%}")
+    flagged, right, closer = np.sum([r["alarms"] for _, _, r in results], axis=0)
+    print(f"\nThe plan is outside the range after half or all of the time: {flagged} times. It really was too low or too high {right / max(flagged, 1):.0%} of these times, and the middle of the range was closer {closer / max(flagged, 1):.0%} of them")
+    print("Weeks in which production is short of a material, told and real: " + ", ".join(f"{name} {told / max(n, 1):.1%} and {real / max(n, 1):.1%} of {n:.0f}" for name, (n, told, real) in zip(("hardly any risk", "some risk", "high risk"), np.sum([r["short"] for _, _, r in results], axis=0))))
     print("\nWhere the range comes from, and in a company without surprises in usage and suppliers")
     print(f"{'':9}" + "".join(f"{s:>11}" for s in SURPRISES) + "   |" + "".join(f"{s:>11}" for s in SURPRISES))
     for n in names:
