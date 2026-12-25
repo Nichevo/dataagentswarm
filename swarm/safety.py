@@ -1,0 +1,96 @@
+"""Keeps your files apart from the code, the shared tools from taking everything down, and a copy of what was learned in a second place."""
+import csv
+import filecmp
+import hashlib
+import importlib.metadata
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parent
+ONLY_NOW = ("text", "rows", "tried")        # what is only needed during a run. The last run keeps it, so that you can look
+
+
+class NotApart(Exception):
+    pass
+
+
+def apart(files, keep):
+    """The code is public, and your files are not. So neither may be inside the other."""
+    code = CODE.parent
+    for what, folder in (("Your files are", files), ("What the swarm keeps is", keep)):
+        if folder == code or code in folder.parents or folder in code.parents and (folder / ".git").exists():
+            raise NotApart(f"{what} in the folder of the code, {code}. That folder is public. Please choose a folder outside it.")
+    if not files.is_dir():
+        raise NotApart(f"There is no folder {files}.")
+
+
+def mark_of(folder):
+    """One short mark for all code in a folder. It changes when anything in it does."""
+    return hashlib.sha256(b"".join(f.name.encode() + f.read_bytes() for f in sorted(folder.glob("*.py")))).hexdigest()
+
+
+def good_tools(keep):
+    """After a change, the shared tools first have to get a small made-up business right. If they don't, the last version that did is used.
+
+    Returns the folder of that last version, or None if the newest ones are fine, and a warning.
+    """
+    good, tools = keep / "good-tools", CODE / "tools"
+    if (good / "mark.txt").exists() and (good / "mark.txt").read_text() == mark_of(tools):
+        return None, ""
+    tried = subprocess.run([sys.executable, "-m", "swarm.try_tools"], cwd=CODE.parent, capture_output=True, timeout=120)
+    if tried.returncode == 0:
+        shutil.rmtree(good, ignore_errors=True)
+        shutil.copytree(tools, good / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+        (good / "mark.txt").write_text(mark_of(tools))
+        return None, ""
+    if (good / "tools").exists():
+        return str(good), "The newest shared tools did not get a small made-up business right, so the last version that did was used."
+    return None, "The shared tools did not get a small made-up business right, and there is no earlier version. Do not trust this page."
+
+
+def tidy(keep):
+    """Older runs only keep what was found, and not the tables that it was worked out from. The newest run keeps all of it, and so does the last one with older files, to compare with."""
+    runs = sorted((f for f in (keep / "runs").iterdir() if f.is_dir()), key=lambda f: (f.name[:10], len(f.name), f.name), reverse=True)
+    last = [last_day(f) for f in runs]
+    stay = runs[:1] + [f for f, day in zip(runs, last) if day and day < last[0]][:1]
+    for folder in runs:
+        for name in ONLY_NOW:
+            if folder not in stay:
+                shutil.rmtree(folder / name, ignore_errors=True)
+
+
+def last_day(folder):
+    """The last day in the files of a run, or nothing if it never got that far."""
+    try:
+        with open(folder / "about.csv", newline="", encoding="utf-8") as f:
+            return dict(row[:2] for row in csv.reader(f)).get("today", "")
+    except OSError:
+        return ""
+
+
+def copy(keep, to, now):
+    """Copies everything that is kept to a second place, and once a month looks if every file there can really be read back."""
+    if not to:
+        return
+    there = Path(to) / keep.name
+    if there == keep or keep in there.parents:
+        raise NotApart("The copy would end up inside the folder that it is a copy of. Please choose another place in settings.csv.")
+    shutil.copytree(keep, there, dirs_exist_ok=True, ignore=shutil.ignore_patterns("good-tools", *ONLY_NOW))
+    checked = there / "checked.txt"
+    if not checked.exists() or checked.read_text()[:7] != f"{now:%Y-%m}":
+        files = [f.relative_to(there) for f in there.rglob("*") if f.is_file() and f.name != "checked.txt" and (keep / f.relative_to(there)).exists()]
+        bad = filecmp.cmpfiles(keep, there, map(str, files), shallow=False)
+        checked.write_text(f"{now:%Y-%m-%d}: {len(bad[0])} files are the same, {len(bad[1]) + len(bad[2])} are not\n")
+
+
+def versions():
+    out = {"python": platform.python_version(), "system": platform.system()}
+    for name in ("numpy", "pandas", "lightgbm", "scikit-learn", "psutil"):
+        try:
+            out[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            out[name] = "missing"
+    return out

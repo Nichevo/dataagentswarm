@@ -1,0 +1,75 @@
+"""Timer: how long does it take?
+
+Reads   tables, columns, things, and every file with rows that start and end
+Writes  waits, waits_by_group, and when each open row is expected
+Cares   about what is still open, and not only about what is already done
+
+It tries a few ways to tell when something will be done: the promised date, the usual time, and stage by stage, each also for every supplier, item or whatever is on the rows.
+Every way is tried on ten earlier months, with everything after that day hidden. The simplest one gets the job, unless another one clearly does better.
+"""
+import numpy as np
+import pandas as pd
+
+from ..tools.dates import MONTH
+from ..tools.lasting import PROMISE, USUAL, ways
+from ..tools.scores import pick, promise
+
+EARLIER = range(1, 11)                          # months back
+LEAST = 20                                      # rows that had finished by then. With fewer, there is too little to learn from
+MANY = 200                                      # groups
+
+
+def work(run):
+    waits, groups, ahead = [], [], []
+    had = {b.about: b.yours or b.says for b in run.read("beliefs").itertuples() if b.kind == "time" and b.yours != "no"}           # the way that had the job in earlier runs
+    for name in run.names():
+        t = run.table(name)
+        for to in t.stages()[1:] if t.shape == "events" else ():
+            took = (t.rows[to] - t.rows[t.stages()[0]]).dt.days
+            if took.notna().sum() < LEAST:
+                continue
+            waits.append(choose(run, t, to, took, had.get(f"{name}.{to}")))
+            groups += by_group(run, t, to, took)
+            ahead += still_open(run, t, to, waits[-1][3])
+    run.write("waits", waits)
+    run.write("waits_by_group", groups)
+    run.write("expected", ahead)
+
+
+def choose(run, t, to, took, had):
+    every, marks = ways(run, t.name, to), {}
+    for back in EARLIER:
+        day = run.today - pd.Timedelta(days=MONTH * back)
+        past = run.at(day).table(t.name).rows
+        if past[to].notna().sum() < LEAST:
+            break
+        real = (t.rows.loc[past.index, to] - day).dt.days.to_numpy(float)
+        for way, ask in every.items():
+            off = (np.maximum(ask(day), 1) - real)[past[to].isna().to_numpy()]
+            if len(off := off[~np.isnan(off)]):
+                marks.setdefault(way, []).append((np.abs(off).mean(), off.mean()))
+    way = pick(marks, had) if marks else next(iter(every))
+    due = t.columns("ahead")
+    late = float((t.rows[to] > t.rows[due[0]])[t.rows[to].notna()].tail(500).mean()) if due and to == t.stages()[-1] else np.nan
+    return t.name, t.stages()[0], to, way, float(took.dropna().tail(500).median()), late, promise(marks) if marks else np.nan, int(t.rows[to].isna().sum())
+
+
+def still_open(run, t, to, way):
+    """When each row that is not there yet should be, next to what was promised."""
+    every = ways(run, t.name, to)
+    left = np.maximum(every.get(way, every[USUAL])(run.today), 1)
+    rows, due = t.rows[~np.isnan(left)], next((c for c in t.columns("ahead") if PROMISE in every), None)
+    things = [", ".join(map(str, x)) for x in rows[t.columns("thing")].astype(object).fillna("").to_numpy()]
+    return list(zip([t.name] * len(rows), [to] * len(rows), rows.index, things, rows[t.stages()[0]], rows[due] if due else [pd.NaT] * len(rows), run.today + pd.to_timedelta(np.round(left[~np.isnan(left)]), unit="D")))
+
+
+def by_group(run, t, to, took):
+    """How long it took in the last half year, and in the half year before that."""
+    began, half, out = t.rows[to], pd.Timedelta(days=182), []
+    for c in t.columns("thing"):
+        if not 1 < t.rows[c].nunique() <= MANY:
+            continue
+        now, was = (took[(began > run.today - half * k) & (began <= run.today - half * (k - 1))].groupby(t.rows[c].astype(object)) for k in (1, 2))
+        table = pd.DataFrame(dict(now=now.median(), was=was.median(), many=now.count()))
+        out += [(t.name, to, c, group, r.now, r.was, r.many) for group, r in table.iterrows() if r.many >= 5]
+    return out

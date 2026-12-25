@@ -134,7 +134,7 @@ The test had 8 made-up companies that were looked at every week:
 
 Nothing leaves this PC by itself, and the swarm does not use the internet. The brains do not place orders, change your planning system or write to anybody. Their advice is a line on the page, and you follow it or you don’t.
 
-If something breaks, version 1 will write a small report for whoever repairs it. It says which agent failed and what kind of column it was working on, without any name or value from your files. It stays on your PC as well, until you have read it and pass it on yourself.
+If something breaks, version 1 writes a small report for whoever repairs it. It says which agent failed and at which line of its code, without any name or value from your files. It stays on your PC as well, until you have read it and pass it on yourself.
 
 Every decision is one line in a file that opens in Excel. These are lines from the example company:
 
@@ -177,7 +177,7 @@ Brains can also go wrong by themselves:
 | A brain runs into an error | The run goes on without that try, and the error is kept |
 | The brains need more memory than there is | The last one that started is stopped, and does its job later, alone |
 | A file can’t be opened | You get a question, and the run goes on with the file of last time, or without it |
-| Something fails that everything waits for, such as code that all brains share | The run stops, and says where. The pages of the run before stay as they were. In version 1 this should be rare, as a number whose tool fails gets a very simple forecast instead |
+| Something fails that everything waits for, such as code that all brains share | The run stops, and says where. The pages of the run before stay as they were. Version 1 goes on instead: with very simple forecasts, or with the last version of the shared code that worked |
 
 In the test, 22 runs had rules drawn at random. No rule was broken in 1,610 jobs. In 24 other runs, 95 brains were made to hang, crash, run into an error or eat all memory. All 95 were stopped and called what they were, and nothing changed that they were not working on.
 

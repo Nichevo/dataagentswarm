@@ -1,0 +1,189 @@
+"""The shared folder of a run: plain tables that any agent can write, and any other can read. `HOLDS` says what is in each.
+
+    run.write("counts", rows)
+    run.read("counts")                      an empty table with the right columns if nobody wrote it
+    run.ask("Reader", "sales", "Is ...?")   a question for a person
+"""
+import re
+import time
+import zlib
+from contextlib import contextmanager
+from pathlib import Path
+
+import pandas as pd
+
+LARGE = 200_000                                 # rows. A larger table of yours is only kept in the quick format, which other programs cannot open
+# What each table in the folder holds. @ is a date and # a number. The first word of each group is the agent that writes it.
+HOLDS = {
+    # Opener
+    "opened": "file rows# columns# did",
+    # Runner, and the Reader for the day
+    "about": "name value",
+    # A person. Questions of earlier runs, with the answers, from questions.csv in the private folder
+    "answers": "about question answer",
+    # Reader. The rows of your files are in the folder `rows`
+    "tables": "file shape step# rows# first@ last@",
+    "columns": "file column kind sure",
+    # Guard
+    "guarded": "file what then",
+    # List checker
+    "mistakes": "file thing thing_column column value probably sure# why used",
+    # Linker, Join checker
+    "things": "file column family",
+    "rewritten": "file column says",
+    "unmatched": "file column other missing# of# share# examples",
+    # Successor
+    "successors": "family number column new old since@ sure# how",
+    # Measurer
+    "sizes": "thing m3# kilos# source",
+    "measures": "number what now# year_ago# next# guessed# note",
+    # Counter
+    "counts": "what file column by group now# year_ago# five_years_ago#",
+    # Connector
+    "connections": "kind number other things size# strength# how",
+    # Judge. The first one says what is worth a forecast. The others are written for each number apart
+    "numbers": "number file column when things events kind step# many# leans_on",
+    "tries": "number method day@ quick",
+    "marks": "number method day@ quick miss# lean# typical# totals# steps# file",
+    "chosen": "number method miss# lean# why days# file",
+    # Forecaster. The forecasts are in the folder `tried`
+    "offers": "number method kind",
+    "notes": "what",                            # what the person should know about the run itself
+    # Timer
+    "waits": "file from to method typical# late# off# open#",
+    "expected": "file to row things started@ promised@ expected@",
+    "waits_by_group": "file to column group typical# before# many#",
+    # Memory, Examiner. The first one is how it was at the start of this run, with whatever a person changed, and `memory` how it is at the end
+    "beliefs": "kind about says expects# score# tests since@ checked@ yours",
+    "examined": "kind about says held note",
+    "removed": "kind about says",
+    "memory": "kind about says expects# score# tests since@ checked@ yours",
+    # Tracker, Slicer
+    "changes": "what number by group was now size# since@ why",
+    "slices": "number by group last# next# year_ago# share# miss# one_by_one# lean# tells",
+    # Runner
+    "problems": "what",
+    # Storyteller, Story checker. A line makes one or more claims, and `words` are the words in the line that hold the answer
+    "story": "line kind rank# number by group text instead told",
+    "claims": "line asks number by group words more",
+    "checked": "line fine why",
+}
+
+
+class Folder:
+    def __init__(self, folder):
+        self.folder, self.kept = Path(folder), {}
+
+    # Plain tables
+
+    def read(self, name, part=""):
+        """A table that some agent wrote. If it was written in parts, all of them together, or only one."""
+        file, parts = self.folder / name / f"{part}.csv" if part else self.folder / f"{name}.csv", sorted((self.folder / name).glob("*.csv"))
+        if not part and parts:
+            return pd.concat([self.read(name, f.stem) for f in parts], ignore_index=True)
+        try:
+            when = file.stat()
+        except FileNotFoundError:
+            when = None
+        stamp = when and (when.st_mtime_ns, when.st_size)
+        if self.kept.get(("table", file), (0,))[0] != stamp:    # it is only opened again if it has changed
+            self.kept["table", file] = stamp, self.open(file, HOLDS[name].split(), when is not None)
+        return self.kept["table", file][1].copy(deep=False)
+
+    def open(self, file, columns, there):
+        plain, dates = [c.strip("#@") for c in columns], [c[:-1] for c in columns if c[-1] == "@"]
+        if not there:
+            return pd.DataFrame({c.strip("#@"): pd.Series(dtype=float if c[-1] == "#" else "datetime64[ns]" if c[-1] == "@" else object) for c in columns})
+        rows = pd.read_csv(file, dtype={c: str for c in plain if c + "#" not in columns}, keep_default_na=False, na_values={c[:-1]: [""] for c in columns if c[-1] == "#"})
+        for c in dates:
+            rows[c] = pd.to_datetime(rows[c], errors="coerce")
+        return rows.reindex(columns=plain)
+
+    def write(self, name, rows, part=""):
+        """Leaves a table for the others. Agents that work side by side each write a part of their own."""
+        plain = [c.strip("#@") for c in HOLDS[name].split()]
+        rows = pd.DataFrame(rows, columns=None if isinstance(rows, pd.DataFrame) else plain).reindex(columns=plain)
+        file = self.folder / name / f"{part}.csv" if part else self.folder / f"{name}.csv"
+        file.parent.mkdir(exist_ok=True)
+        with at_once(file) as part:
+            rows.to_csv(part, index=False, float_format="%.8g", date_format="%Y-%m-%d")
+
+    def ask(self, agent, about, question):
+        """A question for a person. Each agent has a file of its own, so that two of them never write in the same one."""
+        file = self.folder / "questions" / f"{agent}.csv"
+        file.parent.mkdir(exist_ok=True)
+        old = pd.read_csv(file, dtype=str, keep_default_na=False) if file.exists() else pd.DataFrame(columns=["about", "question"])
+        if question not in set(old.question):
+            pd.concat([old, pd.DataFrame([dict(about=about, question=question)])]).to_csv(file, index=False)
+
+    def answer(self, question):
+        """What a person said about this question, in small letters, or nothing."""
+        said = self.read("answers")
+        return next((a.strip().lower() for a in said.answer[said.question == question] if a.strip()), "")
+
+    def questions(self):
+        files = sorted((self.folder / "questions").glob("*.csv"))
+        return pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False).assign(agent=f.stem) for f in files] or [pd.DataFrame(columns=["about", "question", "agent"])], ignore_index=True)
+
+    def about(self, name, otherwise=""):
+        return dict(self.read("about").to_numpy()).get(name, otherwise)
+
+    def earlier_runs(self):
+        """The runs before this one, the newest first."""
+        order = lambda f: (f.name[:10], len(f.name), f.name)            # 2026-06-29, then 2026-06-29-2, and 2026-06-29-10 after 2026-06-29-9
+        here = [f for f in self.folder.parent.iterdir() if (f / "about.csv").exists() and order(f) < order(self.folder)] if self.about("keep") else []
+        return [type(self)(f) for f in sorted(here, key=order, reverse=True)]
+
+    def taken_out(self):
+        """The lines that a person took out of the memory: they were there at the end of the last run, and are not in the file any more."""
+        kept, here = ({(r.kind, r.about, r.says) for r in self.read(name).itertuples()} for name in ("removed", "beliefs"))
+        if not here:                                            # a memory that is gone altogether is a fresh start
+            return kept
+        last = next((r for r in self.earlier_runs() if len(r.read("memory"))), None)
+        return kept - here | ({(b.kind, b.about, b.says) for b in last.read("memory").itertuples() if b.kind == "link"} - here if last is not None else set())
+
+    @property
+    def ahead(self):
+        """How many days to look ahead."""
+        return int(self.about("days ahead", 84))
+
+    def note(self, name, value):
+        """Something about the whole run, such as the last day that the files know about."""
+        self.write("about", list(({**dict(self.read("about").to_numpy()), name: str(value)}).items()))
+
+
+@contextmanager
+def at_once(file):
+    """Nobody ever opens half a file: it is written next to its place, and only put there when it is complete."""
+    part = file.with_name(file.name + ".part")
+    yield part
+    for _ in range(100):
+        try:
+            return part.replace(file)
+        except PermissionError:                 # on Windows, for as long as somebody else reads the old one
+            time.sleep(.05)
+    part.replace(file)
+
+
+def save(folder, name, rows):
+    """One table in two copies: a plain one, unless it is very large, and one that opens quickly."""
+    folder.mkdir(exist_ok=True)
+    with at_once(folder / f"{slug(name)}.quick") as part:
+        rows.to_pickle(part)
+    if len(rows) <= LARGE:
+        with at_once(folder / f"{slug(name)}.csv") as part:
+            rows.to_csv(part, index=False, float_format="%.10g", date_format="%Y-%m-%d")
+
+
+def load(folder, name):
+    """The table, and whether that is the quick copy. The plain one has nothing but text in it."""
+    try:
+        return pd.read_pickle(folder / f"{slug(name)}.quick"), True
+    except Exception:
+        return pd.read_csv(folder / f"{slug(name)}.csv", dtype=str, keep_default_na=False), False
+
+
+def slug(name):
+    """A name that any computer accepts for a file."""
+    clean = re.sub(r"[^A-Za-z0-9]+", "-", str(name)).strip("-")[:60]
+    return clean if clean == str(name) else f"{clean}-{zlib.crc32(str(name).encode()):08x}"
