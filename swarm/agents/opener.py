@@ -19,6 +19,7 @@ import pandas as pd
 
 from ..tools.cells import different, names_in, read_column, read_dates, read_numbers, same_things, whole
 from ..tools.folder import save
+from ..yours import patiently
 
 LINES = 400                                     # that are looked at to see how a file is put together
 BROKEN = .02                                    # share of the lines that may have another length. They are left out
@@ -41,9 +42,11 @@ def work(run):
         run.ask("Opener", "", "There are no CSV files in the folder. Is it the right one?")
     for file in files:
         try:
-            found[file.stem], did[file.stem] = open_table(file)
+            found[file.stem], did[file.stem] = patiently(open_table, file)
         except TooHard as question:
             run.ask("Opener", file.stem, str(question))
+        except PermissionError:
+            run.ask("Opener", file.stem, f"{file.name} was open in another program and could not be read, so this run went on without it. Can you close it before the next one?")
         except Exception:
             run.ask("Opener", file.stem, f"Something in {file.name} is too much for the swarm. Can you have a look at it?")
         for what in [d for d in did.get(file.stem, []) if "left out" in d]:

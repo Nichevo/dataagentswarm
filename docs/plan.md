@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes hold the nineteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes hold the twenty-one agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -144,6 +144,8 @@ You never have to, because the brains work things out by themselves. But if you 
 | Look further ahead, or rule out a method or an agent | Change `settings.csv` |
 | Overrule what they learned | Write “no” or what is right in the column `yours` of `memory.csv`. That holds in later runs too |
 | Answer a question | Fill in the last column of `questions.csv` |
+
+**You can leave these files open.** The brains never wait for a file, and never write over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`. The next run puts the two together. In 1,000 test rounds a made-up person typed in the files before, during and after runs, and nothing that they typed was lost.
 
 **What is not possible yet.** You cannot say “focus on these stores”, “keep this total” or “this new group sells like that one”. The proposal is one small file, `directions.csv`, with a line for each wish, and every line is optional. The page would then show what each direction changed, and later whether the forecast was better with it. It is meant as the first part of version 2.
 
@@ -391,7 +393,7 @@ This is a test on made-up companies, and it is not in version 1. In twelve compa
 
 ## How it tells the story
 
-The page starts with a few short sentences, the most important first. Each one opens to show a chart, the numbers behind it and what you could do about it. Everything else is folded away underneath. What you were told last time, and is still true, is not told again as news.
+The top of the page is a dashboard for a quick view. There is a card for each number: how it is now, how it was before, and what comes next. Next to a large chart are a few short sentences about what stands out, the most important first. Each one opens to show a chart, the numbers behind it and what you could do about it. What you were told last time, and is still true, is not told again as news.
 
 ![A sentence only reaches you if the checker gets the same answer](images/checking-a-sentence.png)
 
@@ -405,11 +407,15 @@ The checker looks for two kinds of mistakes: numbers that do not match your file
 
 *Paper in a made-up company, from the files of its planning system*
 
-This is the page for the same made-up shops as above. To tap the lines yourself, run `python show.py shops --seed 31` in [experiments/any-data](../experiments/any-data) and open the page that it makes. The sentence that starts with “Plan stock” says where a group can be forecast well and the single things in it cannot.
+**Filters.** You can pick stores, items, families, or whatever names your files have. The cards, the chart, the table and the sentences are then only about those. A number that does not know about stores, such as what a factory makes, stays as it is, and its card says so. You can also put another number under the chart, split it by any kind of name, and save the rows of the table for Excel.
 
-![What stands out: shops (made-up data)](images/example-page.png)
+**The dashboard is checked too.** A second agent opens what the page will show, and works out the same numbers again from your files. A number that does not agree is left out, and the page says so. In a test on eight made-up businesses it agreed with all of the numbers, and it stopped 302 of 303 that were spoiled on purpose. A real browser with all kinds of filters then showed 1,330 of 1,330 numbers right.
 
-*The top of the example page, with the first line open*
+This is the page for a made-up chain of shops, with one store picked. To try the filters yourself, run `python tests/made_up.py shops ../try` and then `python -m swarm ../try/shops ../try/swarm`, and open the page that it makes.
+
+![Pick a store, and the whole page is about that store](images/example-page.png)
+
+*The most important parts of the page, drawn with the numbers of the example*
 
 ## What keeps it under control
 
@@ -552,7 +558,7 @@ They are better than the best or within 1% of it in 6 of the 13, and 2 to 8% beh
 
 Version 1 is built from small agents with one job each. None of them is clever by itself. What one agent writes down is what the next one starts from, and that makes them one brain.
 
-![Nineteen small agents that only share a folder](images/small-agents.png)
+![Twenty-one small agents that only share a folder](images/small-agents.png)
 
 *The agents of version 1, by what they do*
 
@@ -584,7 +590,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 127 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 21 agents stop with an error, crash, hang or be switched off, and broke 128 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -607,7 +613,7 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The nineteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
+1. **Version 1: see clearly.** The twenty-one small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page with a dashboard that you can filter. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 

@@ -62,6 +62,9 @@ HOLDS = {
     # Tracker, Slicer
     "changes": "what number by group was now size# since@ why",
     "slices": "number by group last# next# year_ago# share# miss# one_by_one# lean# tells",
+    # Dashboard maker, Dashboard checker. The numbers themselves are in the folder `board`
+    "boards": "number file",
+    "boards_checked": "number fine why",
     # Runner
     "problems": "what",
     # Storyteller, Story checker. A line makes one or more claims, and `words` are the words in the line that hold the answer
