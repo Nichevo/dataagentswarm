@@ -584,7 +584,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 118 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 127 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
