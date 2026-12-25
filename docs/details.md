@@ -120,7 +120,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has eighteen agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has nineteen agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -135,6 +135,7 @@ Version 1 has eighteen agents in two swarms. Each has one job and is named after
 | **Connector** | Finds what moves with what, between files and columns | Links that really hold, not coincidences |
 | **Forecaster** | Makes one forecast with one method. It has a quick setting for a part of the things, and a detailed one for all of them | Being close, without always being too high or too low |
 | **Timer** | Works out how long things take | When it really comes, not when it was promised |
+| **Successor** | Finds which new item took over from which old one, and how new items usually get going | The history goes on, and nothing is expected of what is gone |
 | **Judge** | Tests the methods on days that none of them has seen, and says which one gets the job | Fairness. It never makes a forecast of its own |
 | **Memory** | Keeps what was learned, with a score for each line | Nothing has to be found out twice |
 | **Examiner** | Tests each line of the memory again on the new data | Only what is still true counts |

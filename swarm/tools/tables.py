@@ -1,0 +1,290 @@
+"""Tables: your files as the agents see them, and how rows become a table of dates x things.
+
+    run = Run(folder)
+    run.table("sales")                      one of your files, with the kind of every column
+    run.wide(number)                        dates x things
+    run.at(day)                             the same run, but as it would have looked at the end of an earlier day
+"""
+import copy
+from dataclasses import dataclass, field, replace
+from itertools import product
+
+import numpy as np
+import pandas as pd
+
+from .cells import labels
+from .dates import DAY, ends, place_in
+from .folder import Folder, load, save, slug
+
+GONE = 4                                        # steps without a reading, before a level is taken to be nothing
+WEEKLY = 7                                      # days in a step, for rows with a date each, such as orders
+
+
+@dataclass
+class Table:
+    """One of your files."""
+    name: str
+    rows: pd.DataFrame
+    kind: dict                                  # column -> when, thing, amount, level, ahead, named, fixed or ignore
+    shape: str = ""                             # series, events, links or facts
+    step: float = 0.                            # days between dates, in a series
+    unsure: set = field(default_factory=set)    # columns that a person should confirm
+
+    def columns(self, *kinds):
+        return [c for c in self.rows if self.kind.get(c) in kinds]
+
+    def codes(self, column):
+        """Which thing is on each row, as a number, and the names. -1 is none."""
+        c = self.rows[column].cat
+        return c.codes.to_numpy().astype(np.int64), np.asarray(c.categories, dtype=object)
+
+    def stages(self):
+        """The real dates of rows that start and end, from first to last."""
+        when = self.columns("when")
+        return sorted(when, key=lambda c: (self.rows[c] - self.rows[when[0]]).mean())
+
+
+@dataclass(frozen=True)
+class Number:
+    """A number for each date and thing: a column of a series, or rows with a date that are counted or added up."""
+    table: str
+    column: str
+    when: str
+    things: tuple = ()
+    events: bool = False
+
+    def __str__(self):
+        return f"{self.table}.{self.column or 'count'}" + (f" by {self.when}" if self.events else "")
+
+
+class Run(Folder):
+    whole = None                                # the run that this is an earlier day of
+
+    def at(self, day):
+        """The same run as it would have looked at the end of an earlier day. Nothing after that day is there, except what was known in advance, and that no further ahead than it is today."""
+        day = min(pd.Timestamp(day), self.today)
+        if ("day", day) not in self.kept:
+            self.family("", "")                                 # now it knows which columns are about the same things
+            past = copy.copy(self)
+            past.kept, past.whole, past.day = {"families": self.kept["families"]}, self, day
+            self.kept["day", day] = past
+        return self.kept["day", day]
+
+    @property
+    def today(self):
+        """The last day that the files know about."""
+        if self.whole is not None:
+            return self.day
+        if "today" not in self.kept:
+            self.kept["today"] = pd.Timestamp(self.about("today"))
+        return self.kept["today"]
+
+    def names(self):
+        return list(self.read("tables").file)
+
+    def before(self):
+        """The newest run that knew fewer days than this one, with everything that it wrote down. None if there is none, or if its tables are gone."""
+        if "before" not in self.kept:
+            earlier = [r for r in self.earlier_runs() if r.about("today") and pd.Timestamp(r.about("today")) < self.today and (r.folder / "tried").exists()]
+            self.kept["before"] = earlier[0] if earlier else None
+        return self.kept["before"]
+
+    def table(self, name):
+        if name not in self.kept and self.whole is not None:
+            self.kept[name] = until(self.whole.table(name), self.today, self.whole.today)
+        if name not in self.kept:
+            what, about = self.read("columns"), self.read("tables").set_index("file").loc[name]
+            mine = what[what.file == name]
+            kind = dict(zip(mine.column, mine.kind))
+            self.kept[name] = Table(name, self.rows(name, kind), kind, about["shape"], about.step, set(mine.column[mine.sure == "no"]))
+        return self.kept[name]
+
+    def rows(self, name, kind):
+        """The rows of a file. The quick copy is used if it can be read, and otherwise the plain one."""
+        rows, quick = load(self.folder / "rows", name)
+        if quick:
+            return rows
+        dates = [c for c in rows if kind[c] == "when" or kind[c] == "ahead" and rows[c].str.match(r"\d{4}-\d\d-\d\d").any()]
+        return pd.DataFrame({c: pd.to_datetime(rows[c], errors="coerce") if c in dates else labels(rows[c]) if kind[c] in ("thing", "named", "ignore")
+                             else pd.to_numeric(rows[c], errors="coerce") for c in rows})
+
+    def put(self, table):
+        """Keeps the rows of a file, for everybody else."""
+        save(self.folder / "rows", table.name, table.rows)
+        self.kept[table.name] = table
+
+    def describe(self, tables):
+        """Writes down what the files and their columns are."""
+        day = lambda t, best: best([t.rows[c].min() if best is min else t.rows[c].max() for c in t.columns("when")], default=pd.NaT)
+        self.write("tables", [(t.name, t.shape, t.step, len(t.rows), day(t, min), day(t, max)) for t in tables])
+        self.write("columns", [(t.name, c, t.kind[c], "no" if c in t.unsure else "yes") for t in tables for c in t.rows])
+
+    def family(self, table, column):
+        """Columns that hold the same things share a family. Without the Linker, that goes by their names."""
+        if "families" not in self.kept:
+            self.kept["families"] = {(r.file, r.column): r.family for r in self.read("things").itertuples()}
+        known, file = self.kept["families"], table.split(": ")[0]       # "promotions: spring" came out of the file "promotions"
+        return known.get((file, column), f"{file}.{column}") if known else column
+
+    def context(self, table):
+        """What the lists say about the things in this file, as {(thing column, fact): {thing: fact}}."""
+        out, mine = {}, self.table(table)
+        for t in map(self.table, self.names()):
+            for name in [c for c in t.columns("thing") if t.shape == "facts" and t.name != table and t.rows[c].is_unique]:
+                for c in mine.columns("thing"):
+                    if self.family(table, c) == self.family(t.name, name):
+                        facts = [f for f in t.columns("thing") if f != name and 1 < t.rows[f].nunique() < len(t.rows)]
+                        out |= {(c, f): dict(zip(t.rows[name], t.rows[f].astype(object))) for f in facts}
+        return out
+
+    def groups(self, n):
+        """Every way to put the things of a number together that the files know of, as {name: the group of each thing}: each store, and each family of its items."""
+        things, out = self.wide(n).columns, {}
+        for k, c in enumerate(n.things if len(n.things) > 1 else ()):
+            out[c] = things.get_level_values(k).to_numpy(object)
+        for (c, fact), facts in self.context(n.table).items():
+            if c in n.things and fact not in out:
+                out[fact] = np.array([facts.get(x) for x in things.get_level_values(n.things.index(c))], dtype=object)
+                out[fact][pd.isna(out[fact])] = "(not in the list)"
+        return {name: g for name, g in out.items() if 1 < len(set(g)) < len(g)}
+
+    def names_on(self, file, column, grid):
+        """The name that a file gives to each step of a grid, such as a holiday, or nothing. A week with a named day in it has that name."""
+        t = self.table(file)
+        days = t.rows.set_index(t.columns("when")[0])[column].astype(object).dropna().sort_index()
+        at, inside = place_in(days.index, grid)
+        return days[inside].groupby(at[inside]).first().reindex(range(len(grid))).set_axis(grid)
+
+    # Numbers
+
+    def numbers(self, *kinds):
+        """Every number of these kinds in the series, and with "amount" also rows with a date, such as orders, counted and added up."""
+        out = []
+        for t in map(self.table, self.names()):
+            things = tuple(t.columns("thing"))
+            if t.shape == "series":
+                out += [Number(t.name, c, t.columns("when")[0], things) for c in t.columns(*kinds)]
+            elif t.shape == "events" and "amount" in kinds and t.stages():
+                out += [Number(t.name, c, t.stages()[0], things, True) for c in [""] + t.columns("fixed")]
+        return out
+
+    def number(self, name):
+        """The number with this name, with the things that the Judge wants it for."""
+        for r in self.read("numbers").itertuples():
+            if r.number == name:
+                return Number(r.file, r.column, r.when, tuple(filter(None, r.things.split("|"))), r.events == "yes")
+        return next(n for n in self.numbers("amount", "level", "ahead") if str(n) == name)
+
+    def flows(self, like, step=99):
+        """Every number of things that really happened, in series and in rows with a date, for the same kinds of things as `like` is about. No step may be longer than this."""
+        want = [self.family(like.table, c) for c in like.things]
+        for t in map(self.table, self.names()):
+            if t.shape not in ("series", "events") or t.step > step:
+                continue
+            places = [[c for c in t.columns("thing") if self.family(t.name, c) == f] for f in want]
+            columns = t.columns("amount", "level") if t.shape == "series" else [""] + [c for c in t.columns("fixed") if pd.api.types.is_numeric_dtype(t.rows[c])]
+            for things in product(*places):
+                yield from (Number(t.name, c, when, things, t.shape == "events") for when, c in product(t.columns("when"), columns))
+
+    def other(self, row):
+        """The other number of a connection, a line of the table `connections`."""
+        table, _, rest = row.other.partition(".")
+        while table not in self.names():        # a dot in the name of a file
+            more, _, rest = rest.partition(".")
+            table += "." + more
+        column, by, when = rest.rpartition(" by ") if self.table(table).shape == "events" else (rest, "", self.table(table).columns("when")[0])
+        return Number(table, "" if by and column == "count" else column, when, tuple(filter(None, row.things.split("|"))), bool(by))
+
+    def is_level(self, n):
+        return self.table(n.table).kind.get(n.column) == "level"
+
+    def step(self, n):
+        return WEEKLY if n.events else self.table(n.table).step
+
+    def wide(self, n, grid=None, late=False, average=False):
+        """Dates x things, added up or averaged, and nothing where the file says nothing. On a grid, each date belongs to the step it falls in, or with `late` to the next one."""
+        asked = n, average
+        if grid is None and asked in self.kept:
+            return self.kept[asked]
+        t = self.table(n.table)
+        if grid is None and self.whole is not None and t.shape == "series":                 # that is quicker than making it again
+            out = self.whole.wide(n, average=average)
+            out = out[:t.rows[n.when].max()] if t.kind.get(n.column) == "ahead" else out[ends(out.index, t.step) <= self.today]
+            out = out.loc[:, out.notna().any().to_numpy()]
+        else:
+            out = pivot(t, n, grid, late, average)
+        if grid is None:
+            self.kept[asked] = out
+        return out
+
+    def history(self, n):
+        """What really happened until today, in complete steps. Where the file says nothing, an amount is 0, and a level stays what it was, unless nothing comes any more."""
+        if (n, "history") not in self.kept:
+            y = self.wide(n, self.weeks(n)) if n.events else self.wide(n)
+            y = y if n.events else y[y.notna().any(axis=1).to_numpy() & (ends(y.index, self.step(n)) <= self.today)]
+            self.kept[n, "history"] = y.ffill().where(y.ffill(limit=GONE).notna() | y.bfill().notna()).fillna(0) if self.is_level(n) else y.fillna(0)
+        return self.kept[n, "history"]
+
+    def weeks(self, n):
+        """The weeks for rows that have a date each. The last one ends today."""
+        many = max(((self.today - self.table(n.table).rows[n.when].min()).days + 1) // WEEKLY, 1)
+        return pd.date_range(self.today + DAY - pd.Timedelta(days=WEEKLY * many), periods=many, freq=f"{WEEKLY}D")
+
+    # Forecasts
+
+    def try_file(self, number, method, day, quick=False):
+        """Where the forecast by one method lies, made at the end of one day. A quick one is about a part of the things only."""
+        return self.folder / "tried" / slug(number) / f"{slug(method)}-{pd.Timestamp(day):%Y-%m-%d}{'-quick' if quick else ''}.quick"
+
+    def tried(self, number, method, quick=False):
+        """What a method said today about each date to come, as dates x things. None if it was not asked, or failed."""
+        file = self.try_file(number, method, self.today, quick)
+        return pd.read_pickle(file) if file.exists() else None
+
+    def forecast(self, number):
+        """What the method that got the job says about a number, for every date to come and every thing. None if there is no forecast of it."""
+        chosen = self.read("chosen")
+        method = next(iter(chosen.method[chosen.number == number]), None)
+        return None if method is None else self.tried(number, method)
+
+
+def until(t, day, today):
+    """What a file would have held at the end of an earlier day."""
+    if t.shape not in ("series", "events") or not t.columns("when"):                    # lists, and dates that are all known in advance
+        return t
+    rows, when = t.rows, t.columns("when")
+    if t.shape == "events":
+        rows = rows[(rows[t.stages()[0]] <= day).to_numpy()]
+        return replace(t, rows=rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when}))
+    dates = np.sort(rows[when[0]].dropna().unique())
+    done = rows[when[0]].map(dict(zip(dates, ends(dates, t.step) <= day))).fillna(False).to_numpy(bool)
+    if not t.columns("ahead", "named"):
+        return replace(t, rows=rows[done])
+    rows = rows.assign(**{c: rows[c].where(done) for c in t.columns("amount", "level")})
+    return replace(t, rows=rows[(rows[when[0]] <= day + (rows[when[0]].max() - today)).to_numpy()])
+
+
+def pivot(t, n, grid=None, late=False, average=False):
+    """The rows of a table as dates x things, for one of its numbers. See `Run.wide`."""
+    day, dates = pd.factorize(t.rows[n.when], sort=True)
+    use = day >= 0
+    if grid is not None:
+        at, inside = place_in(pd.DatetimeIndex(dates), grid, late)
+        day, use = at[day], use & inside[day]
+    place, codes = np.zeros(len(t.rows), dtype=np.int64), [t.codes(c) for c in n.things]
+    for code, names in codes:
+        place = place * (len(names) + 1) + code
+        use = use & (code >= 0)
+    use = np.flatnonzero(use)
+    at, some = (day[use], None) if grid is not None else pd.factorize(day[use], sort=True)
+    dates = grid if grid is not None else dates[some]
+    place, there = pd.factorize(place[use], sort=True)
+    levels = []
+    for code, names in reversed(codes):
+        levels.insert(0, names[there % (len(names) + 1)])
+        there = there // (len(names) + 1)
+    things = pd.Index(["all"]) if not levels else pd.Index(levels[0], name=n.things[0]) if len(levels) == 1 else pd.MultiIndex.from_arrays(levels, names=n.things)
+    value = t.rows[n.column].to_numpy(float)[use] if n.column else np.ones(len(use))
+    known, cell = ~np.isnan(value), at * len(things) + place
+    total, count = (np.bincount(cell[known], w, minlength=len(dates) * len(things)).reshape(len(dates), len(things)) for w in (value[known], None))
+    return pd.DataFrame(np.where(count > 0, total / np.where(average, np.maximum(count, 1), 1), np.nan), pd.DatetimeIndex(dates), things)

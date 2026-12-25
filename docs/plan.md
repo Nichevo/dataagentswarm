@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes hold the eighteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes hold the nineteen agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -58,7 +58,7 @@ It only asks you when it can’t know, and it asks once. Until you answer, the t
 
 It made no false links, and it left the files alone in all 40 cases where nothing was wrong. It also never changed an amount or a date. The two cases that it missed were codes such as 100.1, which look like a number with a decimal. In a first round it had taken an amount for a code twice, and that is repaired.
 
-Everything after it profits. With other codes in one file, the brains found 51 of the 70 connections between the files. After the Linker it was 68, as many as with the original files. It is a separate part so far. In version 1 it becomes two agents: the Linker finds the links, and the Join checker lists the rows that still match nothing, so that none of them drops out unseen.
+Everything after it profits. With other codes in one file, the brains found 51 of the 70 connections between the files. After the Linker it was 68, as many as with the original files. In version 1 these are two agents: the Linker finds the links, and the Join checker lists the rows that still match nothing, so that none of them drops out unseen.
 
 ## When something is too hard
 
@@ -257,7 +257,7 @@ It works in the style of git, but on numbers instead of lines of text:
 
 It is one file on your PC, and nothing is sent anywhere. A copy of that file is a backup of every version. In the tests, eight brains wrote in it at the same time and no change was lost. It also stays small: a year of weekly plans for 20 stores with 1,000 items each, half a year ahead, takes about 120 MB, and saving a plan takes 2 seconds at the end of the year as well as at the start. The scoring needs some weeks. Of 40 changes that were really right, 27 had shown it after four weeks and 36 after twelve. Of 40 that only seemed a good idea, 32 had turned out worse after four weeks, and 39 after twelve.
 
-Version 1 starts with the simple half of this. Every run puts its plan in a folder with the date, so you can open any earlier one or go back to it. Proposals and their scores come with the decisions, in version 2.
+Version 1 has the simple half of this. Every run has a folder with the date and a page of its own, so you can look back at any earlier one. Proposals and their scores come with the decisions, in version 2.
 
 To see it, run the example in [experiments/drp](../experiments/drp), open the page that it makes, and look for the line with the changes you said yes to. It opens the whole history, with what was expected of each change and what came of it.
 
@@ -392,7 +392,7 @@ We gave the brains too little time on purpose, with 22 made-up businesses that w
 
 So with half of the time, the larger files were forecast as well as with all of it. With a tenth of the time a plan makes hardly any difference, because there is only time for the simplest methods.
 
-Version 1 starts without the Planner. A run of 10,000 items takes under a minute, so a fixed order and a time limit are enough. The Planner comes back when there is more to do than there is time for.
+Version 1 starts without the Planner. A run of 500 items in 20 stores takes about two minutes the first time and one minute after that, so a fixed order and a time limit are enough. The Planner comes back when there is more to do than there is time for.
 
 ## How many brains run at once
 
@@ -486,11 +486,13 @@ They are good at weekly orders and at series of all kinds, and still behind with
 
 **On files that nobody here had seen.** Afterwards the brains got eight more files with real numbers, from drug stores to fashion, next to the published results of 30 well-known methods. They beat about half of them. They do best with many things and a calendar that says what is coming, and worst when there are only a few series to learn from.
 
+**Version 1 on the same files.** It got the eight files as a person would put them in a folder, for the weeks just before that test. It did as well as the test version: 8.6% off for the drug stores, 13.9% for the supermarkets, 19.0% for the departments of Walmart and 37.3% for the restaurants. It also brought ten mistakes to light that made-up files had never shown, such as a list in which the stores are simply numbered from 1. They are repaired.
+
 ## Small agents, tied together
 
 Version 1 is built from small agents with one job each. None of them is clever by itself. What one agent writes down is what the next one starts from, and that makes them one brain.
 
-![Eighteen small agents that only share a folder](images/small-agents.png)
+![Nineteen small agents that only share a folder](images/small-agents.png)
 
 *The agents of version 1, by what they do*
 
@@ -501,7 +503,7 @@ Version 1 is built from small agents with one job each. None of them is clever b
 
 ### What changes compared with the test version
 
-The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. I expect version 1 to need 3,000 to 4,000.
+The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. Version 1 has about 5,700 lines. That is less than half, but more than the 3,000 to 4,000 that I had expected.
 
 |  | Agents |
 | --- | --- |
@@ -509,8 +511,8 @@ The test version grew to about 12,000 lines in 39 files, and the biggest file ha
 |  | The Maker, the biggest one: one makes forecasts, one works out how long things take, and one judges which method was best |
 |  | The Memory: one keeps what was learned, one tests it again on new data |
 | **Merge** | Scout, Maker and Challenger try methods in the same way. They become one Forecaster, with a quick and a detailed setting |
-| **Simplify** | The Planner becomes a fixed order with a time limit, as a run of 10,000 items takes under a minute. The versions of a plan become dated folders |
-| **Add** | A Counter and a Measurer, for simple questions: how many, how much and how large |
+| **Simplify** | The Planner becomes a fixed order with a time limit, as a run takes a minute or two. The versions of a plan become dated folders |
+| **Add** | A Counter and a Measurer, for simple questions: how many, how much and how large. And a Successor, for items that take over from each other |
 | **Wait for version 2** | Sharing out numbers from above, and everything about ordering, stock and shipping |
 
 ### Shared tools that can’t take everything down
@@ -521,6 +523,8 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **A failure stays small.** If a tool fails on one number, only that number gets a very simple forecast that uses no shared tools, and the page says so.
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
+
+**Does it hold?** In version 1, I let each of the 19 agents stop with an error, crash, hang or be switched off, and broke 118 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -540,15 +544,15 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 ## What to build first
 
-Most parts on this page already work together, on made-up businesses and on the sales files of the competitions. The Linker, the shelf life and the methods that evolve were only tested by themselves so far.
+Version 1 is built. It was tested on made-up businesses and on eight public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The eighteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
+1. **Version 1: see clearly.** The nineteen small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 
-## To settle before version 1
+## A trial, item changes and privacy
 
-These three are proposals. None of them is built yet.
+The last two are part of version 1. The trial is still a proposal.
 
 ### A trial next to your own plan
 
@@ -566,8 +570,10 @@ The first one has to be won, and none of the others may be lost. If it is close,
 
 ### Items that replace each other, and new items
 
-- **One takes over from another.** If you have a list with the old item, the new one and the date, the brains use it. If not, they look for an item that fades out while another one starts, in the same family, in the same stores and at about the same level. They ask you once. After that the new item carries on with the history of the old one, and the old one gets no more orders.
+- **One takes over from another.** If you have a list with the old item, the new one and the date, the brains use it. If not, they look for an item that fades out while another one starts, in the same family, in the same stores and at about the same level. If that is likely enough, the new item carries on with the history of the old one, and nothing more is expected of the old one. They also ask you once.
 - **Brand-new items.** They start with the first weeks of earlier new items in their family, and with the season of the family. Their own sales take over week by week.
+
+**How well does that work?** In ten made-up chains of shops they found 36 of the 40 items that took over from another, and none that was not there. The forecasts of brand-new items were 15.7% off, and 26.7% without this. An online grocer has 2,600 items that come and go all the time. There they saw that nearly all pairs were luck, because wrong dates gave almost as many.
 
 ### Your data stays apart from the code
 
@@ -575,7 +581,7 @@ The code is public. Your files, the memory, the plans and the record go in a pri
 
 **Nothing leaves your PC.** The swarm reads your files where they are, and no part of it uses the internet. Only the tests do that, to download the public files of the competitions. It was built with made-up and public files, and that stays so. Nobody else needs your files, the names of your columns or a picture of your page.
 
-**If something goes wrong**, version 1 writes a small report without any name or value from your files, such as “the Reader failed on a date column, in a file with 6 columns”. You read it first, and then decide if you want to pass it on.
+**If something goes wrong**, version 1 writes a small report without any name or value from your files, such as “The Reader could not finish a job: error in line 58 of cells.py”. You read it first, and then decide if you want to pass it on.
 
 ## Better decisions, in version 2
 
