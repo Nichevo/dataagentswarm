@@ -47,7 +47,7 @@ def of_the_year(y):
 def of_the_months(y, dates):
     """A factor for each month or quarter of the year, for y itself and for the dates to come. None if y is too short, or a year is one step."""
     places = round(364 / days_apart(y.index))
-    if places < 2 or len(y) < 2 * places + 1:
+    if places < 2 or len(y) < 2.25 * places:                                # with less, one wave for the year does better
         return None
     part, half = 365.25 / places, places // 2
     place = lambda d: np.round(d.dayofyear.to_numpy() / part - (y.index[0].dayofyear / part) % 1).astype(int) % places       # whatever day of the month it is written as
@@ -55,8 +55,8 @@ def of_the_months(y, dates):
     level = level.shift(-half) if places % 2 else (level.shift(-half) + level.shift(1 - half)) / 2
     by = (y / level.where(level > 0)).groupby(place(y.index))
     size, times = by.mean().reindex(range(places)), by.count().reindex(range(places)).fillna(0)
-    luck = by.var().mean() / times.mean().clip(lower=1)
-    factors = np.where(times.min() >= 2, careful((size / size.mean()).to_numpy(), luck.fillna(0).to_numpy()), 1.)
+    luck = (by.var() * (times - 1)).sum() / (times - 1).clip(lower=0).sum().clip(lower=1) * (1 / times.clip(lower=1)).mean()
+    factors = np.where(times.min() >= 1, careful((size / size.mean()).to_numpy(), luck.to_numpy()), 1.)
     return tuple(np.nan_to_num(factors, nan=1)[place(d)] for d in (y.index, dates))
 
 

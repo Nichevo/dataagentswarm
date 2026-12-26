@@ -4,7 +4,7 @@ A swarm of small programs, called brains. They read a folder of data files, work
 
 Nobody tells them what the data is about, so they are not tied to any topic. Supply chain is one example. It is not built in.
 
-**Status: version 1 works on a folder of your own CSV files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. Advice on what to order, make or ship comes with version 2.
+**Status: version 1 works on a folder of your own CSV files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. If your files are about a supply chain, it also draws the network, and says what to buy and make, how sure that is, and what to do first. Deciding stays with you.
 
 ![Who passes what to whom](docs/images/parts.png)
 
@@ -24,33 +24,74 @@ python -m swarm FILES KEEP
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
 
-![The page for a made-up chain of shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
+![The first page for a made-up chain of shops: what to do first, what stands out, links to the dashboard, to the network, to what to buy and to how sure it is, and a table with a page for each family of items](docs/images/start.png)
 
-The top of the page is a dashboard. There is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
+This first page is a small one, with what to look at first. Tap a line for its chart and numbers. The rest is a click away, in the folder `pages` next to it:
 
-To try it first, let it make up the files of a chain of shops. The other businesses are clinic, water, help desk, bike hire, farm, library and gym:
+- **The dashboard**, with every number and every line about it.
+- **A page for each family**, or whatever other names your numbers have, such as each store or each ward. It holds nothing about the others, so you can give it to whoever needs it.
+- **The network** and **What to buy and make**, if your files are about a supply chain. See [below](#if-your-files-are-about-a-supply-chain).
+- **How sure is it?** How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.
+
+![The dashboard for the same shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
+
+On the dashboard there is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
+
+To try it first, let it make up the files of a chain of shops. The other businesses are network, clinic, water, help desk, bike hire, farm, library and gym:
 
 ```
 python tests/made_up.py shops ../try
 python -m swarm ../try/shops ../try/swarm
 ```
 
+### If your files are about a supply chain
+
+Nobody has to say so. The swarm tries every way to read the files, and a supply chain is the only one in which the stock adds up: what came in, minus what went out, is what it changed by. It takes files with stock, with sales or production, and with what was sent, all of them with dates. Recipes, countries, freight, prices and costs are used if they are there. Then the first page begins with what to do first, and there are two more pages:
+
+![The network of a made-up company: suppliers, plants, warehouses and stores with lines between them, and next to it what one plant makes](docs/images/network.png)
+
+- **The network.** Who makes what, who sends what to whom, by sea, air, rail or road, and how long each way takes. Tap a place to see everything before and after it. If the files say what things cost, you can look at a cheaper split of the work, and see what customers would miss if a plant stood still for six weeks.
+- **What to buy and make.** For each thing: what is needed in nearly every future, what may be needed on top of that, and by when to decide. It is worked back from what customers should want, through the stock, what is on the way, recipes and lead times. The next half year is played 60 times, each time with other sales and other arrivals. That gives the range.
+
+![A table of materials to buy, each with a bar for what is surely needed and what may be needed, and a chart that adds it up from week to week](docs/images/to-buy.png)
+
+`python tests/made_up.py network ../try` makes up a company with 25 places in eight countries.
+
 ### What is in your private folder
 
 | | |
 | --- | --- |
-| `page.html` | The dashboard, what stands out, what comes next, and how sure that is. Tap a line for its chart and numbers. It is one file that works without the internet, so you can also mail it. Everything on the dashboard is in it, for every store and item, so only give it to people who may see all of that |
+| `page.html`, `pages` | The first page, and the pages that it leads to. They work without the internet. The dashboard holds every number for every store and item, so only give it to people who may see all of that |
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
+| `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
-| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
-| `runs` | A folder for each run, with every table that the agents wrote. `report.txt` in it says how the run went, without a single name or value out of your files |
+| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
+| `runs` | A folder for each run, with every table that the agents wrote. The `page.html` in it holds everything in one file, so that is the one to mail. `report.txt` in it says how the run went, without a single name or value out of your files |
 | `last-seen`, `good-tools` | For the swarm itself |
 
 You can have all of these files open during a run. The swarm never waits for them and never writes over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`, the page says so, and the next run puts the two together. What you type during a run counts from the next run on.
 
 ### Give it directions
 
-The swarm works things out by itself, so all of this is optional. It follows you in these ways today:
+The swarm works things out by itself, so all of this is optional.
+
+**Say it in a line.** `directions.csv` in your private folder is made by the first run, with an example of each kind. One line is one wish:
+
+| do | number | who | value | from | until | What happens |
+| --- | --- | --- | --- | --- | --- | --- |
+| focus on | | North | | | | The dashboard opens with it, and it gets lines of its own |
+| leave out | | store 7 | | | | It is taken out of everything |
+| stay quiet about | deliveries | | | | | No lines about it. The numbers stay on the dashboard |
+| expect a change | sales | snacks | +10% | 1 Dec 2026 | 31 Dec 2026 | The forecast goes up by that much |
+| keep a total | sales | North | 12000 | Jan 2027 | Mar 2027 | The forecast for those months adds up to it, shared out over stores and items |
+| sells like | sales | item 2001 | item 1001, 80% | 1 Feb 2027 | | Something new gets the forecast of something else, or a part of it |
+| replaces | sales | item 2002 | item 1002 | 1 Feb 2027 | | The old one ends, and the new one goes on where it was |
+| stops | sales | item 1003 | | 31 Jan 2027 | | Nothing after that day |
+| tell me when | stock | each item | below 20 | | | A line at the top if it gets there, now or in the forecast |
+
+Use the names in your own files. Everything but `do` can stay empty if it does not matter: no `who` is everything, and no dates is from now on. If a day can be read in two ways, the day comes before the month. After the run, the column `understood` next to your line says what the swarm made of it, and the page has a part called “Your directions”. A line that it cannot follow is never guessed: it says what is wrong, and often what you may have meant. It also says what the forecast was without your line. Numbers that follow another one go along, such as the stock with the sales.
+
+**Or in one of these other ways:**
 
 | You want to | Do this |
 | --- | --- |
@@ -64,7 +105,7 @@ The swarm works things out by itself, so all of this is optional. It follows you
 | Say what kind of column it is | `amount` (adds up), `level` (a reading) or `ahead` (known in advance) in the column `yours` of a line that starts with `column`. If the swarm was not sure there is no line yet, so add one with `kind`, `about` and `yours` |
 | Answer a question | The last column of `questions.csv` |
 
-What you change in the memory also holds in later runs. You cannot ask for something in words yet, such as “focus on these stores”, “keep this total” or “this new group sells like that one”.
+What you change in the memory, and your lines in `directions.csv`, also hold in later runs until you take them out.
 
 ### How it is put together
 
@@ -72,9 +113,11 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 
 | | |
 | --- | --- |
-| Reading | Opener, Linker, Reader, Guard, List checker, Join checker |
+| Reading | Opener, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
-| Looking ahead | Judge, Forecaster |
+| Drawing the network | Mapper, Map checker |
+| Looking ahead | Judge, Forecaster, Adjuster, Shipper, Planner, Rehearser |
+| Advising | Splitter, Adviser |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
@@ -101,7 +144,7 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 | [Details](docs/details.md) | The reasons behind it, longer lists, and what could go wrong |
 | [Controls](docs/controls.md) | Who decides, what is checked at each gate, and what is written down |
 | [Competitions and lessons](docs/competitions.md) | How the brains do against the best forecasters, and what holds them back |
-| [What the experiments showed](docs/experiments.md) | The results of all the tests that came before version 1 |
+| [What the experiments showed](docs/experiments.md) | The results of all the tests that came before each part |
 | [Supply chain example](docs/supply-chain.md) | How much to order, make, ship and hold, and what lead time to plan with |
 
 ## What the tests of version 1 showed
@@ -111,13 +154,16 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 21 agents was made to stop with an error, to crash and to hang, and was switched off. 128 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 30 agents was made to stop with an error, to crash and to hang, and was switched off. 160 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
-| Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 1,330 numbers for the made-up businesses agreed with sums in Python, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
+| Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
+| Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
+| Does it understand a supply chain? | In twenty new made-up networks it found 99.7% of who sends what to whom, and made nothing up. What has to be bought in the next half year was 24% off, against 87% if you order the same again. The range that should hold 80% held 82%. When it gave a chance of 45% that something runs out, it ran out in 48% |
+| Is a cheaper split of the work really cheaper? | On twelve of those networks it said 8.2%, and a year later 7.3% was saved. It also said that customers would miss 3.5% if everything changes in a day, and they missed 3.4%. These networks were drawn at random, so a real company should expect to save less |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2.5 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
+| How long does it take? | For 500 items in 20 stores with three years of days, 2.3 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
 
@@ -130,9 +176,13 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |
 | [test_weeks.py](tests/test_weeks.py) | Several weeks in a row: does it remember, and does it listen to a person? |
 | [test_directions.py](tests/test_directions.py) | Each way in which a person can give directions: is it followed? |
+| [test_wishes.py](tests/test_wishes.py) | Lines in `directions.csv`, also strange ones: is each followed, and does the forecast add up afterwards? |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
+| [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
+| [test_network.py](tests/test_network.py) | Networks that go on for a year after today: is the map right, is the plan right, and is a cheaper split really cheaper? |
+| [test_supply.py](tests/test_supply.py) | The pages about the network and what to buy, in a real browser, with a click on everything |
 | [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |
 | [speed.py](tests/speed.py) | How long a large folder takes |

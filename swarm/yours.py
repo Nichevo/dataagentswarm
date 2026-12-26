@@ -1,4 +1,4 @@
-"""The files that a person can open and change: settings.csv, memory.csv, removed.csv and questions.csv.
+"""The files that a person can open and change: settings.csv, directions.csv, memory.csv, removed.csv and questions.csv.
 
 None of them ever stops a run. While a file is open in Excel, Windows does not let anybody replace it, and sometimes not even read it. Then the swarm goes on with what it saw
 last, and puts the new version next to the old one, such as memory-new.csv. The next run puts the two together. Whatever a person typed, added or took out wins, also if
@@ -13,6 +13,12 @@ import time
 WAIT = 3                                        # seconds to wait for a file that somebody has open
 COLUMNS = {"memory.csv": ["kind", "about", "says", "expects", "score", "tests", "since", "checked", "yours"], "removed.csv": ["kind", "about", "says"], "questions.csv": ["about", "question", "answer"]}
 TYPED = {"memory.csv": "yours", "questions.csv": "answer"}
+ASKED = ["do", "number", "who", "value", "from", "until"]                               # what a person types in directions.csv. Behind it the swarm writes what it understood
+OURS = "<meta name=generator content=dataagentswarm>"                                   # so that the swarm takes away no page but its own
+EXAMPLE = "example: "
+EXAMPLES = [("focus on", "", "North", "", "", ""), ("leave out", "", "store 7", "", "", ""), ("stay quiet about", "deliveries", "", "", "", ""), ("expect a change", "sales", "snacks", "+10%", "1 Dec 2026", "31 Dec 2026"),
+            ("keep a total", "sales", "North", "12000", "Jan 2027", "Mar 2027"), ("sells like", "sales", "item 2001", "item 1001, 80%", "1 Feb 2027", ""), ("replaces", "sales", "item 2002", "item 1002", "1 Feb 2027", ""),
+            ("stops", "sales", "item 1003", "", "31 Jan 2027", ""), ("tell me when", "stock", "each item", "below 20", "", "")]
 
 
 def patiently(do, *give):
@@ -57,6 +63,37 @@ def copy(file, to):
     part = to.with_name(to.name + ".part")
     shutil.copyfile(file, part)
     patiently(os.replace, part, to)
+
+
+def show(folder, keep):
+    """Puts the newest pages where a person opens them, and takes away those of the last run that are not there any more. Returns the names of those that could not be replaced."""
+    new, old, left = folder / "pages", keep / "pages", []
+    start = folder / "start.html"
+    apart = start.exists()                      # the last one that is made, so then the others are there too
+    if apart:
+        old.mkdir(exist_ok=True)
+        for file in new.glob("*.html"):
+            try:
+                copy(file, old / file.name)
+            except OSError:
+                left.append(file.name)
+    for file in old.glob("*.html"):
+        if not (apart and (new / file.name).exists()) and OURS in file.read_text(encoding="utf-8", errors="replace")[:300]:
+            try:
+                file.unlink()
+            except OSError:
+                left.append(file.name)
+    for name in ("page.html", "page-new.html"):
+        try:
+            copy(start if apart else folder / "page.html", keep / name)
+            if name == "page.html":
+                (keep / "page-new.html").unlink(missing_ok=True)
+            break
+        except OSError:
+            left.append(name)
+    shutil.rmtree(new, ignore_errors=True)      # an older run keeps everything in one file
+    start.unlink(missing_ok=True)
+    return left
 
 
 def save(file, name, lines):
@@ -162,6 +199,48 @@ def put(keep, name, new, now, said):
         spare.unlink(missing_ok=True)
     except OSError:                             # it is open, and does not count any more
         pass
+
+
+def directions(keep, said):
+    """The lines of directions.csv, each with its number in the file. The file is made the first time, with an example of each kind. Those are skipped."""
+    file, _, seen, *_ = places(keep, "directions.csv")
+    head = [*ASKED, "understood"]
+    try:
+        if not file.exists():
+            write(file, [head, *((EXAMPLE + do, *more, "Take away the word “example:” to use a line like this.") for do, *more in EXAMPLES)])
+        lines = cells(file)
+        if lines and "do" not in [c.strip().lower() for c in lines[0]]:
+            raise OSError("this is another kind of file now")
+        write(seen, lines or [head])
+    except OSError:
+        said.append("directions.csv could not be read. Is it open in another program? This run followed the lines that were in it before.")
+        lines = cells(seen)
+    names = [c.strip().lower() for c in lines[0]] if lines else head
+    found = [(k, {**dict.fromkeys(head, ""), **{c: v.strip() for c, v in zip(names, row)}}) for k, row in enumerate(lines[1:], 2)]
+    return [(k, row) for k, row in found if row["do"] and not row["do"].lower().startswith(EXAMPLE.strip())]
+
+
+def heard(keep, asked, answers, said):
+    """Writes behind each line how it was understood and what came of it. Lines that a person typed during the run stay as they are."""
+    file, _, seen, *_ = places(keep, "directions.csv")
+    typed = lambda row: tuple(row.get(c, "").strip() for c in ASKED)
+    known = {typed(row): answers.get(k, "") for k, row in asked}
+    try:
+        lines = cells(file) if known and file.exists() else []
+        names = [c.strip().lower() for c in lines[0]] if lines else []
+        if "do" not in names:
+            return
+        names += [] if "understood" in names else ["understood"]
+        out = [names]
+        for line in lines[1:]:
+            row = dict(zip(names, line))
+            out.append([row.get(c, "") if c != "understood" else known.get(typed(row), row.get(c, "")) for c in names])
+        if out != lines:
+            write(file, out)
+            write(seen, out)
+    except OSError:
+        file.with_name(file.name + ".part").unlink(missing_ok=True)
+        said.append("directions.csv was open in another program, so what the swarm understood is only on this page.")
 
 
 def settings(keep, usual, said):

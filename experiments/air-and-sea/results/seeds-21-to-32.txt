@@ -1,0 +1,24 @@
+When will it arrive? A column says how it is shipped: the range holds 82% and is 18 days wide. Its middle is 5.2 days off, the list 8.3
+When will it arrive? No column says how it is shipped: the range holds 82% and is 24 days wide. Its middle is 5.9 days off, the list 8.3
+
+Will customers miss something in one of the next ten weeks, if nothing more is ordered?
+   told   0.1%   happened   0.9%   (19,192 times)
+   told   4.8%   happened   5.1%   (9,426 times)
+   told  17.0%   happened  12.5%   (6,788 times)
+   told  40.5%   happened  33.1%   (2,335 times)
+   told  70.9%   happened  61.9%   (485 times)
+   told  98.0%   happened  94.3%   (174 times)
+
+A year, if a lost sale costs the margin
+   the company itself                 customers got  97.2%   stock  3.0 weeks   flew  2.7%   earned  93.0% of what was possible
+   by the list, all by sea            customers got  96.6%   stock  2.6 weeks   flew  0.0%   earned  97.3% of what was possible
+   learned, all by sea                customers got  98.2%   stock  3.4 weeks   flew  0.0%   earned  98.0% of what was possible
+   learned, sea and air               customers got  98.4%   stock  3.5 weeks   flew  0.1%   earned  98.0% of what was possible
+   learned, sea and air, no prices    customers got  98.7%   stock  3.4 weeks   flew  1.0%   earned  97.2% of what was possible
+
+A year, if a lost sale costs four times as much
+   the company itself                 customers got  97.2%   stock  3.0 weeks   flew  2.7%   earned  96.2% of what was possible
+   by the list, all by sea            customers got  96.6%   stock  2.6 weeks   flew  0.0%   earned  96.6% of what was possible
+   learned, all by sea                customers got  98.6%   stock  4.1 weeks   flew  0.0%   earned  98.4% of what was possible
+   learned, sea and air               customers got  99.4%   stock  4.3 weeks   flew  1.1%   earned  98.8% of what was possible
+   learned, sea and air, no prices    customers got  98.7%   stock  3.4 weeks   flew  1.0%   earned  98.4% of what was possible

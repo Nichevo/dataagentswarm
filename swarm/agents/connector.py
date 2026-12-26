@@ -1,6 +1,6 @@
 """Connector: finds what moves with what, between files and columns.
 
-Reads   tables, columns, things, and the rows of every file
+Reads   tables, columns, things, reading, and the rows of every file
 Writes  connections, and the kind of a column if a connection makes it certain
 Cares   about links that really hold, and not about coincidences
 
@@ -130,7 +130,8 @@ class Connector:
         if found:
             _, target, source, share = min(found, key=lambda f: f[0])
             return [self.row("goes into", target, source, 1, 1 - share, f"{link}|{source.things[0]}")]
-        run.ask("Connector", link, f"What is {link} for? The numbers in the other files do not follow it, so it is not used.")
+        if link not in set(run.read("reading").file):                                       # the Mapper may know
+            run.ask("Connector", link, f"What is {link} for? The numbers in the other files do not follow it, so it is not used.")
         return []
 
     def plan_for(self, plan):

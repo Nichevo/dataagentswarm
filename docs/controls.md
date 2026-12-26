@@ -189,7 +189,7 @@ All of it is in small files that open in Excel. The swarm makes them, and works 
 | --- | --- |
 | limits.csv | When a file has to wait, and how sure the brains must be to do something by themselves |
 | brains.csv | How many of each kind may work at once, for how long, and with how much memory |
-| methods.csv | Which methods may be used, by which brains, for which numbers, and how often. In the test version, the work list of the Planner is next to it, in work.csv |
+| methods.csv | Which methods may be used, by which brains, for which numbers, and how often. In the test version, the work list of the Controller is next to it, in work.csv |
 | memory.csv | What the swarm believes. A line that you change is used from then on, and a line that you delete stays away. If new data says something else than your line three times in a row, you get a question about it |
 
 ## Where this comes from

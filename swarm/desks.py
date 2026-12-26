@@ -43,7 +43,7 @@ class Job:
 
     @property
     def module(self):
-        return "swarm.page" if self.agent == "page" else "swarm.agents." + self.agent.lower().replace(" ", "_")
+        return f"swarm.{self.agent}" if self.agent in ("page", "pages") else "swarm.agents." + self.agent.lower().replace(" ", "_")
 
 
 def desk(pipe, folder, spare):

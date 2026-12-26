@@ -14,7 +14,7 @@ from ..tools.dates import DAY
 from ..tools.words import a_list, amount, change, date, days, kinds, named, percent, period, place, start
 
 EMPTY = .02                                     # a level has run out below 2% of its average
-FIRST = dict(out=1, late=2, jumped=3, change=4, expected=5, new=5.5, news=6, list=7, group=8, file=9, count=20)       # what comes first on the page
+FIRST = dict(yours=0, asked=.5, focus=.8, out=1, late=2, jumped=3, change=4, expected=5, new=5.5, news=6, list=7, group=8, file=9, count=20)       # what comes first on the page
 MOST = 12                                       # lines of one kind. Nobody reads more, and each of them has to be checked
 SOON = 28                                       # days
 
@@ -22,9 +22,10 @@ SOON = 28                                       # days
 def work(run):
     story, claims, failed, before = [], [], [], run.before()
     old = [] if before is None else list(before.read("story").text)
-    for tell in (runs_out, late, jumped, changes, expected, took_over, news, lists, groups, files, counts, measures):
+    quiet = run.read("directions").query("do == 'stay quiet about'")
+    for tell in (yours, focus, runs_out, late, jumped, changes, expected, took_over, news, lists, groups, files, counts, measures):
         try:
-            lines = sorted(tell(run), key=lambda line: -line[1])[:MOST if tell is not counts else 99]
+            lines = sorted((line for line in tell(run) if not hushed(quiet, line)), key=lambda line: -line[1])[:MOST if tell not in (counts, yours) else 99]
         except Exception as error:              # one kind of line that goes wrong is no reason to say nothing at all
             failed.append(error)
             continue
@@ -39,6 +40,14 @@ def work(run):
         raise failed[0]
 
 
+def hushed(quiet, line):
+    """Did a person ask for no lines about this? It is about the whole number, or about this name and everything inside it."""
+    about = line[2] if isinstance(line[2], tuple) else (line[2], "", "")
+    mine = dict(zip(about[1].split("|"), about[2].split(", "))) if "|" in about[1] else {about[1]: about[2]}
+    return line[0] not in ("yours", "asked") and any((q.number == about[0] or q.number.startswith(f"{about[0]}.") and not q.by) and (not q.by or all(mine.get(b) == g for b, g in zip(q.by.split("|"), q.group.split(", ") if "|" in q.by else [q.group])))
+                                                     for q in quiet.itertuples())
+
+
 def same_news(a, b):
     """The same words, and numbers that are about the same."""
     number = r"\d[\d.,]*"
@@ -48,6 +57,24 @@ def same_news(a, b):
 
 
 # One kind of line each. Every line is (kind, how important, what it is about, the text, its claims, and maybe a simpler text that only makes the first claim)
+
+def yours(run):
+    """What came of each line that a person wrote. What they wanted to be told about is news, if it is there."""
+    for r in run.read("followed").query("wrong == ''").itertuples():
+        kind = "asked" if r.do == "tell me when" and not r.words.startswith("no") else "yours"
+        by, group = (r.by, "" if r.group == "each" else r.group)
+        yield (kind, 100 - r.line, (r.number, by if group else "", group), r.said, [(r.asks, r.number, by, group, r.words, r.more)] if r.asks else [], *([r.instead] if r.instead else []))
+
+
+def focus(run):
+    """How it goes on with what a person wants to look at first."""
+    slices, weeks = run.read("slices"), f"{run.ahead // 7} weeks"
+    for f in run.read("directions").query("do == 'focus on' and number != ''").itertuples():
+        for r in slices[(slices.number == f.number) & (slices.by == f.by) & (slices.group == f.group) & (slices["last"] > 0)].itertuples():
+            size = change(r.next / r.last - 1, max(np.nan_to_num(r.miss), 0))
+            yield "focus", r.last, (r.number, r.by, r.group), f"{named(r.number)} of {place(r.by, r.group)} should be {size} in the next {weeks} {'as' if size == 'about the same' else 'than'} in the last {weeks}.", \
+                [("next to last", r.number, r.by, r.group, size, "")]
+
 
 def runs_out(run):
     """What should be empty within four weeks, how much of it, and which one first."""

@@ -20,10 +20,14 @@ def plural(word):
     return word if word.endswith("s") else word[:-1] + "ies" if word.endswith("y") and word[-2:-1] not in "aeiou" else word + "s"
 
 
+LITTLE = ("by", "to", "from", "via", "at", "in", "out", "for", "with")                       # columns with such a name do not say what is in them
+
+
 def one_of(column, value):
-    """ "item 1001", but "family 1" and not "family family 1"."""
+    """ "item 1001", but "family 1" and not "family family 1", and "sea" and not "by sea"."""
     column = re.split(r" of ", column.replace("_", " "))[0]
-    return str(value) if str(value).lower().startswith(column.lower()) else f"{column} {value}"
+    says = str(value).lower()
+    return str(value) if says.startswith(column.lower()) or column.lower() in (*LITTLE, *says.split()) else f"{column} {value}"
 
 
 def place(by, group):
@@ -33,6 +37,12 @@ def place(by, group):
     columns = by.split("|")
     values = [group] if len(columns) == 1 else group.split(", ")
     return " in ".join(one_of(c, v) for c, v in reversed(list(zip(columns, values))))
+
+
+def subject(r):
+    """What a line of a person is about: "sales (units) of family 1, from 1 Jul 2026 to 31 Aug 2026"."""
+    who = f" of {place(r.by, r.group)}" if r.by and r.group != "each" else ""
+    return f"{named(r.number)}{who}" + (f", from {date(r.first)}" if pd.notna(r.first) else "") + (f"{' to' if pd.notna(r.first) else ', until'} {date(r.until)}" if pd.notna(r.until) else "")
 
 
 def kinds(things):

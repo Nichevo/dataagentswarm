@@ -137,16 +137,26 @@ class Run(Folder):
                         out |= {(c, f): dict(zip(t.rows[name], t.rows[f].astype(object))) for f in facts}
         return out
 
-    def groups(self, n):
-        """Every way to put the things of a number together that the files know of, as {name: the group of each thing}: each store, and each family of its items."""
-        things, out = self.wide(n).columns, {}
-        for k, c in enumerate(n.things if len(n.things) > 1 else ()):
-            out[c] = things.get_level_values(k).to_numpy(object)
+    def called(self, n, things):
+        """What the files say about each of these things of a number, as {name: one for each thing}: its store, its item, and the family of that item."""
+        out = {c: things.get_level_values(k).to_numpy(object) for k, c in enumerate(n.things)}
         for (c, fact), facts in self.context(n.table).items():
             if c in n.things and fact not in out:
                 out[fact] = np.array([facts.get(x) for x in things.get_level_values(n.things.index(c))], dtype=object)
                 out[fact][pd.isna(out[fact])] = "(not in the list)"
-        return {name: g for name, g in out.items() if 1 < len(set(g)) < len(g)}
+        return out
+
+    def groups(self, n, things=None):
+        """Every way to put the things of a number together that the files know of, as {name: the group of each thing}: each store, and each family of its items."""
+        out = self.called(n, self.wide(n).columns if things is None else things)
+        return {name: g for name, g in out.items() if 1 < len(set(g)) < len(g) and not (len(n.things) == 1 and name in n.things)}
+
+    def belongs(self, n, by, group, things):
+        """Which of these things of a number belong to a group? `by` and `group` can hold two names at once, as in family|region and "snacks, North"."""
+        use, ways = np.ones(len(things), bool), self.called(n, things) if by else {}
+        for way, value in zip(by.split("|"), [group] if "|" not in by else group.split(", ")) if by else ():
+            use &= ways[way].astype(str) == value
+        return use
 
     def names_on(self, file, column, grid):
         """The name that a file gives to each step of a grid, such as a holiday, or nothing. A week with a named day in it has that name."""
@@ -242,7 +252,9 @@ class Run(Folder):
         return pd.read_pickle(file) if file.exists() else None
 
     def forecast(self, number):
-        """What the method that got the job says about a number, for every date to come and every thing. None if there is no forecast of it."""
+        """What the method that got the job says about a number, for every date to come and every thing, with what a person wants different about it. None if there is no forecast of it."""
+        if len(file := (d := self.read("directed")).file[d.number == number]):
+            return pd.read_pickle(self.folder / file.iloc[0])
         chosen = self.read("chosen")
         method = next(iter(chosen.method[chosen.number == number]), None)
         return None if method is None else self.tried(number, method)

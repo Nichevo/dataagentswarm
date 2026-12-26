@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes hold the twenty-one agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes show most of the thirty agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -135,7 +135,23 @@ The good start and a record for each kind of item fit in version 1. Evolving can
 
 ## How you give directions
 
-You never have to, because the brains work things out by themselves. But if you know something that no file says, version 1 listens in these ways. Each one was tried on made-up shops, and the brains followed it.
+You never have to, because the brains work things out by themselves. But if you know something that no file says, you can write it down in a small file, directions.csv. One line is one wish:
+
+| You write | What happens |
+| --- | --- |
+| **Focus on** North | The dashboard opens with it, and it gets lines of its own |
+| **Leave out** store 7 | It is taken out of everything |
+| **Stay quiet about** deliveries | No lines about it. The numbers stay on the dashboard |
+| **Expect a change** in snacks of +10% in December | The forecast goes up by that much |
+| **Keep a total** of 12,000 for North from January to March | The forecast adds up to it, shared out over stores and items |
+| Item 2001 **sells like** 80% of item 1001 | Something new gets a part of the forecast of something else |
+| Item 2002 **replaces** item 1002 | The old one ends, and the new one goes on where it was |
+| Item 1003 **stops** on 31 January | Nothing after that day |
+| **Tell me when** the stock of an item is below 20 | A line at the top if it gets there, now or in the forecast |
+
+The page shows what each line did, and what the forecast was without it. A line that the brains cannot follow is never guessed: the page says what is wrong with it. In a test on eight new made-up businesses, all 134 checks were right.
+
+There are other ways too:
 
 | You want to | Do this |
 | --- | --- |
@@ -147,7 +163,7 @@ You never have to, because the brains work things out by themselves. But if you 
 
 **You can leave these files open.** The brains never wait for a file, and never write over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`. The next run puts the two together. In 1,000 test rounds a made-up person typed in the files before, during and after runs, and nothing that they typed was lost.
 
-**What is not possible yet.** You cannot say “focus on these stores”, “keep this total” or “this new group sells like that one”. The proposal is one small file, `directions.csv`, with a line for each wish, and every line is optional. The page would then show what each direction changed, and later whether the forecast was better with it. It is meant as the first part of version 2.
+**The first run makes the file for you,** with an example of each kind of line in it. A line also holds in later runs, until you take it out.
 
 ## How it finds out what is really happening
 
@@ -245,7 +261,7 @@ On the page you can pick another forecast, other lead times or other safety stoc
 
 ## What it advises, and who checks that
 
-For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices. Both come with version 2.
+For each thing that was found, the Recommender asks which setting would take it away. The Reviewer did not make the advice and does not trust it. It plays the past again as if the advice had been followed. All advice is measured in one way: how much less stock you need to give customers 98% of what they want. That works without prices. Both come with version 2. Version 1 has a first part of this, the Adviser. It puts what should run out and what to buy at the top of the first page, each with its reason.
 
 ![One brain gives advice, and another one tries to knock it down](images/advice.png)
 
@@ -391,9 +407,39 @@ This is a test on made-up companies, and it is not in version 1. In twelve compa
 
 **One raw material stays uncertain,** because nobody knows the recipes of future items. So each one gets a low, a likely and a high amount. The brains go back to earlier years to see how far apart these must be. What was really needed was in between in 79% of all cases, and the aim was 80%.
 
+## From a forecast to what must be bought
+
+A sales forecast is only the start. It has to become shipments between places, then production, and then orders for raw materials. Version 1 does this for a whole network: suppliers in many countries, several plants, warehouses and stores. Nobody has to tell it what the files mean.
+
+![From your files to what must be bought, in three steps](images/from-forecast-to-purchases.png)
+
+*What version 1 does if your files are about a supply chain*
+
+**It draws the map itself.** It tries every way to read the files, and only the right one makes the stock add up. For each leg it finds the ways of shipping, such as sea, air, rail or road, and how long each one really takes.
+
+**A range, and not one number.** The next half year is played 60 times, each time with other sales and other arrivals. What is needed in nearly all of them is safe to order. The rest may be needed, and the page says by when you have to decide on it.
+
+**Choices.** If two plants can make the same thing and the files say what things cost, the Splitter works out who should make what, and which stores each plant should supply. The page also shows what customers would miss if a plant stood still for six weeks.
+
+**Does it work?** It was tried on twenty made-up networks that nothing was chosen on:
+
+| Question | What came out |
+| --- | --- |
+| **Does it find who sends what to whom?** | 99.7% of it, and nothing made up |
+| **How far off is what to buy in the next half year?** | 24%, against 87% if you order the same as before |
+| **Does the range hold?** It should in 80 of 100 cases | In 82 |
+| **Does it see what will run out?** | Where it gave a chance of 45%, it happened in 48% |
+| **Is a cheaper split really cheaper?** On twelve of them | It said 8.2%, and a year later 7.3% was saved |
+
+**What it does not know yet.** All of these companies were made up, and all of them order by one kind of rule. A separate test learns the rules of a planning system: with another forecast, 94 of 100 purchase orders then came out the same in four of five kinds of company. The two are not joined yet. The cheaper split leaves out what it costs to change a plant, contracts and taxes. The ranges for arrivals were not checked on real shipments.
+
+To click through one yourself, run `python tests/made_up.py network ../try` and then `python -m swarm ../try/network ../try/swarm`. Its places and numbers are made up.
+
 ## How it tells the story
 
-The top of the page is a dashboard for a quick view. There is a card for each number: how it is now, how it was before, and what comes next. Next to a large chart are a few short sentences about what stands out, the most important first. Each one opens to show a chart, the numbers behind it and what you could do about it. What you were told last time, and is still true, is not told again as news.
+The first page is a small one. It begins with what to do first, and then has a few short sentences about what stands out, the most important first. Each one opens to show a chart, the numbers behind it and what you could do about it. What you were told last time, and is still true, is not told again as news.
+
+The other pages are a click away: a dashboard with a card for each number, a page for each family or store that holds nothing about the others, the network, what to buy and make, and how sure all of it is. All of it in one file is there too, for example to mail it.
 
 ![A sentence only reaches you if the checker gets the same answer](images/checking-a-sentence.png)
 
@@ -411,7 +457,7 @@ The checker looks for two kinds of mistakes: numbers that do not match your file
 
 **The dashboard is checked too.** A second agent opens what the page will show, and works out the same numbers again from your files. A number that does not agree is left out, and the page says so. In a test on eight made-up businesses it agreed with all of the numbers, and it stopped 302 of 303 that were spoiled on purpose. A real browser with all kinds of filters then showed 1,330 of 1,330 numbers right.
 
-This is the page for a made-up chain of shops, with one store picked. To try the filters yourself, run `python tests/made_up.py shops ../try` and then `python -m swarm ../try/shops ../try/swarm`, and open the page that it makes.
+This is the dashboard for a made-up chain of shops, with one store picked. To try the filters yourself, run `python tests/made_up.py shops ../try` and then `python -m swarm ../try/shops ../try/swarm`, and open the page that it makes.
 
 ![Pick a store, and the whole page is about that store](images/example-page.png)
 
@@ -439,17 +485,17 @@ On real sales this cost nothing. In eight tests with the data of two forecasting
 
 ## Who decides what gets done
 
-One of the brains is a controller, the Planner. It plans the work and hands it out. At the start of each run it makes a work list with one line for each number: what to do about it, and why.
+One of the brains is the Controller. It plans the work and hands it out. At the start of each run it makes a work list with one line for each number: what to do about it, and why.
 
-![The Planner decides who does what, and never what is true](images/planner.png)
+![The Controller decides who does what, and never what is true](images/planner.png)
 
 - **Only what is needed.** A number whose method does what it promised keeps that method, which takes hardly any time. A number that misses by more than twice what was promised gets a new look.
-- **The most useful first.** You can say how long a run may take. If not everything fits, the Planner starts with what helps most for the time it takes, and with numbers that others depend on. It learns from its own runs what helps.
+- **The most useful first.** You can say how long a run may take. If not everything fits, the Controller starts with what helps most for the time it takes, and with numbers that others depend on. It learns from its own runs what helps.
 - **You stay in charge.** The work list opens in Excel. Write “first”, “not now” or “look again” next to a number, and the next run keeps to it.
 
-We gave the brains too little time on purpose, with 22 made-up businesses that were new to them. This is how far off their forecasts were, with the work in the usual order and with the Planner:
+We gave the brains too little time on purpose, with 22 made-up businesses that were new to them. This is how far off their forecasts were, with the work in the usual order and with the Controller:
 
-| Time for trying methods | 10 shops with 200 items, usual order | With the Planner | Small businesses, usual order | With the Planner |
+| Time for trying methods | 10 shops with 200 items, usual order | With the Controller | Small businesses, usual order | With the Controller |
 | --- | --- | --- | --- | --- |
 | All that they need | 7.5% | 7.5% | 9.1% | 9.1% |
 | Half of it | 12.6% | 7.5% | 11.3% | 9.8% |
@@ -458,7 +504,7 @@ We gave the brains too little time on purpose, with 22 made-up businesses that w
 
 So with half of the time, the larger files were forecast as well as with all of it. With a tenth of the time a plan makes hardly any difference, because there is only time for the simplest methods.
 
-Version 1 starts without the Planner. A run of 500 items in 20 stores takes about two minutes the first time and one minute after that, so a fixed order and a time limit are enough. The Planner comes back when there is more to do than there is time for.
+Version 1 starts without the Controller. A run of 500 items in 20 stores takes about two minutes the first time and one minute after that, so a fixed order and a time limit are enough. The Controller comes back when there is more to do than there is time for.
 
 ## How many brains run at once
 
@@ -558,7 +604,7 @@ They are better than the best or within 1% of it in 6 of the 13, and 2 to 8% beh
 
 Version 1 is built from small agents with one job each. None of them is clever by itself. What one agent writes down is what the next one starts from, and that makes them one brain.
 
-![Twenty-one small agents that only share a folder](images/small-agents.png)
+![Thirty small agents that only share a folder](images/small-agents.png)
 
 *The agents of version 1, by what they do*
 
@@ -569,7 +615,7 @@ Version 1 is built from small agents with one job each. None of them is clever b
 
 ### What changes compared with the test version
 
-The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. Version 1 has about 5,600 lines. That is less than half, but more than the 3,000 to 4,000 that I had expected.
+The test version grew to about 12,000 lines in 39 files, and the biggest file has 1,173. That was fine for finding out what works. Version 1 began with less than half of that. With your directions, the separate pages and the supply chain it now has about 8,200 lines of Python, in small files.
 
 |  | Agents |
 | --- | --- |
@@ -577,9 +623,9 @@ The test version grew to about 12,000 lines in 39 files, and the biggest file ha
 |  | The Maker, the biggest one: one makes forecasts, one works out how long things take, and one judges which method was best |
 |  | The Memory: one keeps what was learned, one tests it again on new data |
 | **Merge** | Scout, Maker and Challenger try methods in the same way. They become one Forecaster, with a quick and a detailed setting |
-| **Simplify** | The Planner becomes a fixed order with a time limit, as a run takes a minute or two. The versions of a plan become dated folders |
-| **Add** | A Counter and a Measurer, for simple questions: how many, how much and how large. And a Successor, for items that take over from each other |
-| **Wait for version 2** | Sharing out numbers from above, and everything about ordering, stock and shipping |
+| **Simplify** | The Controller becomes a fixed order with a time limit, as a run takes a minute or two. The versions of a plan become dated folders |
+| **Add** | A Counter and a Measurer, for simple questions: how many, how much and how large. A Successor, for items that take over from each other. Two agents that follow your directions, and seven for a supply chain |
+| **Wait for version 2** | A plan for five years ahead, a second look at the advice, shelf life, moving stock between stores, and methods that evolve |
 
 ### Shared tools that can’t take everything down
 
@@ -590,7 +636,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 21 agents stop with an error, crash, hang or be switched off, and broke 128 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 30 agents stop with an error, crash, hang or be switched off, and broke 160 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -603,7 +649,7 @@ Python programs lean on libraries that other people wrote. One can be missing on
 | **onnxruntime** | The small ready-made model | The other methods do it alone |
 | **psutil** | Seeing how much memory each agent takes | At most two agents work at once |
 
-**Two went out, because they added too little.** SciPy did three sums that are now a few lines of our own code. It still comes along with LightGBM, but nothing else needs it. A second one kept the history of your plans, and Python can do that by itself, just as fast. On Windows, setting up the swarm then took 37 packages and 83 MB, instead of 105 packages and 293 MB. With onnxruntime, which came later for the ready-made model, it is 45 packages and 102 MB.
+**Two went out, because they added too little.** SciPy did three sums that are now a few lines of our own code. It still comes along with LightGBM, and only the Splitter uses it. Without it, the page shows today’s split of the work and no cheaper one. A second one kept the history of your plans, and Python can do that by itself, just as fast. On Windows, setting up the swarm then took 37 packages and 83 MB, instead of 105 packages and 293 MB. With onnxruntime, which came later for the ready-made model, it is 45 packages and 102 MB.
 
 **LightGBM stays, because it earns its place.** Without it, the forecast for the supermarkets was 17.7% off instead of 14.8%, for the online grocer 22.3% instead of 20.9%, and for the drug stores 15.8% instead of 15.2%. scikit-learn did about as well in its place, so one spare is enough.
 
@@ -613,8 +659,8 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The twenty-one small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on one page with a dashboard that you can filter. A file that is too hard gives a question, and the run goes on.
-2. **Version 2: decide.** You add goals and limits. It suggests how much to order, make, ship and hold, and what lead time to plan with. This also brings what it learns about your planning system, “what if”, advice, numbers from above, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
+1. **Version 1: see clearly.** The thirty small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. A file that is too hard gives a question, and the run goes on.
+2. **Version 2: decide.** You add goals and limits. It weighs what to order, make, ship and hold against them, and says what lead time to plan with. This also brings what it learns about your planning system, “what if”, a second look at all advice, a plan for five years ahead, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 
 ## A trial, item changes and privacy
@@ -649,6 +695,23 @@ The code is public. Your files, the memory, the plans and the record go in a pri
 **Nothing leaves your PC.** The swarm reads your files where they are, and no part of it uses the internet. Only the tests do that, to download the public files of the competitions. It was built with made-up and public files, and that stays so. Nobody else needs your files, the names of your columns or a picture of your page.
 
 **If something goes wrong**, version 1 writes a small report without any name or value from your files, such as “The Reader could not finish a job: error in line 58 of cells.py”. You read it first, and then decide if you want to pass it on.
+
+## Ten ideas for the pages
+
+These are ideas, and not promises. Four of them have a first form in version 1.
+
+| Idea | What you get | Now |
+| --- | --- | --- |
+| **1. What should I do first?** | A short list, with what is too late soonest at the top | A first form is in version 1. Ticking a line off, and looking back at what came of it, is not |
+| **2. Where is it wrong?** | Every item in every store in one picture, by how long the stock lasts | Not built |
+| **3. What must I buy, and how sure is that?** | What is surely needed, what may be, and by when to decide | In version 1 |
+| **4. Why did it change?** | The time of year, promotions, empty shelves, and what is left that nothing explains | Not built |
+| **5. What if things go differently?** | Move a slider, and see what it does to the stock and to empty shelves | Not built, except for a plant that stands still |
+| **6. Can I just ask?** | Type a question in plain words. It knows the names in your files, and works without the internet | Not built |
+| **7. What is coming, and when?** | The next six weeks side by side: what runs out, what comes in, and which promotions start | Not built |
+| **8. Did it come true?** | What was said each month, next to what happened | Not built |
+| **9. Who is going to read it?** | A short page for each reader | A page for each family or store is in version 1 |
+| **10. How do I tell it what I want?** | Pick what you want, and it writes the line for you | The lines are in version 1. Picking them on a page is not |
 
 ## Better decisions, in version 2
 

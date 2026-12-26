@@ -17,7 +17,7 @@ const arrow = c => c == null ? '' : same(c) ? 'the same' : `${c > 0 ? 'â–²' : 'â
 const capital = x => x[0].toUpperCase() + x.slice(1);
 const byName = (a, b) => a.localeCompare(b, 'en', {numeric: true});
 
-async function dashboard(root, boards) {
+async function dashboard(root, boards, focus) {
   const FEW = 12, MOST = 300, LISTED = 200;                    // rows in a table at first, rows at most, and names in a filter
   for (const b of boards) {
     b.steps = b.real.length + b.ahead.length;
@@ -222,13 +222,14 @@ async function dashboard(root, boards) {
     if (held) parts()[place]?.focus({preventScroll: true});    // so that it also works without a mouse
   };
   readAddress();
+  if (!at.pick.size) for (const [k, v] of focus) if (ways.has(k)) at.pick.set(k, new Set([...(at.pick.get(k) || []), v]));           // what a person wants to see first
   if (!spans.includes(at.days)) at.days = 28;
   root.append(row, tiles); show();
   addEventListener('hashchange', () => { readAddress(); show(); });
   addEventListener('resize', () => at.draw.forEach(f => f()));
 }
 const packed = document.getElementById('boards');
-if (packed) dashboard(document.getElementById('dashboard'), JSON.parse(packed.textContent)).catch(error => {
+if (packed) dashboard(document.getElementById('dashboard'), JSON.parse(packed.textContent), JSON.parse(document.getElementById('focus').textContent)).catch(error => {
   console.error(error);
   document.getElementById('dashboard').textContent = 'This browser cannot show the dashboard. A newer one can. Everything else is on this page.';
 });

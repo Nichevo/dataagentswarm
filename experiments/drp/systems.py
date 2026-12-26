@@ -116,10 +116,13 @@ class Company:
     the "safety" (times value), the "line" (pieces for each item and store) or how many weeks longer a "truck" takes (value for each item and store, or one).
     """
 
+    HUB_LEAD = 4                                        # weeks from the factory to the warehouse
+    FURTHER = 0                                         # weeks or months that the system looks ahead, on top of the usual ones
+
     def __init__(self, name, seed, items=40, stores=9, safety=1., truck=0, size=1., often=1, forecast=1., line=None, without=(), now=0, changes=()):
         self.system = system = SYSTEMS[name]
         self.rng = rng = np.random.default_rng([seed, list(SYSTEMS).index(name)])
-        kept, shown, beyond = system.times
+        kept, shown, beyond = system.times[0], system.times[1], system.times[2] + self.FURTHER
         past = kept + (6 if system.months else 26)                                                  # the first weeks only bring the company up to speed. No file has them
         periods, looks = past + shown, shown + beyond
         self.item, self.store = item, store = np.repeat(np.arange(items), stores), np.tile(np.arange(stores), items)
@@ -159,7 +162,7 @@ class Company:
         if line is not None:
             self.system = system = replace(system, line="safety", fill=1.)
             self.shops["safety"] = line
-        self.hub = dict(safety=nothing, keep=nothing + (1 if system.months else 2), lead=one * (1 if system.months else 4), every=one, size=self.pallet.astype(float), least=nothing)
+        self.hub = dict(safety=nothing, keep=nothing + (1 if system.months else 2), lead=one * (1 if system.months else self.HUB_LEAD), every=one, size=self.pallet.astype(float), least=nothing)
         self.hub_system = System("warehouse", "ahead", exact=system.exact, months=system.months)
 
         self.wrong, true_lead, true_late = wrong, lead, self.late.copy()
@@ -218,7 +221,7 @@ class Company:
             real[at, t + takes] += sent
             depot = depot - np.bincount(item, sent, items)
             stopped = (self.family == self.stop[0]) & (self.stop[1] <= t - past < self.stop[2])
-            making[np.arange(items), t + self.hub["lead"]] += np.round(hub_ship[:, 0] * rng.uniform(.8, 1.02, items) * ~stopped)
+            making[np.arange(items), t + self.hub["lead"]] += self.made(t, hub_ship, rng.uniform(.8, 1.02, items), stopped)
             self.trips += [(item[k], store[k], t - past, t - past + takes[k], asked[k], sent[k]) for k in np.flatnonzero(asked > 0)]
             overdue = overdue + booked[:, t] - real[:, t]
             shelf = shelf + real[:, t]
@@ -228,6 +231,10 @@ class Company:
         self.lead, self.late, self.moved = true_lead, true_late, now
         self.past, self.wanted = self.past[past - kept:], wanted[:, past - kept:]
         self.trips = [x for x in self.trips if x[3] >= -kept]
+
+    def made(self, t, asked, luck, stopped):
+        """What the factory makes of what the warehouse asks for in the coming weeks. There is one with a plan of its own in ../forecast-to-materials."""
+        return np.round(asked[:, 0] * luck * ~stopped)
 
     def files(self, hide=True):
         """What the company hands over, on the first day of the plan. Unless told not to, every name is hidden. A shipment has the same dates in every week that it is in the files."""

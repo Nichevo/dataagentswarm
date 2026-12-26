@@ -6,8 +6,6 @@ Cares   about the same total, whichever way it is cut
 
 It says nothing about what stands out, because that is the work of the Storyteller. What is in the files is explained at `pack`.
 """
-import base64
-import gzip
 import json
 
 import numpy as np
@@ -15,6 +13,7 @@ import pandas as pd
 
 from ..tools.dates import DAY, in_weeks
 from ..tools.folder import at_once
+from ..tools.packed import squeeze
 from ..tools.words import named
 
 BACK = 60                                       # weeks of history, so that the last weeks can be put next to the same ones a year ago
@@ -50,6 +49,8 @@ def pack(run, n, near):
     level, step = run.is_level(n), run.step(n)
     whole = run.history(n)
     ahead = run.forecast(str(n))
+    if ahead is not None:                                       # with what is new, and is only in the forecast because a person asked for it
+        whole = whole.reindex(columns=whole.columns.append(ahead.columns.difference(whole.columns, sort=False)), fill_value=0.)
     ahead = whole[:0] if ahead is None else ahead.reindex(columns=whole.columns).fillna(0)
     out = runs_out(run, whole, ahead) if level and n.things else {}
     real, ahead = (in_weeks(x, run.today, "last" if level else "sum") if step < 7 else x for x in (whole, ahead))
@@ -125,8 +126,3 @@ def rounded(x):
 def digits(x, many):
     size = 10. ** (many - 1 - np.floor(np.log10(np.where(x == 0, 1, np.abs(x)))))
     return np.round(x * size) / size
-
-
-def squeeze(x):
-    """Small enough to go on a page: rows of numbers, the lowest byte first."""
-    return base64.b64encode(gzip.compress(x.astype(x.dtype.newbyteorder("<")).tobytes(), 6, mtime=0)).decode()

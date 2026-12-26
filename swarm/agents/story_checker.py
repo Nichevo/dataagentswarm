@@ -59,6 +59,59 @@ def compared(own, c, back=None):
     return fits
 
 
+def within(dates, step, more):
+    """How much of each step lies between two days. `more` holds both days, and one that is empty is no limit."""
+    first, last = (pd.Timestamp(d) if d else None for d in more.split("|"))
+    out = []
+    for d in dates:
+        end = d + (pd.DateOffset(months=round(step / 30.44)) if step >= 28 else pd.Timedelta(days=max(round(step), 1)))
+        low, high = max(d, first) if first is not None else d, min(end, last + pd.Timedelta(days=1)) if last is not None else end
+        out.append(max((high - low) / (end - d), 0))
+    return np.array(out)
+
+
+def in_the_forecast(own, c):
+    """What the forecast adds up to between two days, or how it is on average if it is a reading."""
+    said = own.said(c.number, c.by, c.group)
+    share = within(said.index, own.numbers[c.number].step, c.more)
+    total = (said.to_numpy() * share).sum() / (share.sum() if own.level(c.number) else 1)
+    return agree(re.search(r"[\d.,]*\d", c.words)[0], total)
+
+
+def is_now(own, c):
+    way, line = c.more.split("|")
+    real = own.wide(c.number).ffill() if own.level(c.number) else own.real(c.number, c.by, c.group)
+    if own.level(c.number):
+        names = {k: pd.Series([x.split(", ")[i] for x in real.columns]) for i, k in enumerate(own.about(c.number)[3])}
+        real = real.loc[:, own.among("", (), c.by, c.group, names)].sum(axis=1)
+    now = real.iloc[-1]
+    return agree(c.words, now) or ("" if now < float(line) and way == "below" or now > float(line) and way == "above" else "it is not past that line")
+
+
+def ever(own, c):
+    """The first date of the forecast on which something is past a line, if there is one."""
+    way, line = c.more.split("|")
+    said = own.said(c.number, c.by, c.group)
+    hit = said.index[(said < float(line)) if way == "below" else (said > float(line))]
+    if c.words.startswith("not"):
+        return f"it is so on {hit[0]:%Y-%m-%d}" if len(hit) else ""
+    return "" if len(hit) and hit[0] == pd.Timestamp(c.words) else "the date is a different one"
+
+
+def ever_each(own, c):
+    """For how many names of one kind that is so at some time."""
+    way, line = c.more.split("|")
+    table = pd.read_pickle(own.run.folder / own.chosen[c.number].file)
+    if c.by in own.about(c.number)[3]:
+        totals = table.T.groupby(table.columns.get_level_values(own.about(c.number)[3].index(c.by)).astype(str)).sum().T
+    else:
+        lists = [f for f, shape in own.shape.items() if shape == "facts" and c.by in own.columns[f]]
+        totals = pd.DataFrame({g: own.said(c.number, c.by, g) for f in lists for g in own.name(f, c.by).unique()})
+        totals = totals.loc[:, [len(table.columns) > 0 and totals[g].abs().sum() > 0 or way == "above" for g in totals]]
+    hit = ((totals < float(line)) if way == "below" else (totals > float(line))).any()
+    return "" if (c.words.startswith("no ") and not hit.any()) or c.words.startswith(f"{hit.sum()} of the {len(hit)} ") else f"it is {hit.sum()} of {len(hit)}"
+
+
 def runs_out(own, c):
     empty, all_ = emptied(own, c.number)
     return "" if c.words.startswith(f"{len(empty)} of the {all_} ") else f"it is {len(empty)} of {all_}"
@@ -240,6 +293,6 @@ def believed(own, c):
     return "" if c.words.startswith("right" if way == "y" else "wrong") and tests.endswith(way * times) else "the memory says otherwise"
 
 
-ASKS = {"next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)), "runs out": runs_out, "first out": first_out, "late": late, "latest": latest,
+ASKS = {"in the forecast": in_the_forecast, "is now": is_now, "ever": ever, "ever each": ever_each, "next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)), "runs out": runs_out, "first out": first_out, "late": late, "latest": latest,
         "before and after": before_and_after, "forecast then": forecast_then, "took over": took_over, "believed": believed,
         "off one by one": off_by(False), "off together": off_by(True), **{f"count {k}": count for k in ("sum", "different", "open", "late")}, **{f"measure {k}": measure for k in ("m3", "kilos", "TEU")}}

@@ -23,6 +23,7 @@ import pandas as pd
 SURE = .9                                               # share of the cells that a block must get exactly right
 EVEN = .01                                              # a simpler block may get this much less right
 LEARN = .6                                              # share of the plan to learn from. The rest is for checking
+RARE = 1 / 3                                            # something arrives less often than this for each week without: count both kinds of weeks for half
 UNITS = ("pieces", "ahead", "average")                  # a number of pieces, weeks of coming demand, or weeks of average demand
 
 
@@ -229,6 +230,8 @@ def best_point(low, high):
     if not len(at):
         return np.nan
     count = ((low[:, None] < at) & (at <= high[:, None])).sum(axis=0)
+    if not count.max():
+        return np.nan
     best = at[np.flatnonzero(count == count.max())[-1]]
     inside = (low < best) & (best <= high)
     bottom = low[inside].max()
@@ -242,6 +245,7 @@ class Setting:
     by: str                                             # "everything", or what it differs by
     value: np.ndarray                                   # for each row
     source: str = ""                                    # the column of another file that it comes from
+    over: int = None                                    # an average is taken over this many weeks. None is all
 
     @property
     def many(self):
@@ -252,7 +256,7 @@ class Setting:
         value = np.nan_to_num(self.value)
         if self.unit == "ahead":
             return weeks_ahead(demand, value)
-        return np.repeat((value * (demand.mean(axis=1) if self.unit == "average" else 1))[:, None], demand.shape[1], axis=1)
+        return np.repeat((value * (demand[:, :self.over].mean(axis=1) if self.unit == "average" else 1))[:, None], demand.shape[1], axis=1)
 
 
 @dataclass
@@ -362,30 +366,48 @@ def recognised(value, numbers):
             return name, float(np.median(ratio[use]))
 
 
-def learn_rule(s, rows, demand, arrive, left, tables):
+def learn_rule(s, rows, demand, arrive, left, tables, trucks=None, sure=None):
     """Puts the rule together from blocks: the simplest that explains when something arrives, and how much.
 
     The blocks are chosen on weeks that they did not learn from. Then their numbers are learned once more, from the whole plan.
+    `trucks` is given if the first week that something can arrive, how often, and in which week, are known already. `sure` says in which
+    weeks what arrives, or that nothing does, comes from the rule alone, and not from anything else, such as a limit.
     """
     s_rows = s.rows.iloc[rows].reset_index(drop=True)
-    place, item = s_rows.iloc[:, place_of(s.rows)].to_numpy(), s_rows.iloc[:, 1 - place_of(s.rows)].to_numpy() if s_rows.shape[1] > 1 else np.zeros(len(rows))
+    place, item = s_rows.iloc[:, place_of(s.rows)].to_numpy(), s_rows.iloc[:, 1 - place_of(s.rows)].to_numpy() if s_rows.shape[1] > 1 else s_rows.iloc[:, 0].to_numpy()
     numbers, labels = facts_about(s, tables, rows)
     demand, arrive, left = (x[rows] for x in (demand, arrive, left))
     weeks = demand.shape[1]
-    first, every = find_trucks(s, rows, arrive)
+    first, every, day = trucks or [(a := find_trucks(s, rows, arrive))[0], a[1], a[0]]
     size, source = find_size(item, arrive), {}
     for name, known in numbers.items():                                 # too few shipments can make a size look too large
         sent = np.where(arrive > 0, arrive / np.maximum(known[:, None], 1e-9), 0)
         if (known > 1).all() and np.mean(np.abs(sent - np.round(sent))[arrive > 0] < 1e-6) > .99 and np.mean(size == known) > .5:
             size, source["size"] = known, name
 
-    r, w = np.nonzero((np.arange(weeks) >= first[:, None]) & ((np.arange(weeks) - first[:, None]) % every[:, None] == 0) & (np.arange(weeks) + every[:, None] <= weeks))
+    r, w = np.nonzero((np.arange(weeks) >= first[:, None]) & ((np.arange(weeks) - day[:, None]) % every[:, None] == 0) & (np.arange(weeks) + every[:, None] <= weeks))
     last = w + every[r] - 1
     sent, after = arrive[r, w], left[r, last]
     smallest = pd.Series(np.where(sent > 0, sent, np.nan)).groupby(item[r]).transform("min").to_numpy()
-    options = [np.zeros(len(rows))]
-    if np.mean(np.abs(sent - smallest)[sent > 0] < 1e-6) > .3 and np.nanmedian(smallest / np.maximum(size[r], 1)) >= 2:
-        options.append(pd.Series(smallest).groupby(r).first().reindex(range(len(rows))).fillna(0).to_numpy())
+    if sure is not None:
+        keep = sure[rows][r, w]
+        r, w, last, sent, after, smallest = (x[keep] for x in (r, w, last, sent, after, smallest))
+    options, alone = [np.zeros(len(rows))], s_rows.shape[1] == 1
+    if alone:                                                           # a part that always comes in the same amount: is that a size, or the smallest order? As with the other parts
+        same = (np.where(arrive > 0, arrive, np.nan) == size[:, None]).sum(axis=1) == (arrive > 0).sum(axis=1)
+        if (size[~same] == 0).mean() > .5 and "size" not in source:
+            size = np.zeros(len(size))
+    for name, known in numbers.items():                                 # a list may say what the smallest one is
+        at_least = np.where(size > 0, np.ceil(np.nan_to_num(known) / np.maximum(size, 1e-9) - 1e-6) * size, np.nan_to_num(known))
+        real = (sent > 0) & (at_least[r] > np.maximum(size[r], 0) + 1e-6)
+        if real.any() and name != source.get("size") and (sent[real] >= at_least[r][real] - .1).all() and np.mean(sent[real] <= at_least[r][real] + .1) > .15:
+            options.append(at_least)
+    smallest = pd.Series(smallest).groupby(r).first().reindex(range(len(rows))).fillna(0).to_numpy()
+    often = np.bincount(r, np.abs(sent - smallest[r]) < 1e-6, len(rows))
+    large = smallest >= 2 * np.maximum(size, 1)
+    own = np.where((often >= 2) & large, smallest, 0) if alone else smallest if (sent > 0).any() and often.sum() > .3 * (sent > 0).sum() and np.median(smallest[r[sent > 0]] / np.maximum(size[r[sent > 0]], 1)) >= 2 else np.zeros(len(rows))
+    if own.any():
+        options.append(own)
 
     slack = .15 if last_digit(arrive) < 1 else .05
     groups = {"everything": np.zeros(len(rows), int), **{f"each {n}": pd.factorize(v)[0] for n, v in labels.items()}, "each place": pd.factorize(place)[0],
@@ -397,9 +419,9 @@ def learn_rule(s, rows, demand, arrive, left, tables):
         low = np.where(sent <= 0, -np.inf, np.where((least[r] > 0) & (sent <= least[r] + 1e-6), after - sent, after - gap)) - (slack if (size == 0).all() else 1e-6)
         cells = Cells(r, last, after - sent, sent, low, after + slack, last < LEARN * weeks)
         for line, full, share in lines(cells, demand, numbers, groups):
-            cost = sum(x.many for x in line + (full if full is not line else [])) + least.any()
+            cost = sum(x.many for x in line + (full if full is not line else [])) + (0 if least is not own else (least > 0).sum() if alone else 1)
             if best is None or (better(share, best[0]) if cost >= best[1] else not better(best[0], share)):
-                best = share, cost, Rule(line, full, size, least, first, every, first, dict(source)), cells
+                best = share, cost, Rule(line, full, size, least, first, every, day, dict(source)), cells
     share, _, rule, cells = best
     cells.learn[:] = True
     again, wanted = [], kinds(rule.line, rule.full)
@@ -469,11 +491,17 @@ def lines(cells, demand, numbers, groups, everything=False):
         want = now if full is None else at(full)
         return np.where(on, (cells.without < now + .3) & (cells.low < want + .15) & (want <= cells.high + .15), now <= cells.high + .15)
 
+    def score(good, use):
+        """The share of cells it is right for. If something only arrives now and then, those few cells count as much as all the others."""
+        parts = [good[use & on], good[use & ~on]]
+        rare = 0 < len(parts[0]) < RARE * len(parts[1])
+        return np.mean([x.mean() for x in parts]) if rare else good[use].mean() if use.any() else np.nan
+
     lo, hi = ({u: unit[u][k] for u in UNITS} for k in (0, 1))
     nothing = {u: np.full(len(cells.row), -np.inf) for u in UNITS}
     found = []
     for x in settings(lo, hi, np.ones(len(on), bool)):                  # one line for both
-        found.append(([x], [x], right([x])[known(x.unit)].mean()))
+        found.append(([x], [x], score(right([x]), known(x.unit))))
     top = max(f[2] for f in found)
     yield from found
     if top >= .985 and not everything:
@@ -493,7 +521,7 @@ def lines(cells, demand, numbers, groups, everything=False):
         value = np.array([roundest(a, b) if np.isfinite(a) and a < b else np.nan if not np.isfinite(a) else b for a, b in zip(over, under)])
         for x in [*fixed, Setting("pieces", "each item and place", value)]:
             both = [x, ahead]
-            yield both, both, right(both)[known("ahead")].mean()
+            yield both, both, score(right(both), known("ahead"))
     # A minimum and a maximum
     trigger = {u: (np.where(on, unit[u][2], -np.inf), np.where(on, np.inf, unit[u][1])) for u in UNITS}
     low, high = ({u: trigger[u][k] for u in UNITS} for k in (0, 1))
@@ -505,7 +533,7 @@ def lines(cells, demand, numbers, groups, everything=False):
         return
     simplest = lambda options: min((o for o in options if o[1] >= max(p[1] for p in options) - 2 * EVEN), key=lambda o: o[0].many)[0]
     line, full = simplest(starts), simplest(fills)
-    yield [line], [full], right([line], [full])[known("ahead")].mean()
+    yield [line], [full], score(right([line], [full]), known("ahead"))
 
 
 # All together
@@ -548,6 +576,12 @@ class Learned:
         x = self.sheet.x
         return later(x[self.ship], self.weeks) if self.balance.late else x[self.arrive]
 
+    def closed(self, rows):
+        """How many weeks can no longer change for these rows? The warehouse can have other rules than the stores."""
+        plan, rule = (x[rows, :self.fixed] for x in (self.sheet.x[self.ship], earlier(self.arrivals(), self.weeks)))
+        there = (plan > 0) | (rule > 0)
+        return self.fixed if there.any() and (np.abs(plan - rule) > .1 + 1e-6)[there].mean() > .1 else 0
+
     def plan(self, demand=None, stock=None, due=None):
         """The same sums, with any demand for the places that sell. Returns what arrives, what is left and what leaves, for each row and week."""
         demand, stock, due = (self.demand() if demand is None else demand).copy(), self.stock if stock is None else stock, self.due if due is None else due
@@ -559,7 +593,8 @@ class Learned:
                 demand[rows] = asked.reindex(item[rows]).to_numpy()
             arrive[rows], left[rows] = rule.run(demand[rows], stock[rows], due[rows])
             leaves[rows] = earlier(arrive[rows], self.weeks[rows])
-            leaves[rows, :self.fixed] = self.sheet.x[self.ship][rows, :self.fixed]
+            closed = self.closed(rows)
+            leaves[rows, :closed] = self.sheet.x[self.ship][rows, :closed]
         return dict(demand=demand, arrive=arrive, left=left, ship=leaves)
 
     def until(self):

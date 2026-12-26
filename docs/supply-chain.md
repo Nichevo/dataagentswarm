@@ -14,7 +14,7 @@ This is what the brains turn into when the files come from a supply chain. None 
 
 ## The five decisions
 
-People who run a supply chain want help with five things, and each answer changes the others. These come with version 2. Version 1 gives the picture that they start from.
+People who run a supply chain want help with five things, and each answer changes the others. Version 1 works out how much to buy, make and ship, each as a range. Weighing them against your goals and limits comes with version 2, and so do safety stock and the lead time to plan with.
 
 ![Five decisions along one chain, all driven by store sales](images/five-decisions.png)
 

@@ -17,6 +17,9 @@ th,td{text-align:right;padding:5px 0 5px 14px;border-bottom:1px solid var(--line
 th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}td.words,th.words{text-align:left;white-space:normal;min-width:120px}
 .chart{position:relative;margin:10px 0}.chart svg{display:block;width:100%}.chart text{fill:var(--quiet);font-size:12px}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px #0002}.tip b{display:block}
+a{color:var(--blue)}a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}nav{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 16px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.card{display:flex;flex-direction:column;gap:2px;color:var(--ink);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card:hover{border-color:var(--quiet)}.card b{color:var(--blue)}.card span{color:var(--quiet);font-size:14px}
 @media (max-width:480px){.more{padding:0 14px 14px}th,td{padding-left:6px;font-size:13px}td.words,th.words{min-width:64px}}
 """
 

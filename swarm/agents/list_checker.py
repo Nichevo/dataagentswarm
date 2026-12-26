@@ -173,9 +173,9 @@ class Checker:
         for c in [c for c in self.t.columns("thing") if c not in self.keys and rows[c].nunique() <= len(rows) / 3]:
             count = rows[c].value_counts()
             for odd in [n for n in count.index if count[n] <= 2]:
-                close = [n for n in count.index if count[n] >= 3 and nearly(str(odd).casefold(), str(n).casefold())]
+                close = [n for n in count.index if count[n] >= 3 * count[odd] and nearly(str(odd).casefold(), str(n).casefold())]
                 for line in rows.index[rows[c] == odd] if len(close) == 1 and not any(x.isdigit() for x in str(odd)) else []:
-                    self.say(line, c, close[0], .9, f"no other line says “{odd}”, and {count[close[0]]} lines say “{close[0]}”")
+                    self.say(line, c, close[0], .9, f"{'no other line says' if count[odd] == 1 else 'only two lines say'} “{odd}”, and {count[close[0]]} lines say “{close[0]}”")
         few = [c for c in self.t.columns("thing") if c not in self.keys and 1 < rows[c].nunique() <= len(rows) / 4]
         for a, c in ((a, c) for a in few for c in few if a != c and rows[a].nunique() >= rows[c].nunique()):
             most = rows.groupby(a, observed=True)[c].agg(lambda x: x.mode().iloc[0] if x.notna().any() else None)

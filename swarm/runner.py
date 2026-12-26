@@ -12,12 +12,13 @@ from . import last_resort, safety, yours
 from . import desks
 from .desks import Job, Team
 
-BEFORE = [["Opener"], ["Linker"], ["Reader"], ["Guard"], ["List checker"], ["Join checker"], ["Connector", "Timer", "Successor"], ["Counter", "Examiner"]]
-AFTER = [["Slicer", "Tracker", "Measurer"], ["Memory"], ["Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
-AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster"] + [a for some in AFTER for a in some]
+BEFORE = [["Opener"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper"], ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
+AFTER = [["Slicer", "Tracker", "Measurer", "Planner"], ["Splitter", "Memory"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
+AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
-SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks"}
+SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks",
+            "pages": "separate"}
 
 
 def number(text, otherwise):
@@ -42,10 +43,13 @@ def run(files, keep, now=None, tell=print, at_once=None):
     folder.mkdir(parents=True)
     with open(folder / "about.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"]), ("copy to", set_["copy to"])])
+                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"]), ("copy to", set_["copy to"]), ("pages", set_["pages"])])
     for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
         if lines := yours.take(keep, mine, said):
             yours.save(folder / theirs, mine, lines)
+    asked = yours.directions(keep, said)
+    with open(folder / "asked.csv", "w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerows([("line", *yours.ASKED[:-2], "first", "until"), *((k, *(row[c] for c in yours.ASKED)) for k, row in asked)])
     off, limit = {a.strip().lower() for a in set_["switched off"].split(",")}, 60 * number(set_["time limit in minutes"], 60)
     spare, warning = safety.good_tools(keep)
     warnings = lambda: [w for w in (warning, safety.not_copied(folder, keep, set_["copy to"]), *said) if w]
@@ -64,18 +68,19 @@ def run(files, keep, now=None, tell=print, at_once=None):
         for agents in AFTER:
             step(agents)
         remember(folder, keep, said)
+        yours.heard(keep, asked, heard(folder), said)
         report(folder, team, off, warnings())   # so that the page can say what went wrong
         team.do([Job("page", limit=300)])
+        if (folder / "page.html").exists():
+            team.do([Job("pages", limit=300)])
+            if team.record[-1].how != "done":
+                tell("The separate pages could not be made, so page.html holds everything.")
     finally:
         team.close()
     if not (folder / "page.html").exists():
         last_resort.page(folder, files, report(folder, team, off, warnings()))
-    for name in ("page.html", "page-new.html"):
-        try:
-            yours.copy(folder / "page.html", keep / name)
-            break
-        except OSError:
-            tell(f"{name} is open in another program.")
+    for name in yours.show(folder, keep):
+        tell(f"{name} is open in another program, so it was not replaced.")
     safety.tidy(keep)
     try:
         safety.copy(keep, set_["copy to"], now)
@@ -95,7 +100,8 @@ def forecasts(team, folder, off, left, limit):
     short = lambda: min(left(), limit / 30)     # that is two minutes out of an hour, for work that mostly takes less than a second
     numbers = {row["number"]: (f"{k:03d}", set(filter(None, row["leans_on"].split("|")))) for k, row in enumerate(rows(folder / "numbers.csv"), 1)}
     team.do([Job("Forecaster", "offer", (n, slot), short()) for n, (slot, _) in numbers.items()])
-    started, done, turns, busy, stuck = set(), set(), dict.fromkeys(numbers, 0), {}, set()
+    started, done, turns, busy, stuck, judged = set(), set(), dict.fromkeys(numbers, 0), {}, set(), set()
+    wanted = set() if "adjuster" in off else {row["number"] for row in rows(folder / "directions.csv") if not row["wrong"]}         # what a person wants something different about
 
     def turn(n):
         turns[n] += 1
@@ -106,19 +112,28 @@ def forecasts(team, folder, off, left, limit):
         started.update(ready)
         return [turn(n) for n in ready]
 
+    def finish(n):
+        if n in wanted:
+            wanted.remove(n)
+            return [Job("Adjuster", "adjust", (n, numbers[n][0]), short())]
+        done.add(n)
+        return start()
+
     def then(job):
         n = job.give[0]
+        if job.agent == "Adjuster" or n in judged:
+            return finish(n)
         if job.agent == "Forecaster":
             stuck.update([job.give[:2]] if job.how == "too long" else [])
             busy[n] = busy.get(n, 1) - 1
-            return [] if busy[n] or n in done else [turn(n)]
+            return [] if busy[n] else [turn(n)]
         slot = numbers[n][0]
         asked = rows(folder / "tries" / f"{slot}.csv") if job.how == "done" and turns[n] <= TURNS else []
         if asked:
             busy[n] = len(asked)
             return [Job("Forecaster", "answer", (n, r["method"], r["day"], r["quick"]), short()) for r in asked]
-        done.add(n)
-        return start() + ([] if (folder / "chosen" / f"{slot}.csv").exists() else [simple(folder, n, slot, short())])
+        judged.add(n)
+        return finish(n) if (folder / "chosen" / f"{slot}.csv").exists() else [simple(folder, n, slot, short())]
 
     def skip(job):
         """A method that hangs on one day would do so on the others, and when the time is up, the Judge takes the best of what there is."""
@@ -145,6 +160,17 @@ def remember(folder, keep, said):
         for row in rows(file):
             asked.setdefault(row["question"], dict(about=row["about"], question=row["question"], answer=""))
     yours.give(keep, "questions.csv", list(asked.values()), said)
+
+
+def heard(folder):
+    """What the swarm says to each line of directions.csv: what is wrong with it, or what came of it."""
+    out = {}
+    for r in [*rows(folder / "directions.csv"), *(r for f in sorted((folder / "followed").glob("*.csv")) for r in rows(f))]:
+        said, wrong = out.setdefault(int(r["line"]), ([], []))
+        text, where = (f"Not followed. {r['wrong']}", wrong) if r["wrong"] else (r["said"], said)
+        if text and text not in where:
+            where.append(text)
+    return {line: " ".join(wrong or said) for line, (said, wrong) in out.items()}
 
 
 def rows(file):

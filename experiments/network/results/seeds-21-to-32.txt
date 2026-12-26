@@ -1,0 +1,14 @@
+12 networks
+
+The map
+   links found 99.7%, invented 0.0, their shares 0.000 off. Suppliers, plants, warehouses and stores told apart: 100%. Recipes right: 100%. Ways on legs: 85
+
+What every supplier sends to every plant in the next 26 weeks
+   repeating the last 26 weeks 79% off, the plan 23% off, the plan if sales were known 12% off. The range that should hold 80% holds 79%
+
+Another split (told by the brains / what happened)
+   as it is today                               saves  0.0% /  0.0%   customers miss, if it changes in a day 0.18% / 0.28%, in 13 weeks 0.18% / 0.28%, when the largest plant stops  3.3% /  2.3%
+   cheapest, with the suppliers of today        saves  4.8% /  5.9%   customers miss, if it changes in a day 3.48% / 3.39%, in 13 weeks 0.66% / 0.97%, when the largest plant stops  8.8% /  8.2%
+   cheapest                                     saves  7.8% /  7.2%   customers miss, if it changes in a day 3.50% / 3.43%, in 13 weeks 0.69% / 1.00%, when the largest plant stops  9.3% /  8.7%
+   cheapest, and no plant makes more than today saves  7.6% /  7.1%   customers miss, if it changes in a day 3.05% / 2.95%, in 13 weeks 0.52% / 0.78%, when the largest plant stops  8.6% /  7.9%
+
