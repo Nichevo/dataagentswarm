@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE / "experiments" / "network"))
 from world import World, files, names, until_today                                          # noqa: E402
 
 from swarm.tools.network import Map                                                         # noqa: E402
+from swarm.agents.planner import MISSED                                                     # noqa: E402
 from swarm.agents.splitter import SLOWLY, STOP, TODAY                                      # noqa: E402
 from swarm.tools.playing import both, play, ranges                                                # noqa: E402
 
@@ -54,6 +55,21 @@ def planned(w, code, m, seed):
     off = lambda x: np.abs(x - real) @ kilos / (real @ kilos)
     sold = after.sold[:, :, w.now:w.now + WEEKS].sum()
     return dict(repeat_off=off(before), plan_off=off(middle), holds=((real >= low) & (real <= high)).mean(), sold=(f.sold + f.missed).sum() / len(f.sold) / sold - 1)
+
+
+def ran_out(w, code, m, seed):
+    """What the Planner says will run out, next to what customers really miss."""
+    after, short = until_today(World(seed)).run(w.now, w.now + WEEKS), m.run.read("short")
+    item, place, soon = pd.Series(range(w.n), names(w)), pd.Series(range(w.places), code), slice(w.now, w.now + 8)
+    if not len(short):
+        return dict(chance=np.nan, happened=np.nan, warned=np.nan)
+    want, sold = w.wanted, after.sold
+    usual = want[:, :, w.now:w.now + WEEKS].mean(axis=2, keepdims=True)
+    bad = (want - sold) > MISSED * np.maximum(want, usual)
+    i, s = item[short["item"]].to_numpy(), place[short.place].to_numpy()
+    lost, told = (want - sold)[:, :, soon].sum(axis=2), np.zeros(want.shape[:2], bool)
+    told[i, s] = True
+    return dict(chance=short.chance.mean(), happened=bad[i, s, w.now:w.now + WEEKS].any(axis=1).mean(), warned=lost[told].sum() / max(lost.sum(), 1e-9))
 
 
 def unit(w):
@@ -114,9 +130,9 @@ def one(job):
             return dict(seed=seed, links=0.), None
         m = Map(run)
         found = dict(seed=seed) | drawn(w, code, m, reading) | planned(w, code, m, seed)
-        if splits and not all_:
-            work(run, "splitter")
-        return found, other_splits(seed, code, m) if splits else None
+        if not all_:
+            work(run, "planner", *(["splitter"] if splits else []))
+        return found | ran_out(w, code, m, seed), other_splits(seed, code, m) if splits else None
 
 
 def main():
@@ -132,6 +148,7 @@ def main():
     x = r.mean()
     print(f"\n{len(r)} networks. Links found {x.links:.1%}, {x.invented:.1f} invented. Suppliers, plants, warehouses and stores told apart {x.roles:.0%}, recipes right {x.recipes:.0%}. The files add up to within {x.off:.2%}.")
     print(f"What every supplier sends to every plant in the next {WEEKS} weeks: the plan is {x.plan_off:.0%} off, repeating the last {WEEKS} weeks {x.repeat_off:.0%}. The range that should hold 80% holds {x.holds:.0%}.")
+    print(f"What it says will run out for customers in half a year: a chance of {x.chance:.0%} on average, and it happens in {x.happened:.0%}. Of what customers miss in the first 8 weeks, {x.warned:.0%} was said before.")
     if a.splits:
         x = pd.concat([y for _, y in both_])
         print("\nOther splits, told and what happened\n" + (100 * x.groupby("how", sort=False).mean(numeric_only=True)).round(1).assign(networks=x.groupby("how", sort=False).size()).to_string())

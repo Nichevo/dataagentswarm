@@ -6,6 +6,7 @@ file. If this goes wrong, that one takes its place. No page needs another one to
 import re
 from html import escape
 
+from . import supply
 from .page import Page, fold, table
 from .tools.packed import opened, part
 from .tools.words import amount, one_of, plural, start
@@ -13,6 +14,8 @@ from .tools.words import amount, one_of, plural, start
 MOST, MANY = 100, 40                            # names that can get a page each if a person asks for it, and if the swarm chooses
 WEEKS = 4                                       # for the table on the first page
 FIRST, SURE = "dashboard.html", "how-sure.html"
+SUPPLY = {"network": "network.html", "tobuy": "to-buy.html"}
+WHAT = {"network": "Who makes what, who sends what to whom, how long that takes, and what happens if it changes.", "tobuy": "How much of each thing for the next weeks, how sure that is, and by when to decide."}
 
 
 def work(run):
@@ -24,9 +27,12 @@ def work(run):
     folder = run.folder / "pages"
     folder.mkdir(exist_ok=True)
     top, rest, old = pages.sort()
+    pages.supply = pages.supplies()
     way, sorry = pages.way(boards, wish)
     groups = pages.part(pages.groups, boards, way, folder) if way else ""
     (folder / FIRST).write_text(pages.all(boards, top, rest, old), encoding="utf-8")
+    for one in pages.supply:
+        (folder / SUPPLY[one[0]]).write_text(pages.around(one[1], f"<h1>{escape(one[1])}</h1>{one[3]}", supplies=[one]), encoding="utf-8")
     (folder / SURE).write_text(pages.sure(boards), encoding="utf-8")
     (run.folder / "start.html").write_text(pages.begin(boards, top, len(rest) + len(old), groups, sorry), encoding="utf-8")            # the last one, so that it is only there if the others are
 
@@ -54,10 +60,10 @@ class Pages(Page):
         best = min(fine, key=lambda key: (-len(ways[key]), ways[key][0][1]["own"], ways[key][0][0]), default=None)
         return (best, ways[best][0][1]) if best else None, sorry
 
-    def around(self, title, body, boards=(), focus=()):
+    def around(self, title, body, boards=(), focus=(), supplies=()):
         """A page in the folder, with the way back."""
-        there = [("../page.html", "Start"), (FIRST, "Dashboard"), (SURE, "How sure is it?")]
-        out = self.document(title, "<nav>" + "".join(f"<a href='{to}'>{name}</a>" for to, name in there if name != title) + "</nav>" + body, boards, focus)
+        there = [("../page.html", "Start"), (FIRST, "Dashboard"), *((SUPPLY[id_], name) for id_, name, *_ in self.supply), (SURE, "How sure is it?")]
+        out = self.document(title, "<nav>" + "".join(f"<a href='{to}'>{name}</a>" for to, name in there if name != title) + "</nav>" + body, boards, focus, supplies)
         self.charts = []                        # the next page has its own
         return out
 
@@ -70,7 +76,7 @@ class Pages(Page):
 
     def groups(self, boards, way, folder):
         """A page for each name, and the table that leads to them, the largest first."""
-        (key, first), rows, taken = way, [], {FIRST, SURE}
+        (key, first), rows, taken = way, [], {FIRST, SURE, *SUPPLY.values()}
         focus = [f for f in self.part(self.focus, boards) or [] if f[0] != key]
         names = sorted({n for b in boards for w in b["ways"] if w["key"] == key for n in w["names"]})
         lead = min((b for b in boards if any(w["key"] == key for w in b["ways"])), key=lambda b: (b["level"], -b["things"]))            # what is known in most detail, such as the sales
@@ -116,13 +122,16 @@ class Pages(Page):
         ways = list(dict.fromkeys(called(w) for b in boards for w in b["ways"]))
         numbers = f"{len(boards)} numbers" if len(boards) > 1 else "One number"
         cards = [(FIRST, "Dashboard", f"{numbers}{' that you can filter by ' + ' and '.join(filter(None, [', '.join(ways[:-1]), ways[-1]])) if ways else ''}" + (f", and {more} more {'line' if more == 1 else 'lines'} about them." if more else ".")),
+                 *((SUPPLY[id_], name, WHAT[id_]) for id_, name, *_ in self.supply),
                  (SURE, "How sure is it?", "How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.")]
-        body = f"<h1>What stands out</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first else ''}</p>{self.unsure(first)}{asked}<h2>A closer look</h2><div class=cards>" + \
+        do, stands = self.part(supply.first, self.run, fold), self.unsure(first)
+        title = "What to do first" if do else "What stands out"
+        body = f"<h1>{title}</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first or do else ''}</p>{f'{do}<h2>What stands out</h2>' if do else ''}{stands}{asked}<h2>A closer look</h2><div class=cards>" + \
             "".join(f"<a class=card href='pages/{to}'><b>{escape(name)}</b><span>{escape(what)}</span></a>" for to, name, what in cards) + "</div>" + groups + \
             (f"<p class=quiet>{escape(sorry)}</p>" if sorry else "") + \
             f"<p class=quiet>To mail everything at once, use <a href='runs/{escape(self.run.folder.name)}/page.html'>all of it in one file</a>.</p>" + \
             fold(f"What went wrong in this run ({len(problems)})", "".join(f"<p>{escape(p)}</p>" for p in problems))
-        out = self.document("What stands out", body)
+        out = self.document(title, body)
         self.charts = []
         return out
 

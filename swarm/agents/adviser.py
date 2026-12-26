@@ -54,7 +54,7 @@ def run_out(run, name):
     for r in s.head(SHORT).itertuples():
         mine = comes[(comes["item"] == r.item) & (comes.to == r.place)] if len(comes) else comes
         first = mine.sort_values("middle").iloc[0] if len(mine) else None
-        text = f"{start(name.item(r.item))} should run out{'' if r.place == '(here)' else f' in {name.place(r.place)}'} in the week of {date(r.week)}."
+        text = f"{start(name.item(r.item))} {'should' if r.chance >= .5 else 'may'} run out{'' if r.place == '(here)' else f' in {name.place(r.place)}'} in the week of {date(r.week)}."
         why = f"That happens in {percent(r.chance)} of the futures that were played, and customers then miss about {amount(r.pieces)}. There {'is' if r.stock == 1 else 'are'} {amount(r.stock)} left, and " + \
             (f"{amount(r.coming)} on the way. The first {'of them ' if len(mine) > 1 else ''}should come around {date(first.middle)}, between {date(first.low)} and {date(first.high)}." if first is not None else "nothing is on the way.")
         sources = links[(links["item"] == r.item) & (links.to == r.place)]["from"]
@@ -67,17 +67,19 @@ def run_out(run, name):
 
 def buy(run, name):
     """What has to be bought that is much more or less than usual."""
-    p, back = run.read("plan"), run.read("rehearsed")
+    p, back, weeks = run.read("plan"), run.read("rehearsed"), run.read("plan_weeks")
     p = p[(p.what == "buy") & (p.before > 0)]
     usual = p.before * 4 / WEEKS
     p = p.assign(usual=usual, ratio=p.soon / usual.where(usual > 0), size=(p.soon - usual).abs() / max(usual.sum(), 1e-9))
     much = p[((p.ratio > MORE) & (p.soon_low > usual)) | ((p.ratio < LESS) & (p.soon_high < usual))]
     trust = f" On {date(back.day.iloc[0])}, with everything after it hidden, the same plan was {percent(back.off.iloc[0])} off over {back.weeks.iloc[0]:.0f} weeks. Ordering the same again was {percent(back.repeat_off.iloc[0])} off." if len(back) else ""
     for r in much.sort_values("size", ascending=False).head(BUY).itertuples():
+        mine = weeks[(weeks.what == "buy") & (weeks["item"] == r.item) & (weeks["from"] == p.loc[r.Index, "from"]) & (weeks.to == r.to)].sort_values("week").ago
+        ago = f" In the same {WEEKS} weeks a year ago it was {amount(mine.iloc[-1])}." if len(mine) and mine.iloc[-1] > 0 else ""
         source, to = p.loc[r.Index, "from"], "" if r.to.startswith("(") else f" for {name.place(r.to)}"
         yield "buy", 50 + r.size, f"Buy {'more' if r.ratio > 1 else 'less'} of {name.item(r.item)}{to} than usual: about {amount(r.soon)} in the next 4 weeks.", \
             f"It can be between {amount(r.soon_low)} and {amount(r.soon_high)}. In the last {WEEKS} weeks it was {amount(r.usual)} in 4 weeks{'' if source.startswith('(') else f', from {name.place(source)}'}. " + \
-            f"For the next {WEEKS} weeks together it is about {amount(r.middle)}, between {amount(r.low)} and {amount(r.high)}.{trust}", r.item, r.to
+            f"For the next {WEEKS} weeks together it is about {amount(r.middle)}, between {amount(r.low)} and {amount(r.high)}.{ago}{trust}", r.item, r.to
 
 
 def split(run, name):

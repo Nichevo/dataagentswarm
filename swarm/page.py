@@ -9,6 +9,7 @@ from html import escape
 import numpy as np
 import pandas as pd
 
+from . import supply
 from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
 from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, place, start
@@ -195,6 +196,8 @@ class Page:
         story = self.part(self.story)
         self.told = story = story if isinstance(story, pd.DataFrame) else self.run.read("story")[:0]
         old, seen, top, rest = story[story.told == "yes"], Counter(), [], []
+        if (self.run.read("advice").kind == "short").any():
+            seen["out"] = AT_TOP["out"]         # what to do first says it better, because it knows what is on the way
         for line in story[((story.told != "yes") | story.kind.isin(["asked", "focus"])) & ~story.kind.isin(["count", "yours"])].itertuples():
             (top if seen[line.kind] < AT_TOP.get(line.kind, 1) and len(top) < TOP else rest).append(line)
             seen[line.kind] += line in top
@@ -221,22 +224,36 @@ class Page:
         check = "<p>A separate checker worked out every number in these lines again from your files, with its own sums. Only the forecasts themselves cannot be in the files.</p>" + \
             "".join(f"<p>{escape(w.text)}<br><span class=quiet>The checker: {escape(str(w.why))}.{' A simpler line took its place.' if w.instead else ' Left out.'}</span></p>" for w in wrong.itertuples()) + \
             (f"<p>Another checker did the same for the {len(boards)} numbers on the dashboard: in total, and for some names of each kind.</p>" if boards and not self.nobody else "")
+        supplied = self.part(supply.trust, self.run)
         checked = f"How all of this was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {'line was' if len(wrong) == 1 else 'lines were'} changed or left out"
         forecasts, problems = self.part(self.forecasts), self.problems()
-        return [("How far off the forecasts usually are", forecasts), (f"What the swarm believes, and how sure it is ({many} lines)", beliefs), (checked, check if len(claims) and not self.unchecked else ""),
+        return [("How far off the forecasts usually are", forecasts), ("How sure the map and the plan are", supplied), (f"What the swarm believes, and how sure it is ({many} lines)", beliefs), (checked, check if len(claims) and not self.unchecked else ""),
                 (f"What went wrong in this run ({len(problems)})", "".join(f"<p>{escape(p)}</p>" for p in problems))]
 
-    def dashboard(self, title, lines, whole="", above=""):
+    def dashboard(self, title, lines, whole="", above="", do=""):
         nobody = "<p>Nobody checked the numbers on the dashboard, because the Dashboard checker did not finish.</p>" if self.nobody else ""
         return f"""<h1>{escape(title)}</h1><p class=quiet>{self.upto()} Tap a card for a closer look. The filters work on the cards, the chart, the table and the lines.</p>{nobody}{above}<div id=dashboard></div>
-<div class=columns><section><h2>What stands out</h2><p class=quiet id=about hidden></p>{lines}</section><section class=closer id=closer></section><section id=whole>{whole}</section></div>"""
+<div class=columns><section>{do}<h2>What stands out</h2><p class=quiet id=about hidden></p>{lines}</section><section class=closer id=closer></section><section id=whole>{whole}</section></div>"""
 
-    def document(self, title, body, boards=(), focus=()):
+    def supplies(self):
+        """The parts about the supply chain that there is something to say about: (id, name, what the script needs, what is on the page)."""
+        out = []
+        for id_, (name, find, body, _) in supply.PARTS.items():
+            data = self.part(find, self.run)
+            if data and (html := self.part(body, self.run, data)):
+                out.append((id_, name, data, html))
+        return out
+
+    def document(self, title, body, boards=(), focus=(), supplies=()):
         """A whole file that needs no other one."""
         inside = lambda x: json.dumps(x).replace("<", "\\u003c")
         style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script><script type=application/json id=focus>{inside(focus)}</script>") if boards else (STYLE, SCRIPT, "")
+        if supplies:
+            style += supply.SUPPLY_STYLE
+            script += "".join(supply.PARTS[id_][3] for id_, *_ in supplies)
+            more += "".join(f"<script type=application/json id={id_}>{inside(data)}</script>" for id_, _, data, _ in supplies)
         return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8>{OURS}<meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{style}</style></head>" + \
-            f"<body><main{' class=wide' if boards else ''}>{body}</main><script type=application/json id=data>{inside(self.charts)}</script>{more}<script>{script}</script></body></html>"
+            f"<body><main{' class=wide' if boards or supplies else ''}>{body}</main><script type=application/json id=data>{inside(self.charts)}</script>{more}<script>{script}</script></body></html>"
 
     def make(self):
         """Everything in one file."""
@@ -244,6 +261,9 @@ class Page:
         first, asked, whole, more = self.lines(top), self.part(self.questions) + self.part(self.directions, self.told), self.part(self.how_many, self.told), self.folded(rest, old)
         boards = self.part(self.boards) or []
         focus, trust, lines = self.part(self.focus, boards) or [], "".join(fold(*x) for x in self.trust(boards)), self.unsure(first)
+        supplies, do = self.supplies(), self.part(supply.first, self.run, fold)
+        do = do and f"<h2>What to do first</h2>{do}"
+        behind = "".join(f"<details><summary>{escape(name)}</summary><div class=more>{html}</div></details>" for _, name, _, html in supplies)
         if boards:
-            return self.document("How it is going", self.dashboard("How it is going", lines + more + asked, whole) + f"<div class=text><h2>If you want more</h2>{trust}</div>", boards, focus)
-        return self.document("What stands out", f"<h1>What stands out</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first else ''}</p>{lines}{asked}{whole}<div><h2>If you want more</h2>{more}{trust}</div>")
+            return self.document("How it is going", self.dashboard("How it is going", lines + more + asked, whole, do=do) + f"{behind and f'<h2>The supply chain</h2>{behind}'}<div class=text><h2>If you want more</h2>{trust}</div>", boards, focus, supplies)
+        return self.document("What stands out", f"<h1>What stands out</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first else ''}</p>{lines}{do}{asked}{whole}<div><h2>If you want more</h2>{more}{behind}{trust}</div>", supplies=supplies)

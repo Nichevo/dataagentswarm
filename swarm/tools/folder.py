@@ -72,7 +72,7 @@ HOLDS = {
     "arrivals": "item from to by pieces# ordered@ low@ middle@ high@",
     "rehearsed": "day@ weeks# off# repeat_off# holds# links#",
     "plan": "what item from to by low# middle# high# before# soon_low# soon# soon_high# fast#",
-    "plan_weeks": "what item from to week@ low# middle# high#",
+    "plan_weeks": "what item from to week@ low# middle# high# ago#",
     "short": "item place chance# week@ pieces# stock# coming#",
     # Splitter
     "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
