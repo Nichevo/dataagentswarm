@@ -37,4 +37,4 @@ If a lost sale only costs the margin, flying hardly ever pays: 0.1% flies then, 
 
 - The range for one shipment is right, the one for all shipments together is too narrow: it held 66% on the practice importers, where 80% was the aim. Two years hold only a few busy ports.
 - With luck from two years, something that never happened before, such as a canal that is closed, is not in any range. A person has to say so.
-- Without prices the brains fly what is more likely than not to be missed. That is a guess, so the person should be asked what a lost sale costs.
+- Without prices the brains fly a piece if the chance that it is missed is more than one in three. That is a guess, so the person should be asked what a lost sale costs.
