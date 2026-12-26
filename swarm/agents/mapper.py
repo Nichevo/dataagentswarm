@@ -45,7 +45,12 @@ def work(run):
     run.write("reading", [(what, file, column) for what, (file, column) in reading.items()])
     run.write("recipes", recipe)
     m = Map(run)
-    run.write("places", [(p, m.role[p], int((m.place == k).sum())) for k, p in enumerate(m.names)])
+    about = {}                                                                             # what a list says about a place, such as its country
+    for file in {reading["stock"][0], reading["moves"][0]}:
+        for (column, _), facts in run.context(file).items():
+            if "place" in reading and run.family(file, column) == reading["place"][1]:
+                about |= {str(k): str(v) for k, v in facts.items() if pd.notna(v)}
+    run.write("places", [(p, m.role[p], int((m.place == k).sum()), about.get(p, "")) for k, p in enumerate(m.names)])
     run.write("links", [(m.items[r.to], m.places[r.source], m.places[r.to], r.share, m.ways.by[r.way]) for r in m.links.itertuples()])
     run.write("ways", m.ways[["from", "to", "by", "share", "many", "low", "days", "high", "freight"]])
 

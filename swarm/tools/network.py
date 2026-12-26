@@ -115,7 +115,7 @@ class Map:
         self.place = pd.Index(self.names).get_indexer(self.places)
         self.has_stock = self.stock.any(axis=1)
         self.ways, self.links = self.count_ways(), self.count_links()
-        self.keeps, self.window = self.habits()
+        self.keeps, self.window, self.trigger = self.habits()
         self.role = dict(zip(self.names, map(self.role_of, range(len(self.names)))))
 
     def costs(self, what):
@@ -204,4 +204,24 @@ class Map:
             loose = np.nanmedian(np.abs(ratio[fine] / np.maximum(middle[fine], 1e-9)[:, None] - 1))
             if loose < best:
                 best, keeps, window = loose, middle, k
-        return np.nan_to_num(keeps), window
+        keeps = np.nan_to_num(keeps)
+        new = self.made.copy()
+        np.add.at(new, (s.to_cell[first >= 0], first[first >= 0]), s.pieces[first >= 0].astype(np.float32))
+        return keeps, window, self.triggers(keeps, window, total, position - new, new > 0)
+
+    def triggers(self, keeps, window, total, before, ordered):
+        """Some order a little every week, and others wait until there is little left and then order a lot. Below which share of what it keeps does each place order again? 1 is every week.
+        It is the line that best tells the weeks with an order from the weeks without."""
+        out, span = np.ones(len(self.names)), slice(max(self.first + window, BACK - 78), BACK)
+        rate = (total[:, window:] - total[:, :-window])[:, span.start - window + 1:] / window
+        level = before[:, span] / np.maximum(keeps[:, None] * rate, 1e-9)
+        for p in range(len(self.names)):
+            use = (self.place == p) & (keeps > 0)
+            x, y = level[use][rate[use] > 0], ordered[use][:, span][rate[use] > 0]
+            if y.sum() < 20 or (~y).sum() < 20:
+                continue
+            tries = np.unique(np.quantile(x, np.linspace(.01, .99, 60)))
+            told = [(x[y] < t).mean() + (x[~y] >= t).mean() for t in tries]
+            if max(told) > 1.2:                                                            # a coin would say 1
+                out[p] = min(tries[int(np.argmax(told))], 1)
+        return out

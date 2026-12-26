@@ -62,7 +62,7 @@ HOLDS = {
     "waits_by_group": "file to column group typical# before# many#",
     # Mapper. The first one says which file and column is what, and the others are the map
     "reading": "what file column",
-    "places": "place role items#",
+    "places": "place role items# about",
     "links": "item from to share# by",
     "ways": "from to by share# many# low# days# high# freight#",
     "recipes": "into part much#",
@@ -78,6 +78,8 @@ HOLDS = {
     "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
     "split_links": "how item from to share# by pieces#",
     "stops": "how plant store missed# after# pieces#",
+    # Adviser
+    "advice": "kind weight# text why item place",
     # Memory, Examiner. The first one is how it was at the start of this run, with whatever a person changed, and `memory` how it is at the end
     "beliefs": "kind about says expects# score# tests since@ checked@ yours",
     "examined": "kind about says held note",

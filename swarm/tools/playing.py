@@ -3,7 +3,7 @@
     f = play(m, weeks=26, many=40)              m is a Map, see network.py
     ranges(f.sent.sum(axis=2))                  low, middle and high of what goes over each link
 
-There is one rule for everybody, a store, a warehouse and a plant: have as many weeks of demand in stock and on order as you always had. It is used step by step, from the
+There is one rule for everybody, a store, a warehouse and a plant: have as many weeks of demand in stock and on order as you always had, and order when you always did. It is used step by step, from the
 customers back. What a store orders is demand for its warehouse, what a warehouse orders is demand for the plants, and what a plant makes is demand for its materials.
 
 What differs from future to future comes from the past: how far off a forecast was, and how long each way on each leg took.
@@ -166,6 +166,11 @@ def gather(x, to, size):
     return np.bincount((to + size * np.arange(n)[:, None]).ravel(), x.ravel(), n * size).reshape(n, size).astype(np.float32)
 
 
+def order_up_to(level, have, again):
+    """How much is ordered to get to a level, by those that have so little left that they order again."""
+    return np.where(have < level * again, np.maximum(level - have, 0), 0)
+
+
 def play(m, weeks=26, many=40, seed=0, wanted=None, links=None, slowly=0, closed=(), surprises=True, limit=None):
     """`links` is another split, that takes over in `slowly` weeks. `closed` has (place, first week, last week) in which nothing leaves it and nothing is made there. `wanted` is what customers want, if that is known."""
     rng, new = np.random.default_rng(seed), m.links if links is None else links
@@ -185,7 +190,7 @@ def play(m, weeks=26, many=40, seed=0, wanted=None, links=None, slowly=0, closed
     stock, steps = np.repeat(m.stock[None, :, -1], many, axis=0), depth(m)
     asked = np.concatenate([np.repeat(m.asked[None, :, BACK - w:], many, axis=0), np.zeros((many, size, weeks), np.float32)], axis=2)
     to, source = links.to.to_numpy(), links.source.to_numpy()
-    keeps, makes = m.keeps, m.made.any(axis=1)
+    keeps, makes, again = m.keeps, m.made.any(axis=1), m.trigger[m.place]
     if new is not m.links:                                                                  # another split takes another time
         old, now, there = waits(m, m.links), waits(m, new), m.keeps > 0
         usual = np.array([np.median((m.keeps - old)[there & (m.place == p)]) if (there & (m.place == p)).any() else 0 for p in range(places)])
@@ -215,8 +220,8 @@ def play(m, weeks=26, many=40, seed=0, wanted=None, links=None, slowly=0, closed
         room = np.repeat(top[None].astype(np.float32), many, axis=0)
         for sends, i, recipe in groups:
             if len(i):
-                need = asked[:, i, t + 1:w + t + 1].mean(axis=2) * keeps[i] - stock[:, i] - way_in[:, i]
-                need = np.where(m.has_stock[i], np.maximum(need, 0), asked[:, i, w + t]) * ~np.isin(m.place[i], shut)          # without a stock in the files: what is asked for
+                need = order_up_to(asked[:, i, t + 1:w + t + 1].mean(axis=2) * keeps[i], stock[:, i] + way_in[:, i], again[i])
+                need = np.where(m.has_stock[i], need, asked[:, i, w + t]) * ~np.isin(m.place[i], shut)          # without a stock in the files: what is asked for
                 amount = np.zeros((many, size), np.float32)
                 amount[:, i] = need * np.minimum(1, room / np.maximum(gather(need, m.place[i], places), 1e-9))[:, m.place[i]]
                 parts = gather(amount[:, pi[recipe]] * much[recipe], pj[recipe], size)
@@ -233,7 +238,7 @@ def play(m, weeks=26, many=40, seed=0, wanted=None, links=None, slowly=0, closed
             if len(sends):
                 a, b = source[sends], to[sends]
                 rate = asked[:, b, t + 1:w + t + 1].mean(axis=2)
-                ask = np.round(np.maximum(rate * keeps[b] - stock[:, b] - way_in[:, b], 0) * share[sends])
+                ask = np.round(order_up_to(rate * keeps[b], stock[:, b] + way_in[:, b], again[b]) * share[sends])
                 total = gather(ask, a, size)
                 asked[:, :, w + t] += total
                 there = np.where(m.has_stock, stock, np.inf)
