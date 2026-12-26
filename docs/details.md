@@ -120,7 +120,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has twenty-one agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has thirty agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -146,7 +146,21 @@ Version 1 has twenty-one agents in two swarms. Each has one job and is named aft
 | **Dashboard maker** (story swarm) | Packs every number, week by week and thing by thing, so that the page can add up any part of it that you pick | The same total, whichever way it is cut |
 | **Dashboard checker** (story swarm) | Opens what the page will show, and does the same sums again from your files | What a person will see, not how anybody got to it |
 
-All but the last four are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
+All but the last four of these are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
+
+The other nine only work if there is something for them to do. Two of them listen to your directions, and the other seven draw and plan a supply chain, if your files hold one:
+
+| Agent | What it does | What it cares about |
+| --- | --- | --- |
+| **Listener** | Works out what each line of your directions means, and which part of the data it is about | You can see how it understood you |
+| **Adjuster** | Changes a forecast where you want something different, and says what came of it | A total is really kept, and nothing changes that nobody asked for |
+| **Mapper** | Finds who makes what, who sends what to whom, and by which ways | Everything adds up |
+| **Map checker** | Follows the stock week by week in every place, with its own sums | What the Mapper would rather not hear |
+| **Shipper** | Says when everything on its way should arrive: early, likely and late | A ship and a plane have nothing in common |
+| **Planner** | Works back from what customers should want to what has to be made, sent and bought, in 60 futures | How sure it is |
+| **Rehearser** | Makes the same plan for a day half a year ago, and looks at what was really ordered after it | Not being fooled: all that came later is hidden |
+| **Splitter** | Looks for a cheaper split of the work between plants, and says what customers would miss | What a change does to customers |
+| **Adviser** | Says what to do first, in a few lines with the reason behind each | What cannot wait, and not saying more than it knows |
 
 The tests used some other roles, and a few of them still turn up on these pages. This is what becomes of them:
 
@@ -154,9 +168,9 @@ The tests used some other roles, and a few of them still turn up on these pages.
 | --- | --- |
 | **Scout, Maker and Challenger** | All three tried methods. Together they are the Forecaster |
 | **Reviewer** | The part that marks the methods is the Judge. The part that tries to knock down advice comes back in version 2 |
-| **Planner** | It made a work list for each run. Version 1 has a fixed order and a time limit instead. The Planner comes back when there is more to do than there is time for |
+| **Planner** | It made a work list for each run. Version 1 has a fixed order and a time limit instead. It comes back as the Controller when there is more to do than there is time for. The Planner of version 1 is another one: it plans what to make, send and buy |
 | **Decider** | It chose what each piece of data is for. In version 1 a few fixed rules do that |
-| **Recommender** | It turns what was found into advice, and comes with version 2 |
+| **Recommender** | It turns what was found into advice. The Adviser of version 1 is a first form of it, and the rest comes with version 2 |
 
 ![The agents share one folder instead of talking to each other](images/shared-board.png)
 
