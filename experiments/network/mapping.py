@@ -118,19 +118,22 @@ def read(files):
     at = weeks.searchsorted(s.ordered, "right") - 1
     np.add.at(leaves, (s["item"][at >= 0], s["from"][at >= 0], at[at >= 0]), s.pieces[at >= 0])
     asked = cubes[sold] + leaves + np.einsum("ij,ipw->jpw", recipe, cubes[made])
-    # Lists without dates: what a place is, and what something costs there
+    # Lists without dates: what a place is, and what something costs there. They can have places and items that nothing ever moved to or from
     about, cost = pd.DataFrame(index=places), {}
     pairs_made, bought_at = cubes[made].any(axis=2), np.zeros((len(items), len(places)), bool)
     bought_at[s["item"], s["from"]] = True
     for k, (dates, numbers, names) in seen.items():
-        at = next((c for c in names if values(k, c) <= set(places)), None)
+        at = next((c for c in names if len(values(k, c) & set(places)) > .5 * len(values(k, c))), None)
         if dates or at is None:
             continue
-        if files[k][at].is_unique:
-            about = about.join(files[k].set_index(at))
+        rows = files[k][files[k][at].isin(places)]
+        if rows[at].is_unique:
+            about = about.join(rows.set_index(at))
         elif numbers and len(names) == 2:
             x = np.full((len(items), len(places)), np.nan)
-            x[i_of[files[k][next(c for c in names if c != at)]], p_of[files[k][at]]] = files[k][numbers[0]]
+            thing = next(c for c in names if c != at)
+            rows = rows[rows[thing].isin(items)]
+            x[i_of[rows[thing]], p_of[rows[at]]] = rows[numbers[0]]
             cost["make" if pairs_made[~np.isnan(x)].mean() > .5 else "price"] = x
     nothing = np.full((len(items), len(places)), np.nan)
     m = Map(today, np.array(items), np.array(places), about, recipe, cubes[sold], cubes[stock], cubes[made], asked, s, None, None, off, cost.get("make", nothing), cost.get("price", nothing))
