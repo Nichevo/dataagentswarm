@@ -421,17 +421,27 @@ A sales forecast is only the start. It has to become shipments between places, t
 
 **Choices.** If two plants can make the same thing and the files say what things cost, the Splitter works out who should make what, and which stores each plant should supply. The page also shows what customers would miss if a plant stood still for six weeks.
 
-**Does it work?** It was tried on twenty made-up networks that nothing was chosen on:
+**Does it work?** It was tried on 32 made-up networks that nothing was chosen on:
 
 | Question | What came out |
 | --- | --- |
 | **Does it find who sends what to whom?** | 99.7% of it, and nothing made up |
-| **How far off is what to buy in the next half year?** | 24%, against 87% if you order the same as before |
-| **Does the range hold?** It should in 80 of 100 cases | In 82 |
-| **Does it see what will run out?** | Where it gave a chance of 45%, it happened in 48% |
+| **How far off is what to buy in the next half year?** | 27%, against 85% if you order the same as before |
+| **Does the range hold?** It should in 80 of 100 cases | In 79 |
+| **Does it see what will run out?** | Where it gave a chance of 46%, it happened in 50% |
 | **Is a cheaper split really cheaper?** On twelve of them | It said 8.2%, and a year later 7.3% was saved |
 
-**What it does not know yet.** All of these companies were made up, and all of them order by one kind of rule. A separate test learns the rules of a planning system: with another forecast, 94 of 100 purchase orders then came out the same in four of five kinds of company. The two are not joined yet. The cheaper split leaves out what it costs to change a plant, contracts and taxes. The ranges for arrivals were not checked on real shipments.
+**Are the arrival times right on real shipments?** They were tried on a public list of 99,000 real parcels in Brazil, on 19 days in two years, with everything after each day hidden.
+
+| Question | What came out |
+| --- | --- |
+| **Does the range of one parcel hold?** It should in 80 of 100 cases | In 88 |
+| **How far off is the likely day?** | 5.4 days. The day that was promised to the customer was 12.4 days off |
+| **Does the range hold for how many arrive in the next week?** | Only on 8 of the 19 days. The way before it managed 4. Months differ more than the past shows, and a strike cannot be seen coming |
+
+The real files also brought nine mistakes to light that no made-up file had shown. The worst was a long code such as 3e2147483648abc, which looks like a huge number and stopped the program before it had read anything. Orders that were cancelled long ago also counted as late. All nine are repaired, and a new test with made-up parcels watches over the worst ones.
+
+**What it does not know yet.** All of these companies were made up, and all of them order by one kind of rule. A separate test learns the rules of a planning system: with another forecast, 94 of 100 purchase orders then came out the same in four of five kinds of company. The two are not joined yet. The cheaper split leaves out what it costs to change a plant, contracts and taxes. No real list of shipments by air and by sea was tried.
 
 To click through one yourself, run `python tests/made_up.py network ../try` and then `python -m swarm ../try/network ../try/swarm`. Its places and numbers are made up.
 

@@ -12,7 +12,7 @@ The brains are ordinary code, not language models. They are smart in three ways:
 
 ## What they recognise
 
-Every useful column is one of five kinds. The brains tell them apart by looking at the values, never at the heading. Order numbers and free text are set aside.
+Every useful column is one of six kinds. The brains tell them apart by looking at the values, never at the heading. Order numbers and free text are set aside.
 
 | Kind | How they can tell | Examples |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Every useful column is one of five kinds. The brains tell them apart by looking 
 | **Amount** | It adds up, and each day starts again from nothing | Units sold, units made, visits |
 | **Level** | It is a reading at one moment. If it was high yesterday, it is still high today | Stock on hand, beds in use, water in a tank |
 | **Known ahead** | It goes past today, which things that really happened never do | Production plan, promised date, next month’s promotions |
+| **How far** | Its words nearly always tell whether the last date of the row is there. Nothing is split up by it, because it will say something else tomorrow | New, shipped, delivered, cancelled |
 
 Columns can then be connected in four ways.
 

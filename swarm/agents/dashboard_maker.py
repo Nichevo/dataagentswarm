@@ -70,7 +70,9 @@ def pack(run, n, near):
 def names(run, n, things):
     """Every name that belongs to a thing: what it is called in the file itself, and what the lists say about it, such as its family. The key is the same for columns of different files that mean the same."""
     out = [(run.family(n.table, c), c, n.table, things.get_level_values(k).to_numpy(object)) for k, c in enumerate(n.things)]
-    for (c, fact), facts in run.context(n.table).items():
+    for (c, fact), facts in run.context(n.table).items() if n.things else ():
+        if c not in n.things:
+            continue
         file = next(t.name for t in map(run.table, run.names()) if t.shape == "facts" and fact in t.columns("thing") and any(run.family(t.name, x) == run.family(n.table, c) for x in t.columns("thing") if x != fact))
         key = run.family(file, fact)
         if key not in [k for k, *_ in out]:

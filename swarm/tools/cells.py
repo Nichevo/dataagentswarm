@@ -9,6 +9,7 @@ FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%y
 WEEK = re.compile(r"((?:19|20)\d\d)[- ]?W?(\d\d)", re.I)        # 2026-W05, 2026W05 or 202605
 CLOCK = r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?( ?[AaPp][Mm])?$"  # the time of day, after a date
 SIGNS = r"[,%$€£¥\s]"                                           # found in and around numbers
+NUMBER = r"\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d{1,3})?\s*"
 MOST = .98                                                      # share of a column that must fit before it is believed
 TASTE = 500                                                     # values that are tried first, to see if a column could hold dates
 
@@ -75,12 +76,20 @@ def read_dates(text, share=MOST):
     return best if best is not None else weeks_or_months(text) if share == MOST and len(text) else None
 
 
+def to_numbers(text):
+    """Text as numbers, and what is no number is empty. pandas would take a long code such as 3e2147483648abc for a huge number, and that stops the whole program without an error."""
+    if pd.api.types.is_numeric_dtype(text):
+        return text
+    text = text.astype(object)
+    return pd.to_numeric(text.where(text.astype(str).str.fullmatch(NUMBER)), errors="coerce")
+
+
 def read_numbers(text):
     """The numbers in a column of text. (5) and 5- are minus 5. A comma is a decimal sign if it cannot be anything else, as in 3,5."""
     clean = text.str.replace(r"^\((.*)\)$", r"-\1", regex=True).str.replace(r"^(.*\d)-$", r"-\1", regex=True)
     if not clean.str.contains(".", regex=False).any() and clean.str.contains(r"\d,\d{1,2}$|\d,\d{4,}$", regex=True).any():
         clean = clean.str.replace(",", ".", regex=False)
-    return pd.to_numeric(clean.str.replace(SIGNS, "", regex=True), errors="coerce")
+    return to_numbers(clean.str.replace(SIGNS, "", regex=True))
 
 
 def read_column(raw, share=MOST):

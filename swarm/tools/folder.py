@@ -59,6 +59,7 @@ HOLDS = {
     # Timer
     "waits": "file from to method typical# late# off# open#",
     "expected": "file to row things started@ promised@ expected@",
+    "given_up": "file to row# column word",
     "waits_by_group": "file to column group typical# before# many#",
     # Mapper. The first one says which file and column is what, and the others are the map
     "reading": "what file column",

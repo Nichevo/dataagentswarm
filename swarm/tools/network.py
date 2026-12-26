@@ -10,6 +10,7 @@ The Mapper found out which file and column is what, and wrote that down in the t
 import numpy as np
 import pandas as pd
 
+from .cells import to_numbers
 from .dates import DAY, in_weeks
 from .tables import Number
 
@@ -52,8 +53,8 @@ def moves_of(run, r, begin):
     text = lambda what, otherwise: t.rows[r[what][1]].astype(object).fillna("?").astype(str).to_numpy(object) if what in r else np.full(len(t.rows), otherwise, object)
     stages = t.stages()
     s = pd.DataFrame({"item": text("item column", ""), "from": text("from", PLANT if "made apart" in r else OUTSIDE), "to": text("to", HERE), "by": text("by", ""),
-                      "pieces": pd.to_numeric(t.rows[r["pieces"][1]], errors="coerce").fillna(0).to_numpy(float),
-                      "freight": pd.to_numeric(t.rows[r["freight"][1]], errors="coerce").to_numpy(float) if "freight" in r else np.nan})
+                      "pieces": to_numbers(t.rows[r["pieces"][1]]).fillna(0).to_numpy(float),
+                      "freight": to_numbers(t.rows[r["freight"][1]]).to_numpy(float) if "freight" in r else np.nan})
     for k, c in enumerate(stages):
         s[f"stage {k}"] = t.rows[c].to_numpy()
     s["ordered"], s["arrived"] = s["stage 0"], s[f"stage {len(stages) - 1}"]
@@ -73,7 +74,7 @@ def recipe_of(run, r):
     if "into" not in r:
         return pd.DataFrame(dict(into=np.array([], object), part=np.array([], object), much=np.array([], float)))
     rows = run.table(r["into"][0]).rows
-    out = pd.DataFrame(dict(into=rows[r["into"][1]].astype(object).astype(str), part=rows[r["part"][1]].astype(object).astype(str), much=pd.to_numeric(rows[r["much"][1]], errors="coerce") if r["much"][1] else 1.))
+    out = pd.DataFrame(dict(into=rows[r["into"][1]].astype(object).astype(str), part=rows[r["part"][1]].astype(object).astype(str), much=to_numbers(rows[r["much"][1]]) if r["much"][1] else 1.))
     return out[out.much > 0].groupby(["into", "part"], as_index=False).much.last()
 
 

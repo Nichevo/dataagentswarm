@@ -11,6 +11,8 @@ few of them it asks about the largest, because then the rest shows that the map 
 import numpy as np
 import pandas as pd
 
+from ..tools.cells import to_numbers
+
 WORTH = .25                                     # a gap is worth a line if it is more than this share of what goes through in four weeks
 MOST, FEW = 50, .02                             # lines, and the share of all weeks that can have a gap before it is no longer strange
 
@@ -23,7 +25,7 @@ def work(run):
     stock = by_week(run, r, "stock", begin).groupby(["item", "place", "week"]).value.last().unstack().sort_index(axis=1)
     stock = stock.reindex(columns=range(int(stock.columns.min()), 0)).ffill(axis=1).fillna(0)
     t = run.table(r["moves"][0]).rows
-    dates, pieces = run.table(r["moves"][0]).stages(), pd.to_numeric(t[r["pieces"][1]], errors="coerce").fillna(0)
+    dates, pieces = run.table(r["moves"][0]).stages(), to_numbers(t[r["pieces"][1]]).fillna(0)
     text = lambda what, other: t[r[what][1]].astype(object).astype(str) if what in r else pd.Series(other, t.index)
     week = lambda c: (t[c] - begin).dt.days // 7
     here = stock.index.get_level_values(1)[0] if "place" not in r else ""
@@ -60,7 +62,7 @@ def by_week(run, r, what, begin):
     column = lambda family: next((c for c in t.columns("thing") if family in r and run.family(t.name, c) == r[family][1]), None)
     place = column("place")
     out = pd.DataFrame(dict(item=t.rows[column("item")].astype(object).astype(str), place=t.rows[place].astype(object).astype(str) if place else "", week=(t.rows[t.columns("when")[0]] - begin).dt.days // 7,
-                            value=pd.to_numeric(t.rows[r[what][1]], errors="coerce")))
+                            value=to_numbers(t.rows[r[what][1]])))
     return out[(out.week < 0) & out.value.notna()]
 
 

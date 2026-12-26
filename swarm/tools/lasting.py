@@ -4,7 +4,31 @@ import pandas as pd
 
 RECENT = 182                                    # days. What took place longer ago counts only if there is little else
 ENOUGH = 10                                     # rows
+NEVER, MANY_WORDS = 1.5, 20                      # what waited this many times as long as 99 of 100 ever took will most likely never come, and a column that says how far a row is has only so many different words
 PROMISE, USUAL, STAGES = "the promised date", "usual time", "stage by stage"
+
+
+def is_state(t, c):
+    """Does this column say how far a row is, such as "delivered", "shipped" or "cancelled"? Then its words nearly always tell whether the last date is there. No supplier, item or place does that."""
+    word, blank = t.rows[c].astype(object).fillna(""), t.rows[t.stages()[-1]].isna()
+    if not 1 < word.nunique() <= MANY_WORDS or blank.sum() < ENOUGH or word[blank].nunique() > blank.sum() / 3:
+        return False
+    each = blank.groupby(word).agg(["sum", "size"])
+    return np.minimum(each["sum"], each["size"] - each["sum"]).sum() <= .1 * min(blank.sum(), (~blank).sum())
+
+
+def given_up(run, t, to):
+    """Rows that will probably never get this date, as {row: (column, word)}: they say something like "cancelled", as most rows that still say so have for a long time. If the words are empty, they only waited too long."""
+    began = t.rows[t.stages()[0]]
+    took, waited, blank = (t.rows[to] - began).dt.days.dropna(), (run.today - began).dt.days, t.rows[to].isna()
+    if len(took) < 2 * ENOUGH:
+        return {}
+    long, out = max(took.quantile(.99), 1), {}
+    for c in t.columns("state") if run.whole is None else ():               # nobody knows what such a column said on an earlier day
+        old = (waited > long)[blank].groupby(t.rows[c][blank].astype(object)).agg(["mean", "size"])
+        for word in old.index[(old["mean"] >= 2 / 3) & (old["size"] >= ENOUGH)]:
+            out |= dict.fromkeys(t.rows.index[blank & (t.rows[c] == word)], (c, word))
+    return dict.fromkeys(t.rows.index[blank & (waited > NEVER * long)], ("", "")) | out
 
 
 class Lasted:
@@ -34,7 +58,7 @@ def days_from(rows, column, day):
 def expected_end(rows, day, through, group, many):
     """In how many days will each unfinished row reach the last of these dates? `through` holds the stages to go through. In a group where nothing has finished yet, things take as long as anywhere."""
     x = [days_from(rows, c, day) for c in through]
-    open_ = np.flatnonzero(np.any([np.isnan(b) for b in x], axis=0))
+    open_ = np.flatnonzero(np.isnan(x[-1]))                 # a stage in between can be empty on a row that is finished
     mine, at, moving = group[open_], x[0][open_].copy(), np.zeros(len(open_), bool)          # `moving` is past its latest known stage: from here on it is all guesswork
     for a, b in zip(x[:-1], x[1:]):
         done = ~np.isnan(b) & ~np.isnan(a)
@@ -50,7 +74,7 @@ def expected_end(rows, day, through, group, many):
         moving |= np.isnan(b)
         at = np.where(np.isnan(b), guess, b)
     out = np.full(len(rows), np.nan)
-    out[open_] = np.where(moving, at, np.nan)
+    out[open_] = at
     return out
 
 
@@ -60,9 +84,10 @@ def ways(run, name, to):
     stages = t.stages()
     stages = stages[:stages.index(to) + 1]
     facts = {f"{fact} of {c}": (c, known) for (c, fact), known in run.context(name).items()}
-    alone = {"": []} | {c: [c] for c in [*t.columns("thing"), *facts]}
-    if len(t.columns("thing")) > 1:
-        alone[" and ".join(t.columns("thing"))] = t.columns("thing")
+    again = [c for c in t.columns("thing") if t.rows[c].nunique() <= len(t.rows) / 3]                      # what hardly ever comes back, such as the number of an order, says nothing about the next one
+    alone = {"": []} | {c: [c] for c in [*again, *facts]}
+    if len(again) > 1:
+        alone[" and ".join(again)] = again
 
     def grouped(rows, by):
         group = np.zeros(len(rows), np.int64)
@@ -87,4 +112,6 @@ def days_left(run, name, to):
     """In how many days each unfinished row is expected at this stage, by the method that the Timer chose. If it chose none, by the usual time."""
     chosen, every = run.read("waits"), ways(run, name, to)
     method = next(iter(chosen.method[(chosen.file == name) & (chosen.to == to)]), "")
-    return every.get(method, every[USUAL])(run.today)
+    left, t = every.get(method, every[USUAL])(run.today), run.table(name)
+    left[t.rows.index.get_indexer(list(given_up(run, t, to)))] = np.nan
+    return left

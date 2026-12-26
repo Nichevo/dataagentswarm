@@ -10,6 +10,7 @@ A column is one of
     amount    a number that adds up over time. Each day starts again from nothing
     level     a reading at one moment. If yesterday was high, today is high too
     ahead     a number or a date that is known in advance, such as a plan or a promise
+    state     a label that says how far a row is, such as "delivered" or "cancelled". It will be another one tomorrow, so nothing is split up by it
     named     a label for some dates, such as the name of a holiday
     fixed     a number that belongs to one row, such as the size of an item or of an order
     ignore    empty, always the same, different on every row, or only another way to write the date
@@ -27,6 +28,7 @@ import pandas as pd
 from ..tools.cells import labels, names_in, read_column, same_things, whole
 from ..tools.dates import DAY, step_of
 from ..tools.folder import load
+from ..tools.lasting import is_state
 from ..tools.tables import Number, Table, pivot
 
 CLOSED = 3                                      # days in a row that a business may be shut
@@ -75,9 +77,9 @@ def read(raws, clock, ahead):
             t.kind[c] = "thing" if alone or any(same_things(names_in(t.rows[c]), other) for other in others) else "ignore"
     known = lambda some: [names_in(t.rows[c]) for t in some for c in t.columns("thing")]
     for turn in range(3):                       # again, as codes found in one file help to find them in another
-        everything = known(tables)
+        held = [(t, names_in(t.rows[c])) for t in tables for c in t.columns("thing")]
         for t in tables:
-            find_codes(t, everything, turn == 2)
+            find_codes(t, [names for _, names in held], [names for o, names in held if o is not t], turn == 2)
     for t in tables:
         only_the_date(t)
         for c in t.columns("thing", "named"):
@@ -104,7 +106,7 @@ def read(raws, clock, ahead):
 
 # Things
 
-def find_codes(t, known, last):
+def find_codes(t, known, others, last):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
     rows, when = t.rows, t.columns("when")
     numbers = sorted((c for c in t.columns("number") if whole(rows[c])), key=lambda c: rows[c].nunique())
@@ -113,7 +115,7 @@ def find_codes(t, known, last):
         if len(values) >= 5 and any(len(values & things) >= .8 * len(values) for things in known):
             t.kind[c] = "thing"
     for c in t.columns("thing") if when else []:
-        if rows[c].is_unique and not any(same_things(names_in(rows[c]), other) for other in known if other != names_in(rows[c])):
+        if rows[c].is_unique and not any(same_things(names_in(rows[c]), other) for other in others):
             t.kind[c] = "ignore"                # next to a date, a label that never comes back is a reference
     if len(when) == 1:
         key, few = when + t.columns("thing"), [c for c in numbers if t.kind[c] == "number" and rows[c].nunique() <= len(rows) / 5]
@@ -231,6 +233,10 @@ def judge_numbers(t, today, tables):
                 t.unsure |= set() if sure else {c}
             elif c != first and t.rows[c].notna().all():
                 t.unsure.add(c)                 # nothing still to come, and nothing after today: did it happen, or is it a promise?
+        for c in t.columns("thing") if len(t.stages()) > 1 else []:
+            if is_state(t, c) and not any(same_things(names_in(t.rows[c]), names_in(o.rows[d])) for o in tables if o is not t and o.shape != "events" for d in o.columns("thing")):
+                t.kind[c] = "state"
+                t.unsure.add(c)
     for c in t.columns("number") if t.shape == "series" else []:
         if last_day(t, c) > today + (max(round(t.step), 1) - 1) * DAY:
             t.kind[c] = "ahead"

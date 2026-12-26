@@ -88,6 +88,7 @@ def check():
     yield "the steps to come", list(dates.dates_after(DAYS, 7, DAYS[-1] + pd.Timedelta(days=21))) == list(DAYS[-1] + pd.to_timedelta([7, 14], unit="D")) and dates.step_of(DAYS) == 7
     days = pd.Series(1., pd.date_range(DAYS[0], periods=24)).drop(DAYS[0] + pd.Timedelta(days=15))
     yield "days in weeks", list(dates.in_weeks(days, days.index[-1], "sum")) == [7, 6, 7] and dates.in_weeks(days, days.index[-1], "mean").index[0] == DAYS[0] + pd.Timedelta(days=3)
+    yield "codes that look like huge numbers", cells.to_numbers(pd.Series(["3e2147483648abc", "3e2147483648", "9.5e-05"])).notna().tolist() == [False, False, True]
     yield "numbers and dates in text", cells.read_column(pd.Series(["1,5", "2,25", "3,0", "4,75"] * 5))[0] == "number" and cells.read_column(pd.Series(["2024-01-31", "2024-02-01"] * 9))[0] == "when"
     yield "a part of the steps", same(dates.share_within(DAYS[:4], 7, DAYS[1], DAYS[2] + pd.Timedelta(days=3)), [0, 1, 4 / 7, 0])
     a = pd.DataFrame(dict(a=[10., 10], b=[30., 30]), DAYS[:2])

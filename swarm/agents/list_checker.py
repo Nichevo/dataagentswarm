@@ -13,7 +13,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import SIGNS, names_in
+from ..tools.cells import SIGNS, names_in, to_numbers
 from ..tools.folder import load
 
 NEARLY = .8                                     # what is true of this share of the lines should be true of all of them
@@ -22,6 +22,7 @@ GUESS = .55                                     # a better value is only used if
 SLIPS = {10: .4, 100: .15, 1000: .1, 7: .15, 12: .08, 24: .06, 60: .06}        # a decimal point, days for weeks, dozens for pieces: what goes wrong, and how often
 OFF = .1                                        # as a logarithm: two numbers are the same if they are within 10%
 LINES = 300_000                                 # of real life that are looked at. The newest ones
+ALIKE = .03                                     # share of the names that nearly look like another one. With more, that is no sign of a mistake
 LOOKS_LIKE = str.maketrans("oOlI|", "00111")
 ASK = 3                                         # questions, at most
 
@@ -49,6 +50,19 @@ def nearly(a, b):
         return any(b[:k] + b[k + 1:] == a for k in range(len(b)))
     off = [k for k in range(len(a)) if a[k] != b[k]]
     return len(off) == 1 or len(off) == 2 and off[1] == off[0] + 1 and a[off[0]] == b[off[1]] and a[off[1]] == b[off[0]]
+
+
+def close_names(names):
+    """For each name, the other ones that are one slip of the finger away. Two such names are the same once one letter is taken out of each, so not every pair has to be looked at."""
+    short, out = {}, {}
+    for n in names:
+        plain = str(n).casefold()
+        for key in {plain} | {plain[:k] + plain[k + 1:] for k in range(len(plain))}:
+            short.setdefault(key, []).append(n)
+    for group in short.values():
+        for a in group if len(group) > 1 else ():
+            out.setdefault(a, {}).update({b: 1 for b in group if nearly(str(a).casefold(), str(b).casefold())})
+    return {n: list(out.get(n, ())) for n in names}
 
 
 def as_number(text):
@@ -163,7 +177,7 @@ class Checker:
             if c not in text or len(text) != len(self.t.rows):
                 continue
             for line in self.t.rows.index[self.t.rows[c].isna()]:
-                if (word := str(text[c].astype(object)[line]).strip()) and pd.isna(pd.to_numeric(pd.Series([word]).str.replace(SIGNS, "", regex=True), errors="coerce")[0]):
+                if (word := str(text[c].astype(object)[line]).strip()) and pd.isna(to_numbers(pd.Series([word]).str.replace(SIGNS, "", regex=True))[0]):
                     meant = as_number(word)
                     self.say(line, c, meant if np.isfinite(meant) else None, .95, f"it says “{word}”, and all other lines have a number")
 
@@ -172,9 +186,14 @@ class Checker:
         rows = self.t.rows
         for c in [c for c in self.t.columns("thing") if c not in self.keys and rows[c].nunique() <= len(rows) / 3]:
             count = rows[c].value_counts()
-            for odd in [n for n in count.index if count[n] <= 2]:
-                close = [n for n in count.index if count[n] >= 3 * count[odd] and nearly(str(odd).casefold(), str(n).casefold())]
+            near, real = close_names([n for n in count.index if count[n]]), [n for n in count.index if count[n] > 2]
+            if sum(any(count[o] > 2 for o in near[n]) for n in real) > max(ALIKE * len(real), 2):
+                continue                                        # in a list of towns, real names are often nearly the same, so that says nothing
+            for odd in [n for n in count.index if 0 < count[n] <= 2]:
+                close = [n for n in near[odd] if count[n] >= 3 * count[odd]]
                 for line in rows.index[rows[c] == odd] if len(close) == 1 and not any(x.isdigit() for x in str(odd)) else []:
+                    if self.elsewhere(line, c, close[0]):
+                        continue
                     self.say(line, c, close[0], .9, f"{'no other line says' if count[odd] == 1 else 'only two lines say'} “{odd}”, and {count[close[0]]} lines say “{close[0]}”")
         few = [c for c in self.t.columns("thing") if c not in self.keys and 1 < rows[c].nunique() <= len(rows) / 4]
         for a, c in ((a, c) for a in few for c in few if a != c and rows[a].nunique() >= rows[c].nunique()):
@@ -182,8 +201,15 @@ class Checker:
             usual = rows[a].astype(object).map(most)
             wrong = rows[c].notna() & usual.notna() & (rows[c].astype(object) != usual)
             if 0 < wrong.sum() <= max(FEW * len(rows), 2) and wrong.sum() <= .2 * rows[a].nunique():
-                for line in wrong.index[wrong]:
+                again = rows.groupby([a, c], observed=True)[a].transform("size")[wrong] > 2                 # the same slip three times is hardly a slip: there is a town of that name in two states
+                for line in again.index[~again] if again.mean() <= 1 / 3 else []:
                     self.say(line, c, usual[line], .85, f"it is that on the other lines with {a} {rows.at[line, a]}")
+
+    def elsewhere(self, line, column, name):
+        """Is this line about something else than the lines with that name? Two towns can have nearly the same name, but then they are in different states."""
+        like = self.t.rows[self.t.rows[column] == name]
+        says = {c: like[c].value_counts(normalize=True) for c in self.t.columns("thing") if c not in (column, *self.keys) and like[c].notna().any()}
+        return any(s.iloc[0] >= NEARLY and pd.notna(here := self.t.rows.at[line, c]) and here != s.index[0] for c, s in says.items())
 
     def blanks(self):
         """A blank in a column that is nearly always filled in. If nothing says what it should be, it stays empty."""
@@ -230,7 +256,7 @@ class Checker:
         alone = np.log(held / most)                             # how well one number for all lines would do. A rule has to know more than that
         if self.enough(alone):
             exact.append(("what nearly all other lines have", pd.Series(most, value.index), (alone.abs() < OFF).mean()))
-        spread = alone.abs().clip(upper=np.log(2)).mean()
+        spread = min(np.log(held / one).abs().clip(upper=np.log(2)).mean() for one in (most, held.median()))
         for says, seen in self.life_of.items():
             both = (value > 0) & (seen > 0)
             if both.sum() < max(5, .5 * value.notna().sum()):
