@@ -14,7 +14,7 @@ from ..tools.dates import DAY
 from ..tools.words import a_list, amount, change, date, days, kinds, named, percent, period, place, start
 
 EMPTY = .02                                     # a level has run out below 2% of its average
-FIRST = dict(yours=0, asked=.5, focus=.8, out=1, late=2, jumped=3, change=4, expected=5, new=5.5, news=6, list=7, group=8, file=9, count=20)       # what comes first on the page
+FIRST = dict(yours=0, asked=.5, focus=.8, out=1, late=2, gone=2.5, jumped=3, change=4, expected=5, new=5.5, news=6, list=7, group=8, file=9, count=20)       # what comes first on the page
 MOST = 12                                       # lines of one kind. Nobody reads more, and each of them has to be checked
 SOON = 28                                       # days
 
@@ -23,7 +23,7 @@ def work(run):
     story, claims, failed, before = [], [], [], run.before()
     old = [] if before is None else list(before.read("story").text)
     quiet = run.read("directions").query("do == 'stay quiet about'")
-    for tell in (yours, focus, runs_out, late, jumped, changes, expected, took_over, news, lists, groups, files, counts, measures):
+    for tell in (yours, focus, runs_out, late, gone, jumped, changes, expected, took_over, news, lists, groups, files, counts, measures):
         try:
             lines = sorted((line for line in tell(run) if not hushed(quiet, line)), key=lambda line: -line[1])[:MOST if tell not in (counts, yours) else 99]
         except Exception as error:              # one kind of line that goes wrong is no reason to say nothing at all
@@ -107,6 +107,18 @@ def late(run):
         who = place("|".join(run.table(file).columns("thing")), worst.things)
         yield "late", (by > 0).mean(), (f"{file}.{to}", "", ""), f"{text} The latest is {who}, started on {date(worst.started)}, about {days(by.max())} late.", \
             [("late", f"{file}.{to}", "", "", of, ""), ("latest", f"{file}.{to}", "", worst.things, f"about {days(by.max())} late", worst.row)], text
+
+
+def gone(run):
+    """What has been open for so long that it will probably stay so, such as orders that were cancelled."""
+    for file, rows in run.read("given_up").groupby("file"):
+        to = run.table(file).stages()[-1]
+        words = rows[rows.to == to].word.value_counts()
+        says = [a_list(f"{n:,} say “{word}”" for word, n in words.items() if word) + ", as rows have done that never went any further"] if words.index.any() else []
+        says += [f"{words['']:,} have waited a lot longer than nearly all others ever did"] if "" in words else []
+        many, asks = f"{words.sum():,}", f"{file}.{to}"
+        if says:
+            yield "gone", float(words.sum()), (asks, "", ""), f"In {file}, {many} rows without a date in “{to}” will probably never get one: {", and ".join(says)}. They are left out of what is still expected.", [("given up", asks, "", "", many, "")]
 
 
 def jumped(run):
@@ -213,7 +225,10 @@ def files(run):
         if r.missing:
             yield "file", 5 * r.share, r.file, f"In {r.file}, {r.missing:.0f} of the {r.of:.0f} different values in “{r.column}” are not in {r.other}, such as {r.examples}.", []
     m = run.read("mistakes")
-    for r in m.itertuples():
+    many = m.groupby(["file", "column", "why"]).thing.transform("size") > 3 if len(m) else m.index != m.index
+    for (file, column, why), rows in m[many & (m.value == "")].groupby(["file", "column", "why"]):
+        yield "file", 2, file, f"In {file}, “{column}” is empty for {len(rows):,} lines, such as {a_list(rows.thing[:2])}. {start(why)}.", []
+    for r in m[~(many & (m.value == ""))].itertuples():
         yield "file", np.nan_to_num(r.sure), r.file, f"In {r.file}, “{r.column}” of {r.thing} is {f'“{r.value}”' if r.value else 'empty'}" + (f", and “{r.probably}” would fit better" if r.probably else "") + f". {start(r.why)}" + "." * (not r.why.endswith(".")), []
 
 

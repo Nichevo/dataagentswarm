@@ -159,6 +159,17 @@ def latest(own, c):
     return "" if int(re.search(r"\d+", c.words)[0]) == by.max() and rows.row[by.idxmax()] == c.more else f"the latest is {by.max():.0f} days late"
 
 
+def given_up(own, c):
+    """Rows that will probably never get their last date: they still have none, and say what the line says or have waited for a long time."""
+    file, _, to = c.number.rpartition(".")
+    rows = own.run.read("given_up").query("file == @file and to == @to")
+    first = min((k for k in own.columns[file] if own.kind[file, k] == "when"), key=lambda k: own.day(file, k).mean())
+    began, there = own.day(file, first), own.day(file, to)
+    at, long = rows.row.astype(int).to_numpy(), (own.today - began).dt.days > (there - began).dt.days.quantile(.95)
+    fine = [there[r.row] != there[r.row] and (long[r.row] if not r.word else str(own.text(file)[r.column].iloc[r.row]).strip() == r.word) for r in rows.astype({"row": int}).itertuples()]
+    return "" if len(set(at)) == len(rows) and all(fine) and c.words == f"{len(rows):,}" else f"it is {sum(fine)}"
+
+
 def before_and_after(own, c):
     """What came in each week since a date, and in the 8 weeks before."""
     now, was = (float(x.replace(",", "")) for x in re.findall(r"about ([\d.,]*\d)", c.words))
@@ -293,6 +304,6 @@ def believed(own, c):
     return "" if c.words.startswith("right" if way == "y" else "wrong") and tests.endswith(way * times) else "the memory says otherwise"
 
 
-ASKS = {"in the forecast": in_the_forecast, "is now": is_now, "ever": ever, "ever each": ever_each, "next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)), "runs out": runs_out, "first out": first_out, "late": late, "latest": latest,
+ASKS = {"in the forecast": in_the_forecast, "is now": is_now, "ever": ever, "ever each": ever_each, "next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)), "runs out": runs_out, "first out": first_out, "late": late, "latest": latest, "given up": given_up,
         "before and after": before_and_after, "forecast then": forecast_then, "took over": took_over, "believed": believed,
         "off one by one": off_by(False), "off together": off_by(True), **{f"count {k}": count for k in ("sum", "different", "open", "late")}, **{f"measure {k}": measure for k in ("m3", "kilos", "TEU")}}

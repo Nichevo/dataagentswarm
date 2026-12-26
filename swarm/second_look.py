@@ -53,8 +53,8 @@ class Own:
             comma = x.str.contains(r",\d{1,2}$|,\d{4,}$|^0,\d+$").sum() > x.str.contains(r"\.\d{1,2}$|\.\d{4,}$").sum()       # a comma before the decimals
             x = x.str.replace(".", "").str.replace(",", ".") if comma else x.str.replace(",", "")
             out = pd.to_numeric(x, errors="coerce")
-            tiny = raw.str.fullmatch(r"[+-]?\d+(\.\d+)?[eE][+-]?\d+")           # such as 9.5e-05
-            out = pd.to_numeric(raw, errors="coerce").where(tiny, out.where(~minus, -out))
+            tiny = raw.str.fullmatch(r"[+-]?\d+(\.\d+)?[eE][+-]?\d{1,3}")       # such as 9.5e-05
+            out = pd.to_numeric(raw.where(tiny), errors="coerce").where(tiny, out.where(~minus, -out))
             out, typed = pd.Series(out.to_numpy()[place]), pd.to_numeric(self.typed(file)[column], errors="coerce").reset_index(drop=True)
             return out if len(out) == len(typed) and out.notna().sum() >= READ * typed.notna().sum() else typed
         return self.once(("value", file, column), make)

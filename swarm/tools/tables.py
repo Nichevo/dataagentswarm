@@ -12,7 +12,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
-from .cells import labels
+from .cells import labels, to_numbers
 from .dates import DAY, ends, place_in
 from .folder import Folder, load, save, slug
 
@@ -105,8 +105,8 @@ class Run(Folder):
         if quick:
             return rows
         dates = [c for c in rows if kind[c] == "when" or kind[c] == "ahead" and rows[c].str.match(r"\d{4}-\d\d-\d\d").any()]
-        return pd.DataFrame({c: pd.to_datetime(rows[c], errors="coerce") if c in dates else labels(rows[c]) if kind[c] in ("thing", "named", "ignore")
-                             else pd.to_numeric(rows[c], errors="coerce") for c in rows})
+        return pd.DataFrame({c: pd.to_datetime(rows[c], errors="coerce") if c in dates else labels(rows[c]) if kind[c] in ("thing", "state", "named", "ignore")
+                             else to_numbers(rows[c]) for c in rows})
 
     def put(self, table):
         """Keeps the rows of a file, for everybody else."""

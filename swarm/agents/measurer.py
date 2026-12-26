@@ -18,6 +18,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from ..tools.cells import to_numbers
 from ..tools.dates import DAY
 
 LENGTHS = dict(mm=.001, cm=.01, dm=.1, m=1., inch=.0254, ft=.3048)
@@ -118,7 +119,7 @@ class Sizes:
 
     def __init__(self, run, t, found, item, sent, teu):
         rows, self.how = t.rows.set_index(item), []
-        number = lambda key: pd.to_numeric(rows[found[key]], errors="coerce").where(lambda x: x > 0)
+        number = lambda key: to_numbers(rows[found[key]]).where(lambda x: x > 0)
         said = lambda key, units: next((u for u in reversed(words(found[key])) if u in units), None)
         weight = number("weight") * WEIGHTS[said("weight", WEIGHTS) or "kg"] if "weight" in found else None
         if "volume" in found:

@@ -1,16 +1,19 @@
 """When will things arrive that are on their way? Not one date, but a range, for each way of shipping.
 
 A range comes from real shipments: those of the same kind that took longer than this one already has, and what happened lately says more than what happened a year ago. In one
-future, all shipments of a kind get their luck from the same time in the past, because when a port is busy, everything through it is late.
+future, all shipments get their luck from the same time in the past, because when a port is busy, everything through it is late. And everything takes a bit longer or shorter than
+it did, by as much as one month usually differs from those before it. Real parcels showed that this matters if you ask how many come in one week.
 
 More about it, such as how to find out by itself which columns decide how long things take, is in experiments/air-and-sea.
 """
 import numpy as np
+import pandas as pd
 
 LATELY = 91                                             # days
 SHARE = .5                                              # of the futures get their luck from lately, as a busy port stays busy for a while. The others get it from any time
 WIDER = 1.2                                             # two years hold only a few bad times, so the range is made wider, by a factor that was right for twelve practice importers
 LEAST = 8                                               # shipments of a kind. With fewer, all kinds are taken together
+MANY, START = 30, 3                                     # a month counts if so many arrived in it, and the first three do not, as only the quick ones had arrived by then
 SAME_TIME = .06                                         # how far apart in time, as a share of all shipments of a kind, luck still is the same
 
 
@@ -25,11 +28,12 @@ def arrivals(table, today, stages, by, many=200, seed=0):
 def draw(x, codes, rows, many, rng):
     """In how many days each of these rows reaches its last stage: rows x futures. `x` is rows x stages, in days from today, and what is not known yet is empty."""
     out, stages = np.zeros((len(rows), many)), x.shape[1]
+    luck, new = rng.random(many), rng.random(many) < SHARE                                  # the time in the past that each future gets its luck from
+    slower = np.exp(changes(x, codes) * rng.standard_normal(many))
     at = (~np.isnan(x[rows])).cumsum(axis=1).argmax(axis=1)                                 # the latest stage that each has reached
     for kind in np.unique(codes[rows]):
         mine = codes[rows] == kind
         like = codes == kind
-        luck, new = rng.random(many), rng.random(many) < SHARE                              # the time in the past that each future gets its luck from
         for reached in np.unique(at[mine]):
             these = np.flatnonzero(mine & (at == reached))
             so_far = -x[rows[these], reached]
@@ -49,8 +53,19 @@ def draw(x, codes, rows, many, rng):
                 else:
                     days = days + took[near(when, np.full(len(these), len(took)), rng)]
             middle = np.median(days, axis=1, keepdims=True)
-            out[these] = np.maximum(middle + (days - middle) * WIDER, 1)
+            out[these] = np.maximum((middle + (days - middle) * WIDER) * slower, 1)
     return out
+
+
+def changes(x, codes):
+    """How much a month usually differs from the three before it, in how long everything takes: about .1 if that is 10%. Months are by the day on which shipments arrived."""
+    took = x[:, -1] - x[:, 0]
+    done = ~np.isnan(took)
+    month, took = np.floor(x[done, -1] / 30).astype(int), pd.Series(took[done])
+    usual = (took / took.groupby(codes[done]).transform("median").clip(lower=1)).groupby(month).agg(["median", "size"])
+    months = np.log(usual["median"][usual["size"] >= MANY].clip(lower=.05).to_numpy())[START:]
+    apart = [months[i] - months[max(i - 3, 0):i].mean() for i in range(1, len(months))]
+    return float(np.sqrt(np.mean(np.square(apart)))) if len(apart) >= 3 else 0.
 
 
 def finished(x, like, step):

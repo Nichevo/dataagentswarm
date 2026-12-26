@@ -1,7 +1,7 @@
 """Timer: how long does it take?
 
 Reads   tables, columns, things, and every file with rows that start and end
-Writes  waits, waits_by_group, and when each open row is expected
+Writes  waits, waits_by_group, when each open row is expected, and which ones will probably never come
 Cares   about what is still open, and not only about what is already done
 
 It tries a few ways to tell when something will be done: the promised date, the usual time, and stage by stage, each also for every supplier, item or whatever is on the rows.
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from ..tools.dates import MONTH
-from ..tools.lasting import PROMISE, USUAL, ways
+from ..tools.lasting import PROMISE, USUAL, given_up, ways
 from ..tools.scores import pick, promise
 
 EARLIER = range(1, 11)                          # months back
@@ -20,7 +20,7 @@ MANY = 200                                      # groups
 
 
 def work(run):
-    waits, groups, ahead = [], [], []
+    waits, groups, ahead, gone = [], [], [], []
     had = {b.about: b.yours or b.says for b in run.read("beliefs").itertuples() if b.kind == "time" and b.yours != "no"}           # the way that had the job in earlier runs
     for name in run.names():
         t = run.table(name)
@@ -30,10 +30,13 @@ def work(run):
                 continue
             waits.append(choose(run, t, to, took, had.get(f"{name}.{to}")))
             groups += by_group(run, t, to, took)
-            ahead += still_open(run, t, to, waits[-1][3])
+            never = given_up(run, t, to)
+            ahead += still_open(run, t, to, waits[-1][3], never)
+            gone += [(name, to, row, *why) for row, why in never.items()]
     run.write("waits", waits)
     run.write("waits_by_group", groups)
     run.write("expected", ahead)
+    run.write("given_up", gone)
 
 
 def choose(run, t, to, took, had):
@@ -54,10 +57,11 @@ def choose(run, t, to, took, had):
     return t.name, t.stages()[0], to, way, float(took.dropna().tail(500).median()), late, promise(marks) if marks else np.nan, int(t.rows[to].isna().sum())
 
 
-def still_open(run, t, to, way):
+def still_open(run, t, to, way, never):
     """When each row that is not there yet should be, next to what was promised."""
     every = ways(run, t.name, to)
     left = np.maximum(every.get(way, every[USUAL])(run.today), 1)
+    left[t.rows.index.isin(list(never))] = np.nan
     rows, due = t.rows[~np.isnan(left)], next((c for c in t.columns("ahead") if PROMISE in every), None)
     things = [", ".join(map(str, x)) for x in rows[t.columns("thing")].astype(object).fillna("").to_numpy()]
     return list(zip([t.name] * len(rows), [to] * len(rows), rows.index, things, rows[t.stages()[0]], rows[due] if due else [pd.NaT] * len(rows), run.today + pd.to_timedelta(np.round(left[~np.isnan(left)]), unit="D")))

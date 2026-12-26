@@ -15,11 +15,12 @@ from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, place, start
 from .yours import OURS
 
-AT_TOP = dict(asked=5, focus=3, out=2, late=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
+AT_TOP = dict(asked=5, focus=3, out=2, late=1, gone=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
 TOP, ASK = 8, 3                                 # lines and questions
 TO_DO = dict(out="Look at these first, while there is still time to do something about it.", late="When you plan, count on the usual delay and not on the promised date.",
              change="Check that whatever it needs, and whatever depends on it, is ready for this.", group="Decide on the total where you can. For each single one, keep more in hand.",
-             new="If this is not right, answer the question about it in questions.csv with “no”.", news="There is nothing to do. If you know better, write it in the memory, in the column “yours”.", file="If it is a mistake, repair it in the file. Until then, everything goes on with what the file says, or with what the line says would fit better.")
+             gone="If they will not come any more, close them where your files are made. If they will, look at these first.",
+            new="If this is not right, answer the question about it in questions.csv with “no”.", news="There is nothing to do. If you know better, write it in the memory, in the column “yours”.", file="If it is a mistake, repair it in the file. Until then, everything goes on with what the file says, or with what the line says would fit better.")
 
 
 def work(run):
@@ -180,8 +181,8 @@ class Page:
         for b in self.run.read("memory").itertuples():
             if b.kind in words and b.yours != "no" and (b.yours or b.score >= .5):
                 says = b.yours or b.says
-                says = f"{named(says.split(': ')[1])} ({says.split(': ')[0]})" if b.kind == "link" else {"level": "level: a reading at one moment", "amount": "amount: it adds up over time", "ahead": "thing that is known in advance"}.get(says, says)
-                rows.append([start(words[b.kind].format(named(b.about), says)).replace("is an level", "is a level").replace("is an thing", "is a thing"), "yours" if b.yours else percent(b.score)])
+                says = f"{named(says.split(': ')[1])} ({says.split(': ')[0]})" if b.kind == "link" else {"level": "level: a reading at one moment", "amount": "amount: it adds up over time", "ahead": "thing that is known in advance", "state": "word for how far a row is, so nothing is split up by it"}.get(says, says)
+                rows.append([start(words[b.kind].format(named(b.about), says)).replace("is an level", "is a level").replace("is an thing", "is a thing").replace("is an word", "is a word"), "yours" if b.yours else percent(b.score)])
         return table(["", "Score"], rows) + "<p class=quiet>All of it is in memory.csv. Write what is right in the column “yours”, or “no” if a line is wrong.</p>" if rows else "", len(rows)
 
     def nothing(self):

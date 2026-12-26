@@ -50,7 +50,7 @@ def work(run):
 def now(run):
     """Everything that this run found out: kind, about, what it says, how far off it expects to be, and whether everything was looked at again."""
     for r in run.read("columns").itertuples():
-        if r.kind in ("amount", "level", "ahead") and r.sure == "yes":
+        if (r.kind in ("amount", "level", "ahead") and r.sure == "yes" or r.kind == "state"):
             yield "column", f"{r.file}.{r.column}", r.kind, np.nan, True
     for r in run.read("connections").itertuples():
         yield "link", r.number, f"{r.kind}: {r.other}", np.nan, True
