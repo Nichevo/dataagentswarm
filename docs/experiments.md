@@ -72,7 +72,7 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Is their advice any good? | The stock went the promised way 80 out of 80 times. Bad advice that was mixed in was turned down 116 of 116 times |
 | Do they catch mistakes in lists and files? | 310 of 320 mistakes in lists, and 575 of 580 damaged files |
 
-**From a sales forecast to what must be bought** ([forecast-to-materials](../experiments/forecast-to-materials)): 20 made-up companies with stores, a warehouse, production, recipes and suppliers, with every name hidden. This is not a part of version 1
+**From a sales forecast to what must be bought** ([forecast-to-materials](../experiments/forecast-to-materials)): 20 made-up companies with stores, a warehouse, production, recipes and suppliers, with every name hidden. These companies plan in many different ways. Version 1 works with one rule for all of them, see the network below
 
 | Question | Result |
 | --- | --- |
@@ -80,6 +80,23 @@ Then the brains got eight sales files that nobody here had looked at, and did ev
 | Is the range right? | It should hold what is really bought 80% of the time, and it held 86% |
 | Is it better than the company's own plan? | After half a year the plan was 10.7% off, and the middle of the range 5.4% |
 | Are they right when they say that a plan is too low or too high? | Yes, 93% of 310 times |
+
+**Things on their way, by air and by sea** ([air-and-sea](../experiments/air-and-sea)): twelve made-up importers. In version 1 this is the Shipper
+
+| Question | Result |
+| --- | --- |
+| When will something arrive? | 5.2 days off. The lead times in the company's own list were 8.3 days off |
+| Is the range right? | It should hold 80%, and it held 82% |
+| What to ship, and what to fly? | With learned lead times customers got 99.4% of what they wanted, with 1.1% flown. The company itself got 97.2%, with 2.7% flown |
+
+**A whole network** ([network](../experiments/network)): twelve made-up companies with 25 places in eight countries, and files with names that say nothing. In version 1 these are the Mapper, the Planner and the Splitter
+
+| Question | Result |
+| --- | --- |
+| Do they draw the right map? | 99.7% of the links were found, and none was made up. Every place and every recipe was right |
+| Do they know what every supplier has to send in half a year? | 23% off, against 79% if you repeat the last half year |
+| Is another split of the work really cheaper? | It was told to save 7.8%, and saved 7.2% a year later |
+| Do they know what it does to customers? | Yes, never more than one point off: if everything changes in a day, slowly, or if the largest plant stops |
 
 **Running the brains** ([running](../experiments/running)): on one PC with 4 cores
 

@@ -13,6 +13,8 @@ from made_up import as_known, business, put, whole
 
 from swarm.yours import OURS
 
+OTHERS = {"dashboard", "how-sure", "network", "to-buy"}          # the shops make things themselves, so there is a network
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -28,7 +30,7 @@ def main():
         links = lambda file: {(file.parent / to).resolve() for to in re.findall(r"href='([^'#]*)'", file.read_text(encoding="utf-8"))}
         run = whole(files, keep)
         families = {x for x in there() if x.startswith("family")}
-        check("without a setting there is a page for each family", len(families) > 1 and there() == families | {"dashboard", "how-sure"}, len(there()))
+        check("without a setting there is a page for each family", len(families) > 1 and there() == families | OTHERS, len(there()))
         check("every link leads to a page", all(to.exists() for f in [keep / "page.html", *(keep / "pages").glob("*.html")] for to in links(f)))
         check("the first page leads to all of them", {f.resolve() for f in (keep / "pages").glob("*.html")} <= links(keep / "page.html"))
         check("the first page is a small one", (keep / "page.html").stat().st_size < .3 * (run.folder / "page.html").stat().st_size)
@@ -40,7 +42,7 @@ def main():
         check("a person can choose the names that get a page", len([x for x in there() if x.startswith("store")]) > 1 and not [x for x in there() if x.startswith("family")], ", ".join(sorted(there())))
         check("a page of a person stays, and an old one of the swarm goes", "mine" in there() and "family-of-last-year" not in there())
         whole(files, keep, [("pages", "planet")])
-        check("a column that is not there is said, and then the swarm chooses", "“planet”" in (keep / "page.html").read_text(encoding="utf-8") and there() == families | {"dashboard", "how-sure", "mine"})
+        check("a column that is not there is said, and then the swarm chooses", "“planet”" in (keep / "page.html").read_text(encoding="utf-8") and there() == families | OTHERS | {"mine"})
         whole(files, keep, [("pages", "one file")])
         check("one file is one file", there() == {"mine"} and "id=boards" in (keep / "page.html").read_text(encoding="utf-8") and "pages/" not in (keep / "page.html").read_text(encoding="utf-8"))
     print(f"\n{sum(results)} of {len(results)} are fine")

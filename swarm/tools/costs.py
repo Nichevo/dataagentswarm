@@ -38,10 +38,13 @@ def cheapest(m, demand, limit, same_suppliers=False):
     """The cheapest split, worked out for all items, plants, suppliers and legs at once, because they share the machines of a plant (linear programming).
 
     A plant can make what it has made before, a supplier can send what it has a price for, and a leg can only be used if something went over it before. `limit` is what each place can
-    make in all weeks together. Returns links like those of the map, or None.
+    make in all weeks together. Returns links like those of the map, or None if there is no answer or no scipy.
     """
-    from scipy.optimize import linprog                                                      # only here, so that everything else works without it
-    from scipy.sparse import coo_matrix
+    try:
+        from scipy.optimize import linprog                                                  # only here, so that everything else works without it
+        from scipy.sparse import coo_matrix
+    except Exception:                                                                       # not only ImportError. A damaged one can stop with anything
+        return None
     cost, code = freight(m)
     price, make, makes = m.costs("price"), np.nan_to_num(m.costs("cost")), np.flatnonzero(m.made.any(axis=1))
     legs = {k: g.index.to_numpy() for k, g in m.ways.groupby(["from", "to"])}

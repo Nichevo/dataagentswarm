@@ -4,7 +4,7 @@ A swarm of small programs, called brains. They read a folder of data files, work
 
 Nobody tells them what the data is about, so they are not tied to any topic. Supply chain is one example. It is not built in.
 
-**Status: version 1 works on a folder of your own CSV files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. Advice on what to order, make or ship comes with version 2.
+**Status: version 1 works on a folder of your own CSV files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. If your files are about a supply chain, it also draws the network, and says what to buy and make, how sure that is, and what to do first. Deciding stays with you.
 
 ![Who passes what to whom](docs/images/parts.png)
 
@@ -30,18 +30,32 @@ This first page is a small one, with what to look at first. Tap a line for its c
 
 - **The dashboard**, with every number and every line about it.
 - **A page for each family**, or whatever other names your numbers have, such as each store or each ward. It holds nothing about the others, so you can give it to whoever needs it.
+- **The network** and **What to buy and make**, if your files are about a supply chain. See [below](#if-your-files-are-about-a-supply-chain).
 - **How sure is it?** How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.
 
 ![The dashboard for the same shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
 
 On the dashboard there is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
 
-To try it first, let it make up the files of a chain of shops. The other businesses are clinic, water, help desk, bike hire, farm, library and gym:
+To try it first, let it make up the files of a chain of shops. The other businesses are network, clinic, water, help desk, bike hire, farm, library and gym:
 
 ```
 python tests/made_up.py shops ../try
 python -m swarm ../try/shops ../try/swarm
 ```
+
+### If your files are about a supply chain
+
+Nobody has to say so. The swarm tries every way to read the files, and a supply chain is the only one in which the stock adds up: what came in, minus what went out, is what it changed by. It takes files with stock, with sales or production, and with what was sent, all of them with dates. Recipes, countries, freight, prices and costs are used if they are there. Then the first page begins with what to do first, and there are two more pages:
+
+![The network of a made-up company: suppliers, plants, warehouses and stores with lines between them, and next to it what one plant makes](docs/images/network.png)
+
+- **The network.** Who makes what, who sends what to whom, by sea, air, rail or road, and how long each way takes. Tap a place to see everything before and after it. If the files say what things cost, you can look at a cheaper split of the work, and see what customers would miss if a plant stood still for six weeks.
+- **What to buy and make.** For each thing: what is needed in nearly every future, what may be needed on top of that, and by when to decide. It is worked back from what customers should want, through the stock, what is on the way, recipes and lead times. The next half year is played 60 times, each time with other sales and other arrivals. That gives the range.
+
+![A table of materials to buy, each with a bar for what is surely needed and what may be needed, and a chart that adds it up from week to week](docs/images/to-buy.png)
+
+`python tests/made_up.py network ../try` makes up a company with 25 places in eight countries.
 
 ### What is in your private folder
 
@@ -101,7 +115,9 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | --- | --- |
 | Reading | Opener, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
-| Looking ahead | Judge, Forecaster, Adjuster |
+| Drawing the network | Mapper, Map checker |
+| Looking ahead | Judge, Forecaster, Adjuster, Shipper, Planner, Rehearser |
+| Advising | Splitter, Adviser |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
@@ -128,7 +144,7 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 | [Details](docs/details.md) | The reasons behind it, longer lists, and what could go wrong |
 | [Controls](docs/controls.md) | Who decides, what is checked at each gate, and what is written down |
 | [Competitions and lessons](docs/competitions.md) | How the brains do against the best forecasters, and what holds them back |
-| [What the experiments showed](docs/experiments.md) | The results of all the tests that came before version 1 |
+| [What the experiments showed](docs/experiments.md) | The results of all the tests that came before each part |
 | [Supply chain example](docs/supply-chain.md) | How much to order, make, ship and hold, and what lead time to plan with |
 
 ## What the tests of version 1 showed
@@ -142,6 +158,8 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
+| Does it understand a supply chain? | In twelve new made-up networks it found 99.7% of who sends what to whom, and made nothing up. What has to be bought in the next half year was 24% off, against 79% if you order the same again. The range that should hold 80% held 83%. When it gave a chance of 46% that something runs out, it ran out in 47% |
+| Is a cheaper split of the work really cheaper? | It said 8.2%, and a year later 7.3% was saved. It also said that customers would miss 3.5% if everything changes in a day, and they missed 3.4%. These networks were drawn at random, so a real company should expect to save less |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
@@ -163,6 +181,8 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
 | [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
+| [test_network.py](tests/test_network.py) | Networks that go on for a year after today: is the map right, is the plan right, and is a cheaper split really cheaper? |
+| [test_supply.py](tests/test_supply.py) | The pages about the network and what to buy, in a real browser, with a click on everything |
 | [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |
 | [speed.py](tests/speed.py) | How long a large folder takes |

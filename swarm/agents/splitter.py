@@ -6,7 +6,7 @@ Writes  splits: today's split and cheaper ones, what each saves, and what custom
         stops: what customers would miss if a plant stood still for six weeks
 Cares   about what a cheaper split does to customers. Everybody has to get used to it, and if one plant makes more, more is lost when it stops
 
-Each split is played before anybody changes anything: in a day, or slowly. It needs a file that says what sending, buying or making costs, and scipy.
+Each split is played before anybody changes anything: in a day, or slowly. It needs a file that says what sending, buying or making costs. Without scipy it only looks at today's split.
 """
 import numpy as np
 import pandas as pd

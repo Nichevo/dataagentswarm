@@ -81,11 +81,8 @@ def check():
         some = playing.play(m, 10, 8, closed=[(m.names.index("P"), 0, 9)])
         yield "a plant that stands still", not some.made.any() and some.missed.sum() > 0
         demand = np.where(m.sells.any(axis=1), 100., 0)
-        try:
-            new = costs.cheapest(m, demand, np.full(3, 1e6))
-        except ImportError:                     # without scipy nobody looks for a cheaper split
-            new = m.links
-        yield "what a split costs", same(costs.steady(m, demand, m.links)[0], 1500) and same(costs.steady(m, demand, new)[0], 1500)
+        new = costs.cheapest(m, demand, np.full(3, 1e6))
+        yield "what a split costs", same(costs.steady(m, demand, m.links)[0], 1500) and (new is None or same(costs.steady(m, demand, new)[0], 1500))                    # it is None without scipy
         rows, days = trips.arrivals(m.shipments, m.begin, m.stages, ["from", "to"], 20)
         yield "when things arrive", len(rows) == 3 and same(np.median(days, axis=1).max(), 7)
     yield "the steps to come", list(dates.dates_after(DAYS, 7, DAYS[-1] + pd.Timedelta(days=21))) == list(DAYS[-1] + pd.to_timedelta([7, 14], unit="D")) and dates.step_of(DAYS) == 7
