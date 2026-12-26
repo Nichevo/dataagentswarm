@@ -25,6 +25,7 @@ from swarm.runner import AGENTS                         # noqa: E402
 FAULTS = {"an error": "raise ValueError('broken')", "a crash": "import os; os._exit(3)", "hangs": "while True: pass"}
 SHARED = [*sorted((HERE / "swarm" / "tools").glob("*.py")), *sorted((HERE / "swarm" / "methods").glob("*.py"))]
 MINUTES = 1.                                            # for one run
+DIRECTED = "admissions"                                 # a person expects more of this number, so there is something to do for the Listener and the Adjuster
 
 
 def break_it(file, name, fault):
@@ -44,6 +45,8 @@ def run(code, files, keep, settings=()):
     keep.mkdir(parents=True, exist_ok=True)
     with open(keep / "settings.csv", "w", newline="") as f:
         csv.writer(f).writerows([("name", "value"), ("time limit in minutes", MINUTES), ("agents at once", 1), *settings])
+    with open(keep / "directions.csv", "w", newline="") as f:
+        csv.writer(f).writerows([("do", "number", "who", "value", "from", "until"), ("expect a change", DIRECTED, "", "+10%", "", "")])
     done = subprocess.run([sys.executable, "-W", "ignore", "-m", "swarm", str(files), str(keep)], cwd=code, capture_output=True, text=True, timeout=600)
     page = keep / "page.html"
     text = page.read_text(encoding="utf-8") if page.exists() else ""
@@ -77,7 +80,7 @@ def main():
     parser.add_argument("--tools", nargs="*", help="only these functions, or all of them")
     parser.add_argument("--seed", type=int, default=341)
     args = parser.parse_args()
-    begin = dict(Judge="begin", Forecaster="answer")
+    begin = dict(Judge="begin", Forecaster="answer", Adjuster="adjust")
     if args.tools is None:
         jobs = [(fault, f"swarm/agents/{a.lower().replace(' ', '_')}.py", a if fault == "switched off" else begin.get(a, "work")) for a in args.agents for fault in args.faults]
         jobs += [("an error", "swarm/page.py", "work"), ("an error", "swarm/agents/judge.py", "judge"), ("an error", "swarm/agents/forecaster.py", "offer")] if args.agents == AGENTS else []

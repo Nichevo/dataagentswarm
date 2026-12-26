@@ -41,6 +41,7 @@ python -m swarm ../try/shops ../try/swarm
 | --- | --- |
 | `page.html` | The dashboard, what stands out, what comes next, and how sure that is. Tap a line for its chart and numbers. It is one file that works without the internet, so you can also mail it. Everything on the dashboard is in it, for every store and item, so only give it to people who may see all of that |
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
+| `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
 | `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
 | `runs` | A folder for each run, with every table that the agents wrote. `report.txt` in it says how the run went, without a single name or value out of your files |
@@ -50,7 +51,25 @@ You can have all of these files open during a run. The swarm never waits for the
 
 ### Give it directions
 
-The swarm works things out by itself, so all of this is optional. It follows you in these ways today:
+The swarm works things out by itself, so all of this is optional.
+
+**Say it in a line.** `directions.csv` in your private folder is made by the first run, with an example of each kind. One line is one wish:
+
+| do | number | who | value | from | until | What happens |
+| --- | --- | --- | --- | --- | --- | --- |
+| focus on | | North | | | | The dashboard opens with it, and it gets lines of its own |
+| leave out | | store 7 | | | | It is taken out of everything |
+| stay quiet about | deliveries | | | | | No lines about it. The numbers stay on the dashboard |
+| expect a change | sales | snacks | +10% | 1 Dec 2026 | 31 Dec 2026 | The forecast goes up by that much |
+| keep a total | sales | North | 12000 | Jan 2027 | Mar 2027 | The forecast for those months adds up to it, shared out over stores and items |
+| sells like | sales | item 2001 | item 1001, 80% | 1 Feb 2027 | | Something new gets the forecast of something else, or a part of it |
+| replaces | sales | item 2002 | item 1002 | 1 Feb 2027 | | The old one ends, and the new one goes on where it was |
+| stops | sales | item 1003 | | 31 Jan 2027 | | Nothing after that day |
+| tell me when | stock | each item | below 20 | | | A line at the top if it gets there, now or in the forecast |
+
+Use the names in your own files. Everything but `do` can stay empty if it does not matter: no `who` is everything, and no dates is from now on. If a day can be read in two ways, the day comes before the month. After the run, the column `understood` next to your line says what the swarm made of it, and the page has a part called “Your directions”. A line that it cannot follow is never guessed: it says what is wrong, and often what you may have meant. It also says what the forecast was without your line. Numbers that follow another one go along, such as the stock with the sales.
+
+**Or in one of these other ways:**
 
 | You want to | Do this |
 | --- | --- |
@@ -64,7 +83,7 @@ The swarm works things out by itself, so all of this is optional. It follows you
 | Say what kind of column it is | `amount` (adds up), `level` (a reading) or `ahead` (known in advance) in the column `yours` of a line that starts with `column`. If the swarm was not sure there is no line yet, so add one with `kind`, `about` and `yours` |
 | Answer a question | The last column of `questions.csv` |
 
-What you change in the memory also holds in later runs. You cannot ask for something in words yet, such as “focus on these stores”, “keep this total” or “this new group sells like that one”.
+What you change in the memory, and your lines in `directions.csv`, also hold in later runs until you take them out.
 
 ### How it is put together
 
@@ -72,9 +91,9 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 
 | | |
 | --- | --- |
-| Reading | Opener, Linker, Reader, Guard, List checker, Join checker |
+| Reading | Opener, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
-| Looking ahead | Judge, Forecaster |
+| Looking ahead | Judge, Forecaster, Adjuster |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
@@ -111,9 +130,10 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 21 agents was made to stop with an error, to crash and to hang, and was switched off. 128 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 23 agents was made to stop with an error, to crash and to hang, and was switched off. 128 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 1,330 numbers for the made-up businesses agreed with sums in Python, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
+| Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
@@ -130,6 +150,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |
 | [test_weeks.py](tests/test_weeks.py) | Several weeks in a row: does it remember, and does it listen to a person? |
 | [test_directions.py](tests/test_directions.py) | Each way in which a person can give directions: is it followed? |
+| [test_wishes.py](tests/test_wishes.py) | Lines in `directions.csv`, also strange ones: is each followed, and does the forecast add up afterwards? |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |

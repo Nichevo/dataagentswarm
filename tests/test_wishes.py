@@ -112,7 +112,9 @@ def shops(seed):
         folder = Path(folder)
         files = put(known, folder / "files")
         plain = whole(files, folder / "plain", QUICK, NOW)
-        lines = [("focus on", "", f"{a}, S1"), ("leave out", "", "store S4"), ("stay quiet about", "production"), ("expect", "sales", a, "50%"), ("keep a total", "sales", "S2", "9000", "", "Aug 2026"), ("keep a total", "sales", b, "6,000", "", "31/08/2026"),
+        told = lambda run: [n.split(".")[0] for n in run.read("story").query("kind not in ['count', 'yours', 'asked', 'focus']").number]
+        hush = next((n for n in told(plain) if n != "sales"), "production")
+        lines = [("focus on", "", f"{a}, S1"), ("leave out", "", "store S4"), ("stay quiet about", hush), ("expect", "sales", a, "50%"), ("keep a total", "sales", "S2", "9000", "", "Aug 2026"), ("keep a total", "sales", b, "6,000", "", "31/08/2026"),
                  ("replaces", "sales", "2001", old, "1 Aug 2026"), ("tell me when", "stock", "each store", "below 5000")]
         write(folder / "keep", lines)
         run = whole(files, folder / "keep", QUICK, NOW)
@@ -123,14 +125,14 @@ def shops(seed):
         fine("the page begins with what to focus on", sorted(x for _, x in focus) == sorted([a, "S1"]) and (story.kind == "focus").any())
         fine("a store that is left out is nowhere", "S4" not in now.columns.get_level_values(0) and "S4" not in run.forecast("stock.on_hand").columns.get_level_values(0) and not story.text.str.contains("S4").any())
         fine("and is there without that line", "S4" in plain.forecast("sales.units").columns.get_level_values(0))
-        fine("no lines about what to be quiet about", not story[story.kind != "count"].number.str.startswith("production").any() and plain.read("story").query("kind != 'count'").number.str.startswith("production").any())
+        fine(f"no lines about what to be quiet about ({hush})", hush not in told(run) and hush in told(plain))
         until = (now.index + pd.Timedelta(days=7) - pd.Timestamp("2026-09-01")).days.to_numpy()
         share = np.clip(1 - until / 7, 0, 1)
         group = now.columns.get_level_values(1).astype(str).map(family)
         both = (sums(now, 0, "S2") @ share, now.loc[:, group == b].sum(axis=1).to_numpy() @ share)
         fine(f"two totals that overlap are both kept ({both[0]:,.0f} and {both[1]:,.0f})", abs(both[0] / 9000 - 1) < .002 and abs(both[1] / 6000 - 1) < .002)
         fine("what takes over goes on where the other one ends", sums(now, 1, old)[now.index >= "2026-08-03"].sum() == 0 < sums(now, 1, "2001")[now.index >= "2026-08-03"].sum() and sums(now, 1, "2001")[now.index < "2026-07-20"].sum() == 0)
-        stock, usual = run.forecast("stock.on_hand"), run.at(run.today)
+        stock = run.forecast("stock.on_hand")
         more = plain.forecast("stock.on_hand").loc[:, lambda x: x.columns.get_level_values(1).astype(str).isin(in_a) & (x.columns.get_level_values(0) == "S1")].sum(axis=1)
         less = stock.loc[:, stock.columns.get_level_values(1).astype(str).isin(in_a) & (stock.columns.get_level_values(0) == "S1")].sum(axis=1)
         fine(f"the stock goes along with the sales ({less.iloc[3]:,.0f} after four weeks, and not {more.iloc[3]:,.0f})", less.iloc[3] < more.iloc[3])
