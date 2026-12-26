@@ -125,7 +125,7 @@ def main():
         check("the first run has something to remember", link and len(method) > 1, f"{len(look(keep / NAME))} lines")
 
         def say(agent):
-            if agent == "Memory":
+            if "Memory" in agent:
                 type_in(keep / NAME, lambda lines: [r | (dict(yours="no") if r["about"] == method[0]["about"] and r["kind"] == "method" else {}) for r in lines if r["kind"] != "link" or (r["about"], r["says"]) != (link[0]["about"], link[0]["says"])], dates=True)
         hold([NAME, "questions.csv", "page.html"], ["settings.csv"])
         run = runner.run(files, keep, tell=say)

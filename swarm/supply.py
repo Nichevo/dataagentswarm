@@ -67,7 +67,7 @@ def network(run):
     place, names = {p: k for k, p in enumerate(places.place)}, sorted({*all_["item"], *recipes["into"], *recipes.part})
     item, out = {x: k for k, x in enumerate(names)}, {}
     stops = run.read("stops").fillna({"store": ""})
-    small = lambda x: float(f"{x:.4g}")
+    small = lambda x: float(f"{x:.7g}")                 # the page rounds it, and rounding twice can go the wrong way
     for how, cost, saves, day, slow in known:
         mine = all_[(all_.how == how) & all_["to"].isin(place)]
         moves = mine[mine["from"].isin(place)]
