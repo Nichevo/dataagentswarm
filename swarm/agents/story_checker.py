@@ -232,10 +232,15 @@ def off_by(together):
 
 # How many and how much. `more` holds how many years ago, and the date that is still empty for what is open
 
+def step(dates):
+    """How many days there usually are between two dates. A day without anything may not be in the file."""
+    return int(np.median(np.diff(dates[-50:]) / np.timedelta64(1, "D"))) if len(dates) > 1 else 1
+
+
 def back(own, dates, years):
     """The same weekday so many years ago, or the same month if there is one number for each month."""
     last = dates[-1]
-    then = last - pd.DateOffset(years=years) if len(dates) > 2 and (dates[-1] - dates[-2]).days >= 28 else last - pd.Timedelta(days=7 * round(years * 365.25 / 7))
+    then = last - pd.DateOffset(years=years) if len(dates) > 2 and step(dates) >= 28 else last - pd.Timedelta(days=7 * round(years * 365.25 / 7))
     return dates[np.abs(np.asarray(dates - then)).argmin()]
 
 
@@ -263,8 +268,8 @@ def around(own, file, column, years):
     if own.kind[file, column] == "level":
         return known & (day == back(own, pd.DatetimeIndex(day[known].unique()).sort_values(), years))
     dates = pd.DatetimeIndex(day[known].unique()).sort_values()
-    step = (dates[-1] - dates[-2]).days if len(dates) > 1 else 1
-    until = day + (pd.DateOffset(months=1) if 28 <= step <= 31 else pd.Timedelta(days=step))
+    long = step(dates)
+    until = day + (pd.DateOffset(months=1) if 28 <= long <= 31 else pd.Timedelta(days=long))
     known &= until - pd.Timedelta(days=1) <= own.today
     at = back(own, pd.DatetimeIndex(day[known].unique()).sort_values(), years)
     return known & (day > at - pd.Timedelta(days=28)) & (day <= at)
@@ -285,7 +290,7 @@ def measure(own, c):
     else:
         end = own.today - pd.Timedelta(days=364 * int(when))
         x = real[real.index <= end]
-        if not own.level(c.number) and (x.index[-1] - x.index[-2]).days + x.index[-1].toordinal() - 1 > end.toordinal():        # the last one is not over yet
+        if not own.level(c.number) and step(x.index) + x.index[-1].toordinal() - 1 > end.toordinal():        # the last one is not over yet
             x = x[:-1]
         x = x[x.index > x.index[-1] - days]
         x = x.ffill().iloc[-1] if own.level(c.number) else x.sum()

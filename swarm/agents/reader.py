@@ -76,10 +76,11 @@ def read(raws, clock, ahead):
             alone = len(tables) == 1 and not t.columns("when")
             t.kind[c] = "thing" if alone or any(same_things(names_in(t.rows[c]), other) for other in others) else "ignore"
     known = lambda some: [names_in(t.rows[c]) for t in some for c in t.columns("thing")]
-    for turn in range(3):                       # again, as codes found in one file help to find them in another
+    for turn in range(4):                       # again, as codes found in one file help to find them in another
         held = [(t, names_in(t.rows[c])) for t in tables for c in t.columns("thing")]
+        lists = [(t, names_in(t.rows[c])) for t in tables if turn == 2 and not t.columns("when") for c in t.columns("number") if whole(t.rows[c]) and t.rows[c].is_unique]
         for t in tables:
-            find_codes(t, [names for _, names in held], [names for o, names in held if o is not t], turn == 2)
+            find_codes(t, [names for _, names in held], [names for o, names in held if o is not t], [names for o, names in lists if o is not t], turn == 3)
     for t in tables:
         only_the_date(t)
         for c in t.columns("thing", "named"):
@@ -106,13 +107,14 @@ def read(raws, clock, ahead):
 
 # Things
 
-def find_codes(t, known, others, last):
+def find_codes(t, known, others, lists, last):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
     rows, when = t.rows, t.columns("when")
     numbers = sorted((c for c in t.columns("number") if whole(rows[c])), key=lambda c: rows[c].nunique())
     for c in numbers:
         values = names_in(rows[c])
-        if len(values) >= 5 and any(len(values & things) >= .8 * len(values) for things in known):
+        every = values in known or values in lists and not rows[c].is_unique            # a list that runs from 1 can also be numbered by row, so there it has to be all of them
+        if len(values) >= 5 and (every or any(len(values & things) >= .8 * len(values) for things in known)) and not (when and is_amount(t, c, every)):
             t.kind[c] = "thing"
     for c in t.columns("thing") if when else []:
         if rows[c].is_unique and not any(same_things(names_in(rows[c]), other) for other in others):
@@ -130,6 +132,22 @@ def find_codes(t, known, others, last):
         if whole(rows[c]) and rows[c].nunique() == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
             counts = when or rows[c].min() <= 1                                 # row and order numbers never repeat. In a list of things, a code may not either
             t.kind[c] = "thing" if not counts else "ignore" if last else t.kind[c]                  # stores can also run from 1, so first see if another file has them
+
+
+def is_amount(t, c, every):
+    """Is this an amount, although its values are codes of something too? If stores have the numbers 1 to 60, a week with 5 sales looks like store 5. `every` says that it has every code of a list.
+
+    In a file with one line for each date and thing, an amount is another one nearly every time, and most codes are not. Small amounts come up more often than large ones, while a code has no reason to.
+    And only by chance does an amount have exactly the codes of a list, from the first to the last.
+    """
+    others, value = [o for o in t.columns("when")[:1] + t.columns("thing") if o != c], t.rows[c]
+    often = value.value_counts()
+    small = len(often) >= 8 and often.index.to_series().corr(often, method="spearman") < -.8
+    if t.rows.duplicated(others).any():
+        return small and not every
+    same = t.rows.sort_values(others[0]).groupby(others[1:], observed=True)[c] if others[1:] else t.rows.sort_values(others[0])[[c]].groupby(lambda _: 0)[c]
+    another = float((same.diff().fillna(0) != 0).mean())
+    return another >= .5 and not every or small and another >= .05
 
 
 def only_the_date(t):

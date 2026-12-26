@@ -42,7 +42,11 @@ def one(job):
     name, seed = job
     rng, caught, missed = np.random.default_rng([seed, len(name)]), Counter(), []
     with tempfile.TemporaryDirectory() as folder:
-        run = whole(put(as_known(business(name, seed)[0]), Path(folder) / "files"), Path(folder) / "keep")
+        files = as_known(business(name, seed)[0])
+        if name == "farm":                      # something that is weighed and not counted drops by half, because that is told in another way
+            fed = files["fed"]
+            fed.loc[(fed.feed == fed.feed[0]) & (fed.when > fed.when.max() - pd.Timedelta(days=21)), "kilos"] /= 2
+        run = whole(put(files, Path(folder) / "files"), Path(folder) / "keep")
         story, claims, checked = run.read("story"), run.read("claims"), run.read("checked")
         wrong = checked[checked.fine.isin(["no", "first part"])].merge(story, on="line")
         own, lines = story_checker.Own(run), story.set_index("line")

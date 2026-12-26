@@ -44,13 +44,13 @@ Everything below is on made-up data, except for the competitions. Made-up data i
 
 | Competition | A simple method | First fair test | Latest, on the same weeks | The winner |
 | --- | --- | --- | --- | --- |
-| VN2, weekly orders | 4,334 | **3,633** | not played again | 3,763 |
-| M3, series of all kinds | 15.83 | **13.34** | not played again | 13.35 |
-| M4, series of all kinds | 14.00 | **12.37** | not played again | 11.76 |
+| VN2, weekly orders | 4,334 | **3,633** | 3,739 | 3,763 |
+| M3, series of all kinds | 15.83 | **13.34** | 12.67 | 13.35 |
+| M4, series of all kinds | 14.00 | **12.37** | 12.35 | 11.76 |
 | M5, daily sales of Walmart | 0.671 | **0.605** | 0.575 | 0.520 |
-| VN1, weekly sales of 15,000 products | 50.7% | **54.0%** | 46.9% | 46.4% |
+| VN1, weekly sales of 15,000 products | 50.7% | **54.0%** | 45.9% | 46.4% |
 
-In the first test a separate program did a part of the work for VN1, VN2 and M5. The latest results of VN1 and M5 are from the brains alone. Those weeks had been used by then, so the latest numbers are a hint and not a proof.
+In the first test a separate program did a part of the work for VN1, VN2 and M5. The latest results of VN1 and M5 are from the brains alone, and in VN2 they make the forecast. Those weeks had been used by then, so the latest numbers are a hint and not a proof.
 
 A number from above is harder to share out there than in made-up data. If the total of a region is right, each item in each shop is 8% to 39% off in six real files, and 32% to 134% if it is shared out evenly.
 

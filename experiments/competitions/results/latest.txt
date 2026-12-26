@@ -1,6 +1,6 @@
-The latest run of every set, on 25 December 2026: the brains alone, with the ready-made model, and with averages of methods and of runs.
+The latest run of every set, on 25 December 2026 (VN2 on 26 December): the brains alone, with the ready-made model, and with averages of methods and of runs.
 It is a second look at weeks that had been used before, so it is a hint and not a proof. The first fair test of the eight files is in eight-files.txt, and the one of
-eleven others in eleven-files.txt. VN2 was not played again.
+eleven others in eleven-files.txt.
 
 M3 and M4, sMAPE (python series.py). In the M4 without the ready-made model, because that one was trained on it
 
@@ -34,6 +34,41 @@ They chose: what all of them teach
 They chose: what all of them teach
 2023-10-02 the brains                         50.42%   miss  48.89   lean  -1.53
 2023-10-02 repeating the last week            68.82%   miss  54.41   lean -14.41
+
+VN2 (python vn2_swarm.py, then python files/vn2/vn2-inventory-competition/vn2_play.py vn2_swarm.py)
+
+The forecasts are from the brains, and the orders from the rule of vn2.py. The practice is on weeks before the competition, and the share of .7 was chosen there.
+
+cost of a week, the last 26 weeks before the competition, for each share of the futures   0.65: 852   0.7: 838   0.72: 839   0.75: 842   0.8: 866   0.83: 899
+cost of a week, the last 10 weeks before the competition, for each share of the futures   0.65: 593   0.7: 587   0.72: 588   0.75: 597   0.8: 624   0.83: 656
+The program of the first test, on the same weeks: 775 and 577
+
+On 2024-04-15 it picked: pattern of everything, with what comes back every year, with a vote on where it is heading, with what all of them teach
+On 2024-04-22 it picked: pattern of each group found in Store, with what comes back every year, with what all of them teach, with what a ready-made model says
+On 2024-04-29 it picked: pattern of everything, with what comes back every year, with what all of them teach, with what a ready-made model says
+On 2024-05-06 it picked: pattern of everything, with what comes back every year, with what a ready-made model says
+On 2024-05-13 it picked: what all of them teach
+
+Week  Date         Holding  Shortage      Cost
+   1  2024-04-15    158.6     222.0     380.6   setup
+   2  2024-04-22    204.2     329.0     533.2   setup
+   3  2024-04-29    212.2     540.0     752.2
+   4  2024-05-06    225.2     746.0     971.2
+   5  2024-05-13    218.8     359.0     577.8
+   6  2024-05-20    232.0     275.0     507.0
+   7  2024-05-27    245.4     211.0     456.4
+   8  2024-06-03    287.2     187.0     474.2
+
+Weeks 1 and 2 do not count, because the first order arrives in week 3
+
+The cost of weeks 3 to 8
+
+the brains with the rule of vn2.py            3,738.8
+the program of the first test                 3,633
+1st place of the competition                  3,763.2
+2nd place of the competition                  3,764.6
+3rd place of the competition                  3,791.6
+the benchmark of the organiser                4,334.0
 
 M5, the last month, WRMSSE, first the average and then each of the 12 levels (python m5.py brains 1941, for each shop, then python m5.py score 1941). The winner 0.520
 

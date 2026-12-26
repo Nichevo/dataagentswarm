@@ -4,7 +4,7 @@ In a competition everybody gets the same files, and the real numbers are only sh
 
 ## Where it stands now
 
-All 13 sets, by the name of their competition or file, on 25 December 2026. Lower is better. The picture is in [Competitions and lessons](../../docs/competitions.md).
+All 13 sets, by the name of their competition or file, on 26 December 2026. Lower is better. The picture is in [Competitions and lessons](../../docs/competitions.md).
 
 | | What | Scored on | Naive | First fair test | Latest | The best | What the best was | The latest next to the best |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ All 13 sets, by the name of their competition or file, on 25 December 2026. Lowe
 | **M4** | 85,500 series of all kinds | sMAPE | 14.00 | 12.37 | 12.35 | 11.76 | ES-RNN by Uber: smoothing with a neural network | 5% behind |
 | **M5** | daily sales of Walmart, 30,490 items | WRMSSE | 0.847 | 0.605 | 0.575 | 0.520 | The average of six LightGBM models | 11% behind |
 | **VN1** | weekly sales of 15,053 products | miss plus lean | 50.7% | 54.0% | 45.9% | 46.4% | Not told in full. Most of the top 20 used LightGBM and averages | 1% better |
-| **VN2** | weekly orders for 599 products | cost | 4,334 | 3,633 | not played again | 3,763 | One CatBoost model and an ordering rule | 3% better |
+| **VN2** | weekly orders for 599 products | cost | 4,334 | 3,633 | 3,739 | 3,763 | One CatBoost model and an ordering rule | 1% better |
 | **Rossmann** | 1,115 drug stores | share missed | 26.9% | 13.9% | 9.2% | 10.0% | TabPFN-TS, ready-made | 7% better |
 | **Favorita** | 54 supermarkets, 33 product groups | share missed | 25.2% | 16.4% | 14.7% | 13.8% | Chronos-2, ready-made | 6% behind |
 | **Recruit** | visitors of 817 restaurants | share missed | 48.3% | 37.1% | 36.1% | 35.4% | Lingjiang2.0, ready-made | 2% behind |
@@ -25,7 +25,8 @@ All 13 sets, by the name of their competition or file, on 25 December 2026. Lowe
 - **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so they are a hint and not a proof. The proof is [below](#eleven-files-that-nobody-had-looked-at). [Every run](results/latest.txt).
 - **What “naive” is.** Repeating the last season for the last eight: the same day of the week before, or the same week of the year before. For M3 and M4 it is Naive2, for M5 and VN1 the last week again and again. For VN2 it is the benchmark of the organiser, which is not naive.
 - **What “the best” is.** For the M and VN competitions it is the winner. For the other eight it is the best of 30 published methods in [fev-bench](https://arxiv.org/abs/2509.26468), which has other days and another score than the competitions on Kaggle that most of these files come from. All eight are ready-made models: trained in advance on huge numbers of other series.
-- **All of it is now played by the brains alone**, except VN2. The first time, M5 and VN1 each had a program of their own.
+- **All the forecasts are now made by the brains alone.** The first time, M5, VN1 and VN2 each had a program of their own.
+- **VN2 needs a rule for orders as well**, and the brains only plan orders if the files say who sends what to whom. So [vn2_swarm.py](vn2_swarm.py) gives them the sales each week as a person would, takes the forecast of the method that they pick, and orders with the rule of `vn2.py`: enough in 70% of the futures. That share is from the weeks before the competition. The program of the first test is still 3% cheaper, and on the weeks before the competition it was 2 to 8% cheaper.
 - **VN1 was a kind stretch.** On four earlier stretches the brains were 50.7% off on average, and before the newest changes 50.9%. So the newest step, from 46.9% to 45.9%, was mostly luck with the stretch.
 - **The M4 was played without the ready-made model**, because that one was [trained on it](https://huggingface.co/amazon/chronos-3-tiny/blob/main/TRAINING_DATA.md). The other sets are not on that list, and the makers took every series of fev-bench out.
 
@@ -246,6 +247,8 @@ python vn1.py score
 
 python vn2.py
 python files/vn2/vn2-inventory-competition/vn2_play.py vn2.py
+python vn2_swarm.py                    # the same with the forecasts of the brains
+python files/vn2/vn2-inventory-competition/vn2_play.py vn2_swarm.py
 
 python m5.py model 1941
 python m5.py brains 1941 CA_1        # and the nine other shops
@@ -262,6 +265,7 @@ python from_above.py                   # all six files, about eight minutes
 | `learning.py` | One model for all series: what it can see, what it learns from, and what it says. For VN1 and VN2 |
 | `vn1.py` | Five models, averaged, and put right with a forecast of each client and the total. And the brains alone |
 | `vn2.py` | Three models and the benchmark, averaged. Then 400 futures for each product, drawn from what came of forecasts like this one, and the smallest order that is enough in 72% of them |
+| `vn2_swarm.py` | The same rule with the forecasts of version 1, which gets three files every week and picks its method by itself |
 | `m5.py` | One model for all products, the brains, and the average of both |
 | `series.py` | The brains on the short series of the M3 and M4 |
 | `stores.py` | The brains on nineteen public files, next to the published results. Each stretch is in [results](results) |
