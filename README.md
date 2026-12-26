@@ -24,7 +24,7 @@ python -m swarm FILES KEEP
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
 
-![The first page for a made-up chain of shops: five lines that stand out, links to the dashboard and to how sure it is, and a table with a page for each family of items](docs/images/start.png)
+![The first page for a made-up chain of shops: what to do first, what stands out, links to the dashboard, to the network, to what to buy and to how sure it is, and a table with a page for each family of items](docs/images/start.png)
 
 This first page is a small one, with what to look at first. Tap a line for its chart and numbers. The rest is a click away, in the folder `pages` next to it:
 
@@ -154,16 +154,16 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 23 agents was made to stop with an error, to crash and to hang, and was switched off. 131 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 30 agents was made to stop with an error, to crash and to hang, and was switched off. 160 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
-| Does it understand a supply chain? | In twelve new made-up networks it found 99.7% of who sends what to whom, and made nothing up. What has to be bought in the next half year was 24% off, against 79% if you order the same again. The range that should hold 80% held 83%. When it gave a chance of 46% that something runs out, it ran out in 47% |
-| Is a cheaper split of the work really cheaper? | It said 8.2%, and a year later 7.3% was saved. It also said that customers would miss 3.5% if everything changes in a day, and they missed 3.4%. These networks were drawn at random, so a real company should expect to save less |
+| Does it understand a supply chain? | In twenty new made-up networks it found 99.7% of who sends what to whom, and made nothing up. What has to be bought in the next half year was 24% off, against 87% if you order the same again. The range that should hold 80% held 82%. When it gave a chance of 45% that something runs out, it ran out in 48% |
+| Is a cheaper split of the work really cheaper? | On twelve of those networks it said 8.2%, and a year later 7.3% was saved. It also said that customers would miss 3.5% if everything changes in a day, and they missed 3.4%. These networks were drawn at random, so a real company should expect to save less |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2.5 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
+| How long does it take? | For 500 items in 20 stores with three years of days, 2.3 minutes the first time and 1 minute after that. That is on a PC with 4 cores, and the largest agent took 2.5 GB of memory |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
 

@@ -83,7 +83,7 @@ def network(run):
     today = out[known[0][0]]
     legs = legs[legs["from"].isin(place) & legs.to.isin(place)]
     order = in_order(list(places.role), today["links"])
-    return dict(places=[[UNNAMED.get(r.place, r.place), r.about, r.role] for r in places.itertuples()], order=order, items=names, splits=out,
+    return dict(places=[[UNNAMED.get(r.place, r.place), "" if r.about in r.place else r.about, r.role] for r in places.itertuples()], order=order, items=names, splits=out,
                 recipe=[[item[a], item[b], small(x)] for a, b, x in zip(recipes["into"], recipes.part, recipes.much)],
                 ways=list(dict.fromkeys([*legs.by, *(l[4] for l in today["links"])])),
                 legs=[[place[a], place[b], r.by, *(int(np.ceil(x)) for x in (r.low, r.days, r.high)), None if np.isnan(r.freight) else round(r.freight, 2)] for r, a, b in zip(legs.itertuples(), legs["from"], legs.to)])

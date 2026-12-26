@@ -44,7 +44,7 @@ class Names:
 
     def place(self, x):
         x_ = x if any(c.isalpha() for c in x) or not self.of["place"] else one_of(self.of["place"], x)
-        return f"{x_} in {self.about[x]}" if self.about.get(x) else x_
+        return f"{x_} in {self.about[x]}" if self.about.get(x) and self.about[x] not in x else x_
 
 
 def run_out(run, name):

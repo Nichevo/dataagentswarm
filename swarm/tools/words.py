@@ -20,10 +20,14 @@ def plural(word):
     return word if word.endswith("s") else word[:-1] + "ies" if word.endswith("y") and word[-2:-1] not in "aeiou" else word + "s"
 
 
+LITTLE = ("by", "to", "from", "via", "at", "in", "out", "for", "with")                       # columns with such a name do not say what is in them
+
+
 def one_of(column, value):
-    """ "item 1001", but "family 1" and not "family family 1"."""
+    """ "item 1001", but "family 1" and not "family family 1", and "sea" and not "by sea"."""
     column = re.split(r" of ", column.replace("_", " "))[0]
-    return str(value) if str(value).lower().startswith(column.lower()) else f"{column} {value}"
+    says = str(value).lower()
+    return str(value) if says.startswith(column.lower()) or column.lower() in (*LITTLE, *says.split()) else f"{column} {value}"
 
 
 def place(by, group):
