@@ -60,6 +60,24 @@ HOLDS = {
     "waits": "file from to method typical# late# off# open#",
     "expected": "file to row things started@ promised@ expected@",
     "waits_by_group": "file to column group typical# before# many#",
+    # Mapper. The first one says which file and column is what, and the others are the map
+    "reading": "what file column",
+    "places": "place role items#",
+    "links": "item from to share# by",
+    "ways": "from to by share# many# low# days# high# freight#",
+    "recipes": "into part much#",
+    # Map checker, Shipper, Rehearser, Planner
+    "gaps": "item place week@ pieces# share#",
+    "map_checked": "place adds_up# weeks#",
+    "arrivals": "item from to by pieces# ordered@ low@ middle@ high@",
+    "rehearsed": "day@ weeks# off# repeat_off# holds# links#",
+    "plan": "what item from to by low# middle# high# before# soon_low# soon# soon_high# fast#",
+    "plan_weeks": "what item from to week@ low# middle# high#",
+    "short": "item place chance# week@ pieces# stock# coming#",
+    # Splitter
+    "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
+    "split_links": "how item from to share# by pieces#",
+    "stops": "how plant store missed# after# pieces#",
     # Memory, Examiner. The first one is how it was at the start of this run, with whatever a person changed, and `memory` how it is at the end
     "beliefs": "kind about says expects# score# tests since@ checked@ yours",
     "examined": "kind about says held note",
