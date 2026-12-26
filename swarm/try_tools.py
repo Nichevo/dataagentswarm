@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .tools import cells, dates, lasting, nests, packed, scores, season, sums, wanted, words
+from .tools import cells, costs, dates, lasting, nests, packed, playing, scores, season, sums, trips, wanted, words
+from .tools.network import Map
 from .tools.tables import Number, Run, Table
 
 DAYS = pd.date_range("2024-01-01", periods=140, freq="7D")
@@ -34,6 +35,28 @@ def cells_of(rows, *things):
     return rows.assign(**{c: cells.labels(rows[c]) for c in things})
 
 
+def network(folder):
+    """A store that sells 10 F a week, a plant that makes it out of 2 R, and a supplier. Every week is the same, so the next one is too."""
+    run, week, end = Run(folder), len(DAYS), DAYS[-1] + pd.Timedelta(days=6)
+    run.write("about", [("today", f"{end:%Y-%m-%d}"), ("days ahead", "28")])
+    many = lambda rows, name: pd.concat([pd.DataFrame(dict(week=DAYS, item=i, place=p) | {name: float(x)}) for i, p, x in rows], ignore_index=True)
+    way = lambda i, a, b, days, x, paid: pd.DataFrame(dict(ordered=DAYS, came=(DAYS + pd.Timedelta(days=days)).where(DAYS + pd.Timedelta(days=days) <= end), item=i, source=a, place=b, pieces=float(x), paid=float(x * paid)))
+    series = lambda name, rows, value: Table(name, cells_of(many(rows, value), "item", "place"), {"week": "when", "item": "thing", "place": "thing", value: "level" if name == "stock" else "amount"}, "series", 7.)
+    prices = pd.DataFrame(dict(item=["R", "F"], place=["S", "P"], price=[3., np.nan], cost=[np.nan, 5.]))
+    tables = [series("stock", [("F", "T", 40), ("F", "P", 30), ("R", "P", 60)], "units"), series("sales", [("F", "T", 10)], "sold"), series("made", [("F", "P", 10)], "out"),
+              Table("moves", cells_of(pd.concat([way("R", "S", "P", 14, 20, 1), way("F", "P", "T", 7, 10, 2)], ignore_index=True), "item", "source", "place"),
+                    dict(ordered="when", came="when", item="thing", source="thing", place="thing", pieces="amount", paid="amount"), "events"),
+              Table("prices", cells_of(prices, "item", "place"), dict(item="thing", place="thing", price="amount", cost="amount"), "facts")]
+    for t in tables:
+        run.put(t)
+    run.describe(tables)
+    run.write("recipes", [("F", "R", 2)])
+    column = {"item column": "item", "from": "source", "to": "place", "pieces": "pieces", "freight": "paid", "leaves": "stage 0", "lag": "1"}
+    run.write("reading", [("item", "", "item"), ("place", "", "place"), ("moves", "moves", ""), *((k, "moves", c) for k, c in column.items()), ("stock", "stock", "units"), ("sold", "sales", "sold"), ("made", "made", "out"),
+                          *((f"{what}{c and ' '}{c}", "prices", c or what) for what in ("price", "cost") for c in ("", "item", "place"))])
+    return Run(folder)
+
+
 def check():
     same = lambda a, b: np.allclose(np.asarray(a, float), np.asarray(b, float), atol=1e-6)
     with tempfile.TemporaryDirectory() as folder:
@@ -45,11 +68,31 @@ def check():
         yield "the groups in a list", list(run.groups(n)["family"]) == ["x", "x", "y"]
         yield "orders in each week", same(run.history(Number("orders", "", "ordered", (), True)).sum(), 60)
         yield "what a run writes, it reads", list(run.read("tables").file) == ["sales", "list", "orders"]
+        yield "who belongs to a group", list(run.belongs(n, "family", "x", y.columns)) == [True, True, False]
         yield "how long something takes", same(run.table("orders").rows.pipe(lambda r: (r.came - r.ordered).dt.days), 10) and lasting.USUAL in lasting.ways(run, "orders", "came")
+    with tempfile.TemporaryDirectory() as folder:
+        m = Map(network(Path(folder)))
+        at = lambda x: [float(x[m.at([i], [p])[0]]) for i, p in (("F", "T"), ("F", "P"), ("R", "P"))]
+        yield "who sends what to whom", m.role == dict(S="supplier", P="plant", T="store") and same(m.links.share, [1, 1]) and same(m.ways.days, [7, 14]) and same(at(m.keeps), [6, 4, 6])
+        f = playing.play(m, 10, 8)
+        low, middle, high = playing.ranges(f.sent.sum(axis=2))
+        yield "the weeks to come", same(middle, [100, 200]) and same(f.made.sum(axis=2)[:, m.at(["F"], ["P"])], 100) and not f.missed.any() and same(low, high)
+        yield "another split", same(playing.play(m, 10, 4, links=m.links.copy()).sent.sum(axis=2), [[100, 200]] * 4)
+        some = playing.play(m, 10, 8, closed=[(m.names.index("P"), 0, 9)])
+        yield "a plant that stands still", not some.made.any() and some.missed.sum() > 0
+        demand = np.where(m.sells.any(axis=1), 100., 0)
+        try:
+            new = costs.cheapest(m, demand, np.full(3, 1e6))
+        except ImportError:                     # without scipy nobody looks for a cheaper split
+            new = m.links
+        yield "what a split costs", same(costs.steady(m, demand, m.links)[0], 1500) and same(costs.steady(m, demand, new)[0], 1500)
+        rows, days = trips.arrivals(m.shipments, m.begin, m.stages, ["from", "to"], 20)
+        yield "when things arrive", len(rows) == 3 and same(np.median(days, axis=1).max(), 7)
     yield "the steps to come", list(dates.dates_after(DAYS, 7, DAYS[-1] + pd.Timedelta(days=21))) == list(DAYS[-1] + pd.to_timedelta([7, 14], unit="D")) and dates.step_of(DAYS) == 7
     days = pd.Series(1., pd.date_range(DAYS[0], periods=24)).drop(DAYS[0] + pd.Timedelta(days=15))
     yield "days in weeks", list(dates.in_weeks(days, days.index[-1], "sum")) == [7, 6, 7] and dates.in_weeks(days, days.index[-1], "mean").index[0] == DAYS[0] + pd.Timedelta(days=3)
     yield "numbers and dates in text", cells.read_column(pd.Series(["1,5", "2,25", "3,0", "4,75"] * 5))[0] == "number" and cells.read_column(pd.Series(["2024-01-31", "2024-02-01"] * 9))[0] == "when"
+    yield "a part of the steps", same(dates.share_within(DAYS[:4], 7, DAYS[1], DAYS[2] + pd.Timedelta(days=3)), [0, 1, 4 / 7, 0])
     a = pd.DataFrame(dict(a=[10., 10], b=[30., 30]), DAYS[:2])
     yield "how far off", same(scores.mark(a * 1.1, a, False, 7)[:3], (.1, .1, 2 * .1 / 2.1)) and scores.pick(dict(x=[(.1, 0)], y=[(.05, 0)])) == "y"
     wave = pd.DataFrame(100 + 30 * np.sin(2 * np.pi * DAYS.dayofyear.to_numpy() / 365.25), DAYS)

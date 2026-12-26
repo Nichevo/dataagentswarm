@@ -282,6 +282,15 @@ def files(world, play, now=None, hide=True, rng=None):
     return hidden, code
 
 
+def spoken(world, play):
+    """The same files with names that a person can read, such as “Gala store 2”. The brains cannot read them, so for them it is all the same."""
+    out, code = files(world, play, hide=False)
+    role = np.repeat(["supplier", "plant", "warehouse", "store"], [len(x) for x in (world.suppliers, world.plants, world.warehouses, world.stores)])
+    first = pd.Series([f"{COUNTRIES[c]} {r}" for c, r in zip(world.country, role)])
+    called = dict(zip(code, first.where(~first.duplicated(keep=False), first + " " + (first.groupby(first).cumcount() + 1).astype(str))))
+    return {name: t.assign(**{c: t[c].map(called) for c in ("from", "to", "place") if c in t}) for name, t in out.items()}
+
+
 if __name__ == "__main__":
     import time
     for seed in (1, 2, 3):

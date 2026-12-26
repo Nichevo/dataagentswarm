@@ -119,9 +119,11 @@ def other_splits(seed, code, m):
 
 
 def one(job):
-    seed, all_, splits = job
+    seed, all_, splits, unsaid = job
     w = World(seed)
     table, code = files(w, until_today(w))
+    if unsaid:
+        table = {name: t.drop(columns=[c for c in t if t[c].isin(["sea", "air"]).any()]) for name, t in table.items()}
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         run = whole(put(table, folder / "files"), folder / "keep") if all_ else work(start(put(table, folder / "files"), folder / "keep"), *BEFORE)
@@ -140,9 +142,10 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4])
     parser.add_argument("--whole", action="store_true")
     parser.add_argument("--splits", action="store_true", help="also live for a year with each split, about a minute more")
+    parser.add_argument("--unsaid", action="store_true", help="no column says whether something went by sea or by air")
     a = parser.parse_args()
     with ProcessPoolExecutor(1 if a.whole else 4) as pool:
-        both_ = list(pool.map(one, [(s, a.whole, a.splits) for s in a.seeds]))
+        both_ = list(pool.map(one, [(s, a.whole, a.splits, a.unsaid) for s in a.seeds]))
     r = pd.DataFrame([x for x, _ in both_])
     print(r.round(3).to_string(index=False))
     x = r.mean()

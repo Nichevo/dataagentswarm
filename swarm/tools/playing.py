@@ -13,8 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from . import trips
 from .network import BACK
-from .trips import Trips
 
 LOW, HIGH = .1, .9                              # the range holds eight of ten futures
 LEVEL = 13                                      # weeks of sales from which the level of the forecast comes
@@ -141,8 +141,7 @@ def hurries(m):
 def arrivals(m, many, seed=0):
     """What is on its way, and in how many weeks it can be used: shipments x futures."""
     recent = m.shipments[m.shipments.ordered >= m.begin - pd.Timedelta(weeks=60)]
-    trips = Trips(recent[["from", "to", "by", *m.stages]], m.begin, stages=m.stages, by=["from", "to", "by"])
-    rows, days, _ = trips.arrivals(many, seed)
+    rows, days = trips.arrivals(recent, m.begin, m.stages, ["from", "to", "by"], many, seed)
     return recent.iloc[rows], np.floor(days / 7).astype(int) + m.lag, days
 
 

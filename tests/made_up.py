@@ -71,5 +71,12 @@ def whole(files, keep, settings=(), now=None):
 
 
 if __name__ == "__main__":                              # python tests/made_up.py shops FOLDER
-    where = put(as_known(business(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 else 1)[0]), Path(sys.argv[2]) / sys.argv[1])
+    name, folder, seed = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    if name == "network":                               # suppliers in many countries, plants, warehouses and stores
+        sys.path.insert(0, str(HERE / "experiments" / "network"))
+        from world import World, spoken, until_today
+        files = spoken(World(seed), until_today(World(seed)))
+    else:
+        files = as_known(business(name, seed)[0])
+    where = put(files, Path(folder) / name)
     print(f"The files of a made-up business are in {where}")
