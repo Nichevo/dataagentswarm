@@ -598,7 +598,7 @@ Short history is harder. With six months of it, the average miss went from 9.9% 
 
 ## How it does against the best forecasters
 
-Made-up data is tidier than real data. So the brains also played five forecasting competitions and nineteen public files with real numbers. This is where they stand in 13 of them on 25 December 2026, and the other eleven come after that.
+Made-up data is tidier than real data. So the brains also played five forecasting competitions and nineteen public files with real numbers. This is where they stand in 13 of them on 26 December 2026, and the other eleven come after that.
 
 ![Better than the best or within 1% in 6 of 13, 2 to 8% behind in 5, further behind in 2](images/competitions.png)
 

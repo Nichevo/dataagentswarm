@@ -178,6 +178,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_weeks.py](tests/test_weeks.py) | Several weeks in a row: does it remember, and does it listen to a person? |
 | [test_directions.py](tests/test_directions.py) | Each way in which a person can give directions: is it followed? |
 | [test_wishes.py](tests/test_wishes.py) | Lines in `directions.csv`, also strange ones: is each followed, and does the forecast add up afterwards? |
+| [test_codes.py](tests/test_codes.py) | Whole numbers that could be a code or an amount: stores numbered from 0, and 5 pieces sold |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
 | [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |

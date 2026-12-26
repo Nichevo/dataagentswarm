@@ -81,13 +81,15 @@ def jumped(run, n, told):
         y = y.groupby((run.today - y.index).days // 7).sum()[::-1].pipe(lambda x: x.set_axis(run.today - pd.to_timedelta(7 * x.index.to_numpy() + 6, unit="D")))
     if len(y) < LONGEST + 2 * LAST or (y.to_numpy() < 0).any() or not y.to_numpy().any():
         return []
+    unit = 1
     if (y.to_numpy() % 1).any():                # it is measured and not counted, so luck does not depend on the unit
-        y = y / y.to_numpy()[y.to_numpy() > 0].mean() * 100
+        unit = y.to_numpy()[y.to_numpy() > 0].mean() / 100
+        y = y / unit
     labels = {way: pd.Series(g, run.wide(n).columns).reindex(y.columns).fillna("").to_numpy(str) for way, g in run.groups(n).items()}
     labels["|".join(n.things)] = np.array([", ".join(map(str, c)) if isinstance(c, tuple) else str(c) for c in y.columns])
     labels = {way: g for way, g in labels.items() if len(np.unique(g)) <= 2000} | {"": np.full(y.shape[1], "everything")}
     before = [(r.by, r.group, r.since, r.size_) for r in told.rename(columns=dict(size="size_")).itertuples()]
-    return [("jumped", str(n), way, who, was, now, size, first, why(run, n, mine, first, size, who) if fresh else "told") for way, who, first, size, mine, was, now, fresh in moved(y, labels, before)]
+    return [("jumped", str(n), way, who, was * unit, now * unit, size, first, why(run, n, mine, first, size, who) if fresh else "told") for way, who, first, size, mine, was, now, fresh in moved(y, labels, before)]
 
 
 def why(run, n, mine, first, size, who):

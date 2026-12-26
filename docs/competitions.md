@@ -8,7 +8,7 @@ The brains are better than the best or within 1% of it in 6 of the 13, and 2 to 
 
 ![Better than the best or within 1% in 6 of 13, 2 to 8% behind in 5, further behind in 2](images/competitions.png)
 
-*Every competition and public file so far, on 25 December 2026. For M3, M4, M5, VN1 and VN2 the best is the winner. For the others it is the best of 30 published methods.*
+*Every competition and public file so far, on 26 December 2026. For M3, M4, M5, VN1 and VN2 the best is the winner. For the others it is the best of 30 published methods.*
 
 |  | Naive | First fair test | Latest | The best | What the best was |
 | --- | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ The brains are better than the best or within 1% of it in 6 of the 13, and 2 to 
 | **M4** | 14.00 | 12.37 | 12.35 | 11.76 | ES-RNN by Uber: smoothing with a neural network |
 | **M5** | 0.847 | 0.605 | 0.575 | 0.520 | The average of six LightGBM models |
 | **VN1** | 50.7% | 54.0% | 45.9% | 46.4% | Not told in full. Most of the top 20 used LightGBM and averages |
-| **VN2** | 4,334 | 3,633 | not played again | 3,763 | One CatBoost model and an ordering rule |
+| **VN2** | 4,334 | 3,633 | 3,739 | 3,763 | One CatBoost model and an ordering rule |
 | **Rossmann**, drug stores | 26.9% | 13.9% | 9.2% | 10.0% | TabPFN-TS, ready-made |
 | **Favorita**, supermarkets | 25.2% | 16.4% | 14.7% | 13.8% | Chronos-2, ready-made |
 | **Recruit**, restaurants | 48.3% | 37.1% | 36.1% | 35.4% | Lingjiang2.0, ready-made |
@@ -28,6 +28,7 @@ The brains are better than the best or within 1% of it in 6 of the 13, and 2 to 
 
 - **The first fair test is the one that counts.** The latest results are on the same weeks. Mistakes that the first test had shown were repaired in between, so the latest numbers are a hint and not a proof.
 - **VN1 was a kind stretch.** The 45.9% would have won, and the winner had 46.4%. But on four earlier stretches the brains were 50.7% off on average, and before the newest changes 50.9%. So the newest step, from 46.9% to 45.9%, was mostly luck with the stretch.
+- **VN2 needs a rule for orders as well.** In the first test a separate program did everything. Now the brains make the forecast, and choose their method again before each of the six orders. A separate rule turns the forecast into orders: each one has to be large enough in 70 of 100 possible futures. That cost 3,739, a little less than the winner. The program made for this competition is still 3% cheaper, and on the weeks before the competition it was 2 to 8% cheaper.
 - **What “the best” is.** For the M and VN competitions it is the winner. For the other eight it is the best of 30 methods in [a public test](https://arxiv.org/abs/2509.26468) with other days, and not the winner on Kaggle, where most of these files come from. All eight are ready-made models, which have learned from huge numbers of other series in advance.
 - **What “naive” is.** Repeating the last season: the same day of the week before, or the same week of the year before. For M5 and VN1 it is the last week again and again. For VN2 it is the benchmark of the organiser.
 - **How it is scored.** Lower is better everywhere. M3 and M4 use an average percentage error, M5 a scaled error over 12 levels, VN1 the error plus the lean, and VN2 the cost of too much and too little stock. For the other eight it is the share that was missed: all errors together, as a part of all sales.
@@ -85,7 +86,7 @@ These are the results of the first fair test, with what was built until 24 Decem
 | **M5** | error on all levels, from item to total | 0.671 | 0.642 | 0.605 | 0.520 |
 | **VN1** | miss plus lean | 50.7% | 65.0% | 54.0% | 46.4% |
 
-There is a difference between the competitions that you should know. In M3 and M4 the brains did everything by themselves. For M5, VN1 and VN2 I built a separate program for each competition, with a new model that learns from all products at once. In M5 its forecast is averaged with the one of the brains. In the latest results at the top, the brains play M5 and VN1 by themselves too.
+There is a difference between the competitions that you should know. In M3 and M4 the brains did everything by themselves. For M5, VN1 and VN2 I built a separate program for each competition, with a new model that learns from all products at once. In M5 its forecast is averaged with the one of the brains. In the latest results at the top, the brains play M5 and VN1 by themselves too, and for VN2 they make the forecasts.
 
 **Why VN1 went wrong.** The brains came out behind a method that only repeats the last week. The forecasts for the products were as good as those of the winners. My last step changed them, so that they would add up to a separate forecast of the total. That had helped in three of four practice stretches, but this time the total was 8% too high. Without that step the result would have been 46.4%, as good as the winner. I only know that afterwards, so it does not count. On 25 December the brains played VN1 again by themselves. They did not pick that step, and came to 46.9%. With the ready-made model it is 45.9%.
 
