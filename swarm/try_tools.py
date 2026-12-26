@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .tools import cells, dates, lasting, nests, scores, season, sums, wanted, words
+from .tools import cells, dates, lasting, nests, packed, scores, season, sums, wanted, words
 from .tools.tables import Number, Run, Table
 
 DAYS = pd.date_range("2024-01-01", periods=140, freq="7D")
@@ -58,6 +58,11 @@ def check():
     yield "what fits inside what", nests.nests(dict(store=np.array(list("abcdef")), region=np.array(list("xxxyyy"))))["store"] == ["region"]
     was = pd.DataFrame(dict(a=[5.] * 9 + [0]), DAYS[:10])
     yield "what was wanted", same(wanted.wanted(was, was == 0).iloc[-1], 5)
+    way = dict(key="item", column="item", names=["A", "B", "C"], own=True)
+    board = dict(ways=[way, dict(key="family", column="family", names=["x", "y"], own=False)], codes=packed.squeeze(np.array([[0, 1, 2], [0, 0, 1]], np.int32)),
+                 values=packed.squeeze(np.arange(6, dtype=np.float32).reshape(3, 2)), things=3, miss={"": {"everything": .1}, "family": {"x": .2, "y": .3}, "item": {"A": .4, "B": .5, "C": .6}}, out={"1": "2026-01-01"})
+    x = packed.part(board, "family", "x")
+    yield "the numbers of one family", same(packed.opened(x)[0], [[0, 1], [2, 3]]) and x["ways"] == [way | dict(names=["A", "B"])] and x["miss"][""] == {"x": .2} and x["miss"]["item"] == {"A": .4, "B": .5} and x["out"] == {"1": "2026-01-01"}
     yield "words", words.change(.094) == "about 9% higher" and words.named("stock.on_hand") == "stock (on hand)" and words.amount(1234.5) == "1,234" and words.period(7) == "in 4 weeks" and words.days(1) == "1 day" and words.date(DAYS[0]) == "1 Jan 2024"
     yield "names", words.place("store|item", "S1, A") == "item A in store S1" and words.kinds(("store", "item")) == "pairs of store and item" and words.a_list("abcde") == "a, b, c and 2 more" and words.percent(.123) == "12%"
 

@@ -24,9 +24,17 @@ python -m swarm FILES KEEP
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
 
-![The page for a made-up chain of shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
+![The first page for a made-up chain of shops: five lines that stand out, links to the dashboard and to how sure it is, and a table with a page for each family of items](docs/images/start.png)
 
-The top of the page is a dashboard. There is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
+This first page is a small one, with what to look at first. Tap a line for its chart and numbers. The rest is a click away, in the folder `pages` next to it:
+
+- **The dashboard**, with every number and every line about it.
+- **A page for each family**, or whatever other names your numbers have, such as each store or each ward. It holds nothing about the others, so you can give it to whoever needs it.
+- **How sure is it?** How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.
+
+![The dashboard for the same shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
+
+On the dashboard there is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
 
 To try it first, let it make up the files of a chain of shops. The other businesses are clinic, water, help desk, bike hire, farm, library and gym:
 
@@ -39,12 +47,12 @@ python -m swarm ../try/shops ../try/swarm
 
 | | |
 | --- | --- |
-| `page.html` | The dashboard, what stands out, what comes next, and how sure that is. Tap a line for its chart and numbers. It is one file that works without the internet, so you can also mail it. Everything on the dashboard is in it, for every store and item, so only give it to people who may see all of that |
+| `page.html`, `pages` | The first page, and the pages that it leads to. They work without the internet. The dashboard holds every number for every store and item, so only give it to people who may see all of that |
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
 | `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
-| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
-| `runs` | A folder for each run, with every table that the agents wrote. `report.txt` in it says how the run went, without a single name or value out of your files |
+| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
+| `runs` | A folder for each run, with every table that the agents wrote. The `page.html` in it holds everything in one file, so that is the one to mail. `report.txt` in it says how the run went, without a single name or value out of your files |
 | `last-seen`, `good-tools` | For the swarm itself |
 
 You can have all of these files open during a run. The swarm never waits for them and never writes over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`, the page says so, and the next run puts the two together. What you type during a run counts from the next run on.
@@ -130,9 +138,9 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 23 agents was made to stop with an error, to crash and to hang, and was switched off. 128 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 23 agents was made to stop with an error, to crash and to hang, and was switched off. 131 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
-| Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 1,330 numbers for the made-up businesses agreed with sums in Python, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
+| Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 173 of 177 were stopped or put right. Of 96 normal weeks, 2 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing |
@@ -153,6 +161,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_wishes.py](tests/test_wishes.py) | Lines in `directions.csv`, also strange ones: is each followed, and does the forecast add up afterwards? |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
+| [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
 | [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |

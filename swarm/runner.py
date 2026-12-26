@@ -17,7 +17,8 @@ AFTER = [["Slicer", "Tracker", "Measurer"], ["Memory"], ["Storyteller", "Dashboa
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
-SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks"}
+SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks",
+            "pages": "separate"}
 
 
 def number(text, otherwise):
@@ -42,7 +43,7 @@ def run(files, keep, now=None, tell=print, at_once=None):
     folder.mkdir(parents=True)
     with open(folder / "about.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"]), ("copy to", set_["copy to"])])
+                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"]), ("copy to", set_["copy to"]), ("pages", set_["pages"])])
     for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
         if lines := yours.take(keep, mine, said):
             yours.save(folder / theirs, mine, lines)
@@ -70,16 +71,16 @@ def run(files, keep, now=None, tell=print, at_once=None):
         yours.heard(keep, asked, heard(folder), said)
         report(folder, team, off, warnings())   # so that the page can say what went wrong
         team.do([Job("page", limit=300)])
+        if (folder / "page.html").exists():
+            team.do([Job("pages", limit=300)])
+            if team.record[-1].how != "done":
+                tell("The separate pages could not be made, so page.html holds everything.")
     finally:
         team.close()
     if not (folder / "page.html").exists():
         last_resort.page(folder, files, report(folder, team, off, warnings()))
-    for name in ("page.html", "page-new.html"):
-        try:
-            yours.copy(folder / "page.html", keep / name)
-            break
-        except OSError:
-            tell(f"{name} is open in another program.")
+    for name in yours.show(folder, keep):
+        tell(f"{name} is open in another program, so it was not replaced.")
     safety.tidy(keep)
     try:
         safety.copy(keep, set_["copy to"], now)

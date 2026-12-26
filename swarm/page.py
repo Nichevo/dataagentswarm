@@ -12,6 +12,7 @@ import pandas as pd
 from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
 from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, place, start
+from .yours import OURS
 
 AT_TOP = dict(asked=5, focus=3, out=2, late=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
 TOP, ASK = 8, 3                                 # lines and questions
@@ -21,8 +22,7 @@ TO_DO = dict(out="Look at these first, while there is still time to do something
 
 
 def work(run):
-    page = Page(run)
-    (run.folder / "page.html").write_text(page.make(), encoding="utf-8")
+    (run.folder / "page.html").write_text(Page(run).make(), encoding="utf-8")
 
 
 def table(head, rows, words=(0,)):
@@ -188,38 +188,62 @@ class Page:
             return "What went wrong is at the bottom of this page."
         return "Nothing important has changed." if len(self.chosen) else "There is no number in your files with enough dates to say what comes next. It takes at least 8."
 
-    def make(self):
-        run, story = self.run, self.part(self.story)
-        story = story if isinstance(story, pd.DataFrame) else run.read("story")[:0]
-        told, seen, top, rest = story[story.told == "yes"], Counter(), [], []
+    # Putting it together
+
+    def sort(self):
+        """The lines of the story: those for the top, the others that are new, and those that a person has seen before."""
+        story = self.part(self.story)
+        self.told = story = story if isinstance(story, pd.DataFrame) else self.run.read("story")[:0]
+        old, seen, top, rest = story[story.told == "yes"], Counter(), [], []
         for line in story[((story.told != "yes") | story.kind.isin(["asked", "focus"])) & ~story.kind.isin(["count", "yours"])].itertuples():
             (top if seen[line.kind] < AT_TOP.get(line.kind, 1) and len(top) < TOP else rest).append(line)
             seen[line.kind] += line in top
-        old = list(told[~told.kind.isin(["count", "yours", "asked", "focus"])].itertuples())
-        beliefs, many = self.part(self.beliefs) or ("", 0)
-        claims = run.read("claims")
-        wrong = getattr(self, "wrong", story[:0])
-        first, questions, many_, forecasts = self.lines(top), self.part(self.questions) + self.part(self.directions, story), self.part(self.how_many, story), self.part(self.forecasts)
-        rest, old = (fold(f"{len(some)} {one if len(some) == 1 else more}", self.lines(some)) if some else "" for some, one, more in (
+        return top, rest, list(old[~old.kind.isin(["count", "yours", "asked", "focus"])].itertuples())
+
+    def folded(self, rest, old):
+        return "".join(fold(f"{len(some)} {one if len(some) == 1 else more}", self.lines(some)) if some else "" for some, one, more in (
             (rest, "more thing that stands out", "more things that stand out"), (old, "thing you were told last time and that is still true", "things you were told last time and that are still true")))
-        boards = self.part(self.boards) or []
-        problems = [*run.read("problems").what, *(f"{start(named(n))} is not on the dashboard, because the Dashboard checker does not agree with it: {why}." for n, why in getattr(self, "off", [])),
-                    *([f"{self.failed} parts of this page could not be made."] if self.failed else [])]
+
+    def unsure(self, first):
+        """The lines at the top, with a warning if nobody checked them, and a sentence if there are none."""
+        return ("<p>Nobody checked these lines, because the Story checker did not finish.</p>" if getattr(self, "unchecked", False) else "") + (first or f"<p>{escape(self.nothing())}</p>")
+
+    def upto(self):
+        return f"Made from the files up to {date(self.run.today)}." if self.run.about("today") else "The files could not be read, so there is nothing to tell this time."
+
+    def problems(self):
+        return [*self.run.read("problems").what, *(f"{start(named(n))} is not on the dashboard, because the Dashboard checker does not agree with it: {why}." for n, why in getattr(self, "off", [])),
+                *([f"{self.failed} parts of this page could not be made."] if self.failed else [])]
+
+    def trust(self, boards):
+        """How sure all of it is, in parts: (name, what is in it)."""
+        wrong, claims, (beliefs, many) = getattr(self, "wrong", self.told[:0]), self.run.read("claims"), self.part(self.beliefs) or ("", 0)
         check = "<p>A separate checker worked out every number in these lines again from your files, with its own sums. Only the forecasts themselves cannot be in the files.</p>" + \
             "".join(f"<p>{escape(w.text)}<br><span class=quiet>The checker: {escape(str(w.why))}.{' A simpler line took its place.' if w.instead else ' Left out.'}</span></p>" for w in wrong.itertuples()) + \
             (f"<p>Another checker did the same for the {len(boards)} numbers on the dashboard: in total, and for some names of each kind.</p>" if boards and not self.nobody else "")
-        upto = f"Made from the files up to {date(run.today)}." if run.about("today") else "The files could not be read, so there is nothing to tell this time."
-        lines = ("<p>Nobody checked these lines, because the Story checker did not finish.</p>" if getattr(self, "unchecked", False) else "") + (first or f"<p>{escape(self.nothing())}</p>")
-        if boards:
-            nobody = "<p>Nobody checked the numbers on the dashboard, because the Dashboard checker did not finish.</p>" if self.nobody else ""
-            body = f"""<h1>How it is going</h1><p class=quiet>{upto} Tap a card for a closer look. The filters work on the cards, the chart, the table and the lines.</p>{nobody}<div id=dashboard></div>
-<div class=columns><section><h2>What stands out</h2><p class=quiet id=about hidden></p>{lines}{rest}{old}{questions}</section><section class=closer id=closer></section><section id=whole>{many_}</section></div><div class=text><h2>If you want more</h2>"""
-        else:
-            body = f"""<h1>What stands out</h1><p class=quiet>{upto}{' Tap a line to see what is behind it.' if first else ''}</p>{lines}{questions}{many_}<div><h2>If you want more</h2>{rest}{old}"""
-        body += f"""{fold('How far off the forecasts usually are', forecasts)}{fold(f'What the swarm believes, and how sure it is ({many} lines)', beliefs)}
-{fold(f'How this page was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {"line was" if len(wrong) == 1 else "lines were"} changed or left out', check) if len(claims) and not self.unchecked else ''}
-{fold(f'What went wrong in this run ({len(problems)})', ''.join(f'<p>{escape(p)}</p>' for p in problems)) if problems else ''}</div>"""
+        checked = f"How all of this was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {'line was' if len(wrong) == 1 else 'lines were'} changed or left out"
+        forecasts, problems = self.part(self.forecasts), self.problems()
+        return [("How far off the forecasts usually are", forecasts), (f"What the swarm believes, and how sure it is ({many} lines)", beliefs), (checked, check if len(claims) and not self.unchecked else ""),
+                (f"What went wrong in this run ({len(problems)})", "".join(f"<p>{escape(p)}</p>" for p in problems))]
+
+    def dashboard(self, title, lines, whole="", above=""):
+        nobody = "<p>Nobody checked the numbers on the dashboard, because the Dashboard checker did not finish.</p>" if self.nobody else ""
+        return f"""<h1>{escape(title)}</h1><p class=quiet>{self.upto()} Tap a card for a closer look. The filters work on the cards, the chart, the table and the lines.</p>{nobody}{above}<div id=dashboard></div>
+<div class=columns><section><h2>What stands out</h2><p class=quiet id=about hidden></p>{lines}</section><section class=closer id=closer></section><section id=whole>{whole}</section></div>"""
+
+    def document(self, title, body, boards=(), focus=()):
+        """A whole file that needs no other one."""
         inside = lambda x: json.dumps(x).replace("<", "\\u003c")
-        style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script><script type=application/json id=focus>{inside(self.part(self.focus, boards) or [])}</script>") if boards else (STYLE, SCRIPT, "")
-        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{'How it is going' if boards else 'What stands out'}</title><style>{style}</style></head>" + \
+        style, script, more = (STYLE + DASHBOARD_STYLE, SCRIPT + DASHBOARD_SCRIPT, f"<script type=application/json id=boards>{inside(boards)}</script><script type=application/json id=focus>{inside(focus)}</script>") if boards else (STYLE, SCRIPT, "")
+        return f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8>{OURS}<meta name=viewport content='width=device-width,initial-scale=1'><title>{escape(title)}</title><style>{style}</style></head>" + \
             f"<body><main{' class=wide' if boards else ''}>{body}</main><script type=application/json id=data>{inside(self.charts)}</script>{more}<script>{script}</script></body></html>"
+
+    def make(self):
+        """Everything in one file."""
+        top, rest, old = self.sort()
+        first, asked, whole, more = self.lines(top), self.part(self.questions) + self.part(self.directions, self.told), self.part(self.how_many, self.told), self.folded(rest, old)
+        boards = self.part(self.boards) or []
+        focus, trust, lines = self.part(self.focus, boards) or [], "".join(fold(*x) for x in self.trust(boards)), self.unsure(first)
+        if boards:
+            return self.document("How it is going", self.dashboard("How it is going", lines + more + asked, whole) + f"<div class=text><h2>If you want more</h2>{trust}</div>", boards, focus)
+        return self.document("What stands out", f"<h1>What stands out</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first else ''}</p>{lines}{asked}{whole}<div><h2>If you want more</h2>{more}{trust}</div>")

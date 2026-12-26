@@ -83,7 +83,7 @@ def main():
     begin = dict(Judge="begin", Forecaster="answer", Adjuster="adjust")
     if args.tools is None:
         jobs = [(fault, f"swarm/agents/{a.lower().replace(' ', '_')}.py", a if fault == "switched off" else begin.get(a, "work")) for a in args.agents for fault in args.faults]
-        jobs += [("an error", "swarm/page.py", "work"), ("an error", "swarm/agents/judge.py", "judge"), ("an error", "swarm/agents/forecaster.py", "offer")] if args.agents == AGENTS else []
+        jobs += [("an error", "swarm/page.py", "work"), ("an error", "swarm/pages.py", "work"), ("an error", "swarm/agents/judge.py", "judge"), ("an error", "swarm/agents/forecaster.py", "offer")] if args.agents == AGENTS else []
     else:
         jobs = [(what, str(f.relative_to(HERE)), n.name) for f in SHARED for n in ast.parse(f.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef) and (not args.tools or n.name in args.tools)
                 for what in ("broken, with an earlier version", "broken, and there is none")]
@@ -96,7 +96,7 @@ def main():
             results = [r for r in pool.map(lambda job: one(job, files, folder / "keep" / "good-tools"), jobs) if r[1]]
     bad = 0
     for (what, where, name), r in results:
-        fine = r["code"] == 0 and r["page"] != "none" and (r["says"] or what.startswith("broken") and r["told"] >= .9 * usual["told"])
+        fine = r["code"] == 0 and r["page"] != "none" and (r["says"] or (what.startswith("broken") or where.endswith("pages.py")) and r["told"] >= .9 * usual["told"])          # without the separate pages everything is in one file
         bad += not fine
         print(f"{'fine' if fine else 'BAD ':5}{Path(where).stem + '.' + name:32}{what:32}{r['page']:7}{r['told']:4} lines   {'; '.join(r['problems'])[:150]}{r['error'] if not fine else ''}")
     print(f"\n{len(results) - bad} of {len(results)} runs ended with a page that says what went wrong, or that was as good as without the fault")

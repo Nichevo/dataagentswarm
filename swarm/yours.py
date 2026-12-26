@@ -14,6 +14,7 @@ WAIT = 3                                        # seconds to wait for a file tha
 COLUMNS = {"memory.csv": ["kind", "about", "says", "expects", "score", "tests", "since", "checked", "yours"], "removed.csv": ["kind", "about", "says"], "questions.csv": ["about", "question", "answer"]}
 TYPED = {"memory.csv": "yours", "questions.csv": "answer"}
 ASKED = ["do", "number", "who", "value", "from", "until"]                               # what a person types in directions.csv. Behind it the swarm writes what it understood
+OURS = "<meta name=generator content=dataagentswarm>"                                   # so that the swarm takes away no page but its own
 EXAMPLE = "example: "
 EXAMPLES = [("focus on", "", "North", "", "", ""), ("leave out", "", "store 7", "", "", ""), ("stay quiet about", "deliveries", "", "", "", ""), ("expect a change", "sales", "snacks", "+10%", "1 Dec 2026", "31 Dec 2026"),
             ("keep a total", "sales", "North", "12000", "Jan 2027", "Mar 2027"), ("sells like", "sales", "item 2001", "item 1001, 80%", "1 Feb 2027", ""), ("replaces", "sales", "item 2002", "item 1002", "1 Feb 2027", ""),
@@ -62,6 +63,37 @@ def copy(file, to):
     part = to.with_name(to.name + ".part")
     shutil.copyfile(file, part)
     patiently(os.replace, part, to)
+
+
+def show(folder, keep):
+    """Puts the newest pages where a person opens them, and takes away those of the last run that are not there any more. Returns the names of those that could not be replaced."""
+    new, old, left = folder / "pages", keep / "pages", []
+    start = folder / "start.html"
+    apart = start.exists()                      # the last one that is made, so then the others are there too
+    if apart:
+        old.mkdir(exist_ok=True)
+        for file in new.glob("*.html"):
+            try:
+                copy(file, old / file.name)
+            except OSError:
+                left.append(file.name)
+    for file in old.glob("*.html"):
+        if not (apart and (new / file.name).exists()) and OURS in file.read_text(encoding="utf-8", errors="replace")[:300]:
+            try:
+                file.unlink()
+            except OSError:
+                left.append(file.name)
+    for name in ("page.html", "page-new.html"):
+        try:
+            copy(start if apart else folder / "page.html", keep / name)
+            if name == "page.html":
+                (keep / "page-new.html").unlink(missing_ok=True)
+            break
+        except OSError:
+            left.append(name)
+    shutil.rmtree(new, ignore_errors=True)      # an older run keeps everything in one file
+    start.unlink(missing_ok=True)
+    return left
 
 
 def save(file, name, lines):
