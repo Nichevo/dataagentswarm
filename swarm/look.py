@@ -30,7 +30,8 @@ const short=v=>Math.abs(v)>=1e6?+(v/1e6).toPrecision(3)+'M':Math.abs(v)>=1e4?+(v
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 function draw(box,d=data[box.dataset.chart]){                      // `ago`, the same dates a year before, is only there on the dashboard
   const W=box.clientWidth,H=190,L=46,R=10,T=10,B=24;if(!W)return;box.textContent='';
-  const all=[...d.real,...d.ahead],t=all.map(p=>Date.parse(p[0])),high=Math.max(...d.real.map(p=>p[1]),...d.ahead.map(p=>p[1]*(1+d.miss)),...(d.ago||[]).map(p=>p[1]),1e-9),ten=10**Math.floor(Math.log10(high)),step=[.2,.5,1,2,5].map(k=>k*ten).find(k=>high/k<=4.2),top=high*1.05;
+  const [down,up]=(d.off||[0,0]).map(k=>k*d.ahead.reduce((s,p)=>s+Math.abs(p[1]),0)/(d.ahead.length||1));      // the range is as wide in each step
+  const all=[...d.real,...d.ahead],t=all.map(p=>Date.parse(p[0])),high=Math.max(...d.real.map(p=>p[1]),...d.ahead.map(p=>p[1]+up),...(d.ago||[]).map(p=>p[1]),1e-9),ten=10**Math.floor(Math.log10(high)),step=[.2,.5,1,2,5].map(k=>k*ten).find(k=>high/k<=4.2),top=high*1.05;
   const x=v=>L+(v-t[0])/(t[t.length-1]-t[0]||1)*(W-L-R),y=v=>H-B-Math.max(v,0)/top*(H-T-B);
   const s=add(box,'svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':d.title});
   const path=(ps,f)=>ps.map((p,i)=>(i?'L':'M')+x(Date.parse(p[0])).toFixed(1)+' '+y(f(p[1])).toFixed(1)).join('');
@@ -40,7 +41,7 @@ function draw(box,d=data[box.dataset.chart]){                      // `ago`, the
   years.forEach((q,i)=>{if(x(+q)>L-1&&x(+q)<W-60||i==0)add(s,'text',{x:Math.max(x(+q),L),y:H-6},q.toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}))});
   if(d.ago&&d.ago.length)add(s,'path',{d:path(d.ago,v=>v),fill:'none',stroke:'var(--ago)','stroke-width':2,'stroke-linejoin':'round'});
   if(d.ahead.length){const last=d.real[d.real.length-1],f=[last,...d.ahead];
-    add(s,'path',{d:path(f,(v)=>v*(1+(v==last[1]?0:d.miss)))+path([...f].reverse(),(v)=>v*(1-(v==last[1]?0:d.miss))).replace('M','L')+'Z',fill:'var(--wash)'});
+    add(s,'path',{d:path(f.map((p,i)=>[p[0],p[1]+(i&&up)]),v=>v)+path(f.map((p,i)=>[p[0],p[1]-(i&&down)]).reverse(),v=>v).replace('M','L')+'Z',fill:'var(--wash)'});
     add(s,'path',{d:path(f,v=>v),fill:'none',stroke:'var(--blue)','stroke-width':2,'stroke-dasharray':'5 4'})}
   add(s,'path',{d:path(d.real,v=>v),fill:'none',stroke:'var(--blue)','stroke-width':2,'stroke-linejoin':'round'});
   const line=add(s,'line',{y1:T,y2:H-B,stroke:'var(--quiet)',visibility:'hidden'}),dot=add(s,'circle',{r:4,fill:'var(--blue)',stroke:'var(--card)','stroke-width':2,visibility:'hidden'});

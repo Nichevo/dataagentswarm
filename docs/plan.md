@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes show most of the thirty agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes show most of the 31 agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -316,6 +316,16 @@ To see it, run the example in [experiments/drp](../experiments/drp), open the pa
 **What the totals say.** Single products are hard to forecast, and the total of a department in a shop is much easier. So a model of its own can forecast the totals of each day, and the products are then put right so that they add up to it. This has to win on earlier weeks like any other method, because a total that is wrong pulls everything along.
 
 **A forecast that you already have.** If there is a forecast in your files, it takes part in the same test. The brains can use it as it is, put its lean right, or make their own. In 20 made-up companies the forecast in the files was 21% off, and 13% after it was put right. Their own was 15% off.
+
+### How sure is a forecast, and what could still change it?
+
+Every chart has a shaded area around the forecast, and about 8 out of 10 weeks should end up in it. To find it, the brains add up a group first, on each of the earlier days that they try anyway, and see how far off that total was. What goes wrong everywhere at the same time, such as a warm week, makes the range of a whole shop wider. What cancels out does not.
+
+**Does it hold?** In 16 made-up businesses that were new to the brains, 83% of the weeks ended up in the shaded area. A range as wide as the average miss would have held 38%.
+
+**What another plan could change.** If your files say in advance when there are promotions, or anything like them, the brains make the same forecast again: once without them, and once with as many as in the busiest four weeks so far. How much something matters is not the same as what it does right now. Promotions can matter a lot in a month that has none. In 9 made-up businesses, where the truth is known, all 18 answers were right within 2.3 points. It says what the brains expect, and is no proof that one thing causes the other.
+
+**Where these two ideas come from.** The first is in a study about [HCFM](https://arxiv.org/abs/2612.35874), a neural network that draws whole futures and is trained on a graphics card. The simpler way above does without. On five of the public files of that study it was closer than the network on three, and further off on road traffic and visits to Wikipedia. The second is in [Importance is not influence](https://arxiv.org/abs/2612.21883).
 
 ### Better clues for the model
 
@@ -646,7 +656,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 30 agents stop with an error, crash, hang or be switched off, and broke 160 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 31 agents stop with an error, crash, hang or be switched off, and broke 160 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -669,7 +679,7 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The thirty small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. A file that is too hard gives a question, and the run goes on.
+1. **Version 1: see clearly.** The 31 small agents, on your own PC, for a folder of your own CSV files. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It weighs what to order, make, ship and hold against them, and says what lead time to plan with. This also brings what it learns about your planning system, “what if”, a second look at all advice, a plan for five years ahead, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 

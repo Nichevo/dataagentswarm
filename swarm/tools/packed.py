@@ -24,7 +24,7 @@ def part(board, key, name):
         use |= code == (way["names"].index(name) if way["key"] == key and name in way["names"] else -1)
     if not use.any():
         return None
-    ways, new, miss = [], [], {"": {name: board["miss"].get(key, {}).get(name)}}
+    ways, new, off = [], [], {what: {"": {name: board[what].get(key, {}).get(name)}} for what in ("miss", "reach")}
     for way, code in zip(board["ways"], codes):
         names, short = np.unique(code[use], return_inverse=True)
         if way["key"] == key and len(names) == 1:                                   # every line on the page has this name, so nobody needs to pick it
@@ -32,10 +32,12 @@ def part(board, key, name):
         ways.append(way | dict(names=[way["names"][k] for k in names]))
         new.append(short)
         whole = {way["names"][k] for k in set(names) - set(code[~use])}             # how far off a store is in all does not say how far off it is for one family
-        miss[way["key"]] = {n: m for n, m in board["miss"].get(way["key"], {}).items() if n in whole}
+        for what in off:
+            off[what][way["key"]] = {n: m for n, m in board[what].get(way["key"], {}).items() if n in whole}
     own = [np.array(w["names"], object)[c] for w, c in zip(board["ways"], codes) if w["own"]]
     pairs = {", ".join(x) for x in zip(*(x[use] for x in own))}
-    miss["*"] = {n: m for n, m in board["miss"].get("*", {}).items() if n in pairs}
+    for what in off:
+        off[what]["*"] = {n: m for n, m in board[what].get("*", {}).items() if n in pairs}
     place = np.cumsum(use) - 1
-    return board | dict(ways=ways, codes=squeeze(np.array(new, np.int32)), values=squeeze(values[use]), things=int(use.sum()), miss={k: m for k, m in miss.items() if m and None not in m.values()},
-                        out={str(place[int(k)]): d for k, d in board["out"].items() if use[int(k)]})
+    return board | dict(ways=ways, codes=squeeze(np.array(new, np.int32)), values=squeeze(values[use]), things=int(use.sum()),
+                        **{what: {k: m for k, m in some.items() if m and None not in m.values()} for what, some in off.items()}, out={str(place[int(k)]): d for k, d in board["out"].items() if use[int(k)]})

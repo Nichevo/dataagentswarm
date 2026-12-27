@@ -119,14 +119,14 @@ def level_ahead(y, seen, dates, step, vote):
     return carry_on(np.where(usual > 0, came / np.where(usual > 0, usual, 1), np.nan), ahead.max() + 1, max(round(56 / step / weeks), 3))[ahead]
 
 
-def answer(seen, name, takes=()):
-    """What comes next, with the pattern of one of the ways to group. `takes` is what else is taken into account, in the order in which it was found to help."""
+def answer(seen, name, takes=(), plans={}):
+    """What comes next, with the pattern of one of the ways to group. `takes` is what else is taken into account, in the order in which it was found to help. `plans` are for when something is not as planned."""
     p, could = Pattern(seen.y, seen.dates, seen.step, seen.group(name), seen.rising), extras(seen.now, seen.n) if takes else {}
     for what in takes:
         if isinstance(about := could[what], tuple):
             p.named(seen.names(about))
         elif about is not None:
-            p.moved(seen.lined_up(about), bool(about.things))
+            p.moved(plans[what] if what in plans else seen.lined_up(about), bool(about.things))
     return p.ahead(takes)
 
 

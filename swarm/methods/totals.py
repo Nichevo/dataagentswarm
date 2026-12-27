@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .learn import can_learn, learn
-from .pattern import EVERY_YEAR, VOTE, YEAR_AGO, Pattern, begun, extras
+from .pattern import EVERY_YEAR, VOTE, YEAR_AGO, Pattern, begun, extras, recent
 
 THINGS, WEEKS = 40, 70                          # with fewer things a total is hardly steadier than the things, and with a shorter history there is no year to compare with
 EACH = 20                                       # things in a group, on average. In a smaller one the total is not steadier either
@@ -113,8 +113,12 @@ def with_totals(seen, said):
 def from_above(seen, said, part, takes):
     """The total of everything gets a forecast of its own, and what was said about the things goes that `part` of the way to it. This is for when there is too little for a model of the totals."""
     could, everything = extras(seen.now, seen.n), np.zeros(seen.y.shape[1], int)
-    p = Pattern(begun(seen.y).sum(axis=1).to_frame(), seen.dates, seen.step, np.zeros(1, int))
-    for what in [could[k] for k in takes if isinstance(could.get(k), tuple)]:               # what is only known for the things, such as a promotion, is in their own forecast
-        p.named(seen.names(what))
+    p, large = Pattern(begun(seen.y).sum(axis=1).to_frame(), seen.dates, seen.step, np.zeros(1, int)), recent(begun(seen.y), seen.step).fillna(0)
+    for what in filter(None, map(could.get, takes)):
+        if isinstance(what, tuple):
+            p.named(seen.names(what))
+        else:                                   # such as a promotion: the total moves with how much of everything has one
+            x = seen.lined_up(what)
+            p.moved((x.fillna(x.mean()).fillna(0) * large).sum(axis=1).to_frame() / max(large.sum(), 1e-9), False)
     total, now = p.ahead([k for k in takes if k in (EVERY_YEAR, YEAR_AGO)] + [VOTE]).to_numpy(), said.sum(axis=1).to_numpy()[:, None]
     return put_right(said, everything, now + part * (total - now))

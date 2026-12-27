@@ -16,7 +16,7 @@ main.wide{max-width:1280px}.wide .text{max-width:760px}
 .columns{display:grid;gap:8px 24px;grid-template-columns:minmax(0,1fr)}.columns h2{margin-top:0}
 .closer{min-width:0;scroll-margin-top:64px}.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.box h2{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}.row label{font-size:14px;color:var(--quiet)}
-.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--quiet)}.keys span::before{content:"";display:inline-block;width:18px;margin:0 6px 4px 0;border-top:2px solid var(--blue)}.keys .ahead::before{border-top-style:dashed}.keys .ago::before{border-color:var(--ago)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--quiet)}.keys span::before{content:"";display:inline-block;width:18px;margin:0 6px 4px 0;border-top:2px solid var(--blue)}.keys .ahead::before{border-top-style:dashed}.keys .ago::before{border-color:var(--ago)}.keys .range::before{border-top:10px solid var(--wash);margin-bottom:0}
 .split td:first-child{min-width:130px}.split th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}.split th[aria-sort=descending] button::after{content:" ↓"}.split th[aria-sort=ascending] button::after{content:" ↑"}
 .split th{white-space:normal;vertical-align:bottom}.split td button{font:inherit;color:var(--ink);background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.split td button:hover{color:var(--blue)}
 .split .bar{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--blue);margin-top:3px}

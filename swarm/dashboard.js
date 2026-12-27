@@ -86,11 +86,11 @@ async function dashboard(root, boards, focus) {
     const k = period(b), s = b.step, one = s <= 7 ? 'week' : s > 27 && s < 32 ? 'month' : s > 80 && s < 100 ? 'quarter' : s > 360 && s < 370 ? 'year' : '';
     return one ? k === 1 ? one : `${k} ${one}s` : `${Math.round(s * k)} days`;
   };
-  const usual = (b, use) => {                                  // how far off the forecast usually is, if that was measured for exactly these things
+  const usual = (b, use, miss) => {                            // how far off the forecast usually is, or how far its range reaches, if that was measured for exactly these things
     const p = picked(b), pair = b.ways.find(w => w.key === '*');
-    if (!p.length) return Object.values(b.miss[''] || {})[0] ?? null;
-    if (pair && b.miss['*'] && use.reduce((s, v) => s + v, 0) === 1) return b.miss['*'][pair.names[use.indexOf(1)]] ?? null;
-    return p.length === 1 && p[0][1].size === 1 && b.ways.filter(w => w.key === p[0][0]).length === 1 ? (b.miss[p[0][0]] || {})[[...p[0][1]][0]] ?? null : null;
+    if (!p.length) return Object.values(miss[''] || {})[0] ?? null;
+    if (pair && miss['*'] && use.reduce((s, v) => s + v, 0) === 1) return miss['*'][pair.names[use.indexOf(1)]] ?? null;
+    return p.length === 1 && p[0][1].size === 1 && b.ways.filter(w => w.key === p[0][0]).length === 1 ? (miss[p[0][0]] || {})[[...p[0][1]][0]] ?? null : null;
   };
   const empty = (b, use) => Object.entries(b.out).filter(([i]) => use[i]).sort((x, y) => x[1] < y[1] ? -1 : 1);
 
@@ -144,11 +144,11 @@ async function dashboard(root, boards, focus) {
   // A closer look at one of them
   const closer = document.getElementById('closer');
   const plot = (b, use) => {
-    const x = total(b, use), n = b.real.length, from = Math.max(0, n - b.year), dates = [...b.real, ...b.ahead], ago = [], box = make('div', {className: 'chart'}), miss = usual(b, use);
+    const x = total(b, use), n = b.real.length, from = Math.max(0, n - b.year), dates = [...b.real, ...b.ahead], ago = [], box = make('div', {className: 'chart'}), miss = usual(b, use, b.miss), off = usual(b, use, b.reach);
     for (let t = Math.max(from, b.year); t < b.steps; t++) ago.push([dates[t], x[t - b.year]]);
     const points = (a, z) => dates.slice(a, z).map((d, i) => [d, x[a + i]]);
-    at.draw.push(() => draw(box, {title: b.name, real: points(from, n), ahead: points(n), miss: miss || 0, ago}));
-    return {box, miss, ago: ago.length};
+    at.draw.push(() => draw(box, {title: b.name, real: points(from, n), ahead: points(n), off: off || [0, 0], ago}));
+    return {box, miss, off, ago: ago.length};
   };
   const split = (b, use) => {
     const some = b.ways.filter(w => new Set(w.names).size > 1), way = some.find(w => w.key + w.name === at.split) || some.find(w => !at.pick.has(w.key)) || some[0];
@@ -187,7 +187,7 @@ async function dashboard(root, boards, focus) {
     const every = b.step <= 7 ? 'week' : b.step > 27 && b.step < 32 ? 'month' : 'step', key = (name, text) => make('span', {className: name}, text), quiet = text => make('p', {className: 'quiet'}, text);
     const nextTo = others.length ? make('label', {}, 'Next to ', make('select', {onchange: e => { at.next = e.target.value; show(); }}, make('option', {value: '-', selected: !next}, 'nothing'), ...others.map(o => make('option', {value: o.number, selected: o === next}, o.name)))) : null;
     const inBox = [make('div', {className: 'row'}, make('h2', {}, [capital(b.name), ...picked(b).map(p => list(...p))].join(', ')), nextTo), main.box,
-      make('div', {className: 'keys'}, key('', `${b.level && b.step < 7 ? 'at the end of' : 'for'} each ${every}`), b.ahead.length ? key('ahead', `forecast${main.miss ? `, usually off by ${Math.round(100 * main.miss)}%` : ''}`) : null, main.ago ? key('ago', 'a year before') : null)];
+      make('div', {className: 'keys'}, key('', `${b.level && b.step < 7 ? 'at the end of' : 'for'} each ${every}`), b.ahead.length ? key('ahead', `forecast${main.miss ? `, usually off by ${Math.round(100 * main.miss)}%` : ''}`) : null, main.off && Math.max(...main.off) > .005 ? key('range', `about 8 out of 10 ${every}s should end up in here`) : null, main.ago ? key('ago', 'a year before') : null)];
     if (b.ahead.length && main.miss == null && picked(b).length) inBox.push(quiet('For this part it was not measured how far off the forecast usually is.'));
     if (next) inBox.push(quiet(`${capital(next.name)}${lacks(next).length ? `, not split by ${lacks(next).join(' or ')}` : ''}`), plot(next, inside(next)).box);
     const out = empty(b, use), pair = b.ways.find(w => w.key === '*') || b.ways[0];

@@ -69,7 +69,7 @@ class Pages(Page):
 
     def all(self, boards, top, rest, old):
         lines = self.unsure(self.lines(top)) + self.folded(rest, old)
-        return self.around("Dashboard", self.dashboard("Dashboard", lines, self.part(self.how_many, self.told)), boards, self.part(self.focus, boards) or [])
+        return self.around("Dashboard", self.dashboard("Dashboard", lines, self.part(self.how_many, self.told) + self.part(self.plans)), boards, self.part(self.focus, boards) or [])
 
     def sure(self, boards):
         return self.around("How sure is it?", f"<h1>How sure is it?</h1><p class=quiet>{self.upto()}</p>" + "".join(f"<h2>{escape(name)}</h2>{inside}" for name, inside in self.trust(boards) if inside))

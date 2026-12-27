@@ -121,7 +121,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has thirty agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has 31 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -142,6 +142,7 @@ Version 1 has thirty agents in two swarms. Each has one job and is named after i
 | **Examiner** | Tests each line of the memory again on the new data | Only what is still true counts |
 | **Tracker** | Compares with last week and last month | What is new, and told only once |
 | **Slicer** | Cuts the results by family, store, country and so on | The group that something is really about |
+| **Prober** | Makes the same forecast again with other plans, such as no promotions | What a person can still decide |
 | **Storyteller** (story swarm) | Picks what a person should see first, in the words of your files | Plain words |
 | **Story checker** (story swarm) | Works out every number in the story again from your files, with its own code | A story that is true and makes sense |
 | **Dashboard maker** (story swarm) | Packs every number, week by week and thing by thing, so that the page can add up any part of it that you pick | The same total, whichever way it is cut |
