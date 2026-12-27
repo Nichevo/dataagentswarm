@@ -62,15 +62,15 @@ class Page:
             real, ahead = (in_weeks(s, run.today, "mean" if level else "sum") for s in (real, ahead))
         real = real[real.index > run.today - pd.Timedelta(days=364 if step < 28 else 1460)]
         points = lambda s: [[f"{d:%Y-%m-%d}", float(f"{v:.5g}")] for d, v in s.items()]
-        miss = self.slices.miss[(self.slices.number == number) & (self.slices.by == by) & (self.slices.group == (group or "everything"))]
-        miss = float(np.nan_to_num(miss.iloc[0])) if len(miss) else 0.
+        off = self.slices[["below", "above"]][(self.slices.number == number) & (self.slices.by == by) & (self.slices.group == (group or "everything"))]
+        off = [float(f"{x:.3g}") for x in np.nan_to_num(off.iloc[0].to_numpy(float))] if len(off) else [0., 0.]
         if not len(real):
             return ""
         mark = [f"{since:%Y-%m-%d}", f"{real.index[-1]:%Y-%m-%d}"] if since is not None else None
-        self.charts.append(dict(title=title or named(number), real=points(real), ahead=points(ahead), miss=miss, mark=mark))
+        self.charts.append(dict(title=title or named(number), real=points(real), ahead=points(ahead), off=off, mark=mark))
         every = "week" if step <= 7 else "month" if step < 60 else "step"
         note = f"{start(named(number))}{f' of {place(by, group)}' if by else ''}, for each {every}{', on average' if level and step < 7 else ''}. The dashed part is the forecast" + \
-            (f", and the shaded area shows how far off it usually is ({percent(miss)})." if miss > .005 else ".")
+            (f", and about 8 out of 10 {every}s should end up in the shaded area." if max(off) > .005 else ".")
         return f"<div class=chart data-chart={len(self.charts) - 1}></div><p class=quiet>{escape(note)}</p>"
 
     # Behind a line
@@ -90,10 +90,10 @@ class Page:
         s = self.slices[self.slices.number == line.number]
         way = line.by or next((w for w in s.by.unique() if w and "|" not in w), "")
         s = s[(s.by == "") | (s.by == way)] if way else s[s.by == ""]
-        rows = [[r.group if r.by else "Everything", amount(r.last), amount(r.next), f"{100 * (r.next / r.last - 1):+.0f}%" if r.last else "", percent(r.miss)] for r in s.rename(columns={"last": "last"}).head(10).itertuples()]
+        rows = [[r.group if r.by else "Everything", amount(r.last), amount(r.next), f"{100 * (r.next / r.last - 1):+.0f}%" if r.last else "", f"{amount(r.low)} to {amount(r.high)}" if r.high > r.low else "", percent(r.miss)] for r in s.rename(columns={"last": "last"}).head(10).itertuples()]
         method = self.chosen.method.get(line.number, "")
         links = self.run.read("connections").query("number == @line.number and kind != 'forecast of'")
-        return table(["", "Before", "Next", "Change", "Off by"], rows) + f"<p class=quiet>{escape(f'Method: {method}.' + (f' It goes together with {', '.join(dict.fromkeys(map(named, links.other)))}.' if len(links) else ''))}</p>"
+        return table(["", "Before", "Next", "Change", "8 out of 10 times", "Off by"], rows) + f"<p class=quiet>{escape(f'Method: {method}.' + (f' It goes together with {', '.join(dict.fromkeys(map(named, links.other)))}.' if len(links) else ''))}</p>"
 
     def waiting(self, line):
         file, _, to = line.number.rpartition(".")
@@ -167,6 +167,15 @@ class Page:
         head = ["", "Now", "A year ago", "5 years ago", "Next"]
         show = lambda some: table([head[k] for k in use], [[r[k] for k in use] for r in some])
         return "<h2>How many, and how much</h2>" + show(rows[:10]) + (fold(f"{len(rows) - 10} more", show(rows[10:])) if len(rows) > 10 else "")
+
+    def plans(self):
+        """What the forecast would be with other plans, such as no promotions."""
+        out = []
+        for r in self.run.read("could").query("planned > 0").itertuples():
+            what, says = named(r.other), lambda x: f"about {amount(x)} ({100 * (x / r.planned - 1):+.0f}%)"
+            without = f"Without {what} it would be {says(r.none)}." if abs(r.none / r.planned - 1) > .005 else f"Hardly any of that comes from {what}."
+            out.append(f"{start(named(r.number))} should be {amount(r.planned)} in the next 4 weeks. {without} With as much of it as in the 4 weeks from {date(r.since)}, the busiest so far, it would be {says(r.most)}.")
+        return "<h2>What another plan could change</h2>" + "".join(f"<p>{escape(x)}</p>" for x in out) + "<p class=quiet>The same forecast again, with everything else as it is.</p>" if out else ""
 
     def forecasts(self):
         s, rows = self.slices, []
@@ -259,7 +268,7 @@ class Page:
     def make(self):
         """Everything in one file."""
         top, rest, old = self.sort()
-        first, asked, whole, more = self.lines(top), self.part(self.questions) + self.part(self.directions, self.told), self.part(self.how_many, self.told), self.folded(rest, old)
+        first, asked, whole, more = self.lines(top), self.part(self.questions) + self.part(self.directions, self.told), self.part(self.how_many, self.told) + self.part(self.plans), self.folded(rest, old)
         boards = self.part(self.boards) or []
         focus, trust, lines = self.part(self.focus, boards) or [], "".join(fold(*x) for x in self.trust(boards)), self.unsure(first)
         supplies, do = self.supplies(), self.part(supply.first, self.run, fold)

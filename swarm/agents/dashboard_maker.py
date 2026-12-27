@@ -64,7 +64,7 @@ def pack(run, n, near):
     return dict(number=str(n), name=named(str(n)), level=bool(level), step=float(step), today=f"{run.today:%Y-%m-%d}", real=[f"{d:%Y-%m-%d}" for d in real.index], ahead=[f"{d:%Y-%m-%d}" for d in ahead.index],
                 ways=[dict(key=key, name=column.replace("_", " "), column=column, file=file, own=file == n.table, names=list(text)) for (key, column, file, _), (text, _) in zip(ways, texts)],
                 codes=squeeze(np.array([code for _, code in texts], np.int32)), values=squeeze(values.astype(np.float32)), things=len(values),
-                miss=missed(run, n, ways), out=out, near=[x for x in dict.fromkeys(near) if x != str(n)])
+                **missed(run, n, ways), out=out, near=[x for x in dict.fromkeys(near) if x != str(n)])
 
 
 def names(run, n, things):
@@ -105,13 +105,14 @@ def runs_out(run, y, ahead):
 
 
 def missed(run, n, ways):
-    """How far off the forecast usually is, for everything together, for each name, and for each thing by itself."""
+    """How far off the forecast usually is, and how far its range reaches below and above it, for everything together, for each name, and for each thing by itself."""
     s = run.read("slices")
-    s, out, single = s[(s.number == str(n)) & s.miss.notna()], {}, "|".join(n.things)
+    s, out, single = s[(s.number == str(n)) & s.miss.notna()], dict(miss={}, reach={}), "|".join(n.things)
     for by, rows in s.groupby("by"):
         key = "" if by == "" else next((key for key, column, *_ in ways if column == by), "*" if by == single else None)
         if key is not None:
-            out[key] = {str(g): round(float(m), 3) for g, m in zip(rows.group, rows.miss)}
+            out["miss"][key] = {str(g): round(float(m), 3) for g, m in zip(rows.group, rows.miss)}
+            out["reach"][key] = {str(g): [round(float(x), 3) for x in off] for g, *off in zip(rows.group, rows.below, rows.above)}
     return out
 
 

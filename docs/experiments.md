@@ -60,6 +60,16 @@ They can also learn over time which methods work ([evolving](../experiments/evol
 
 Then the brains got eight sales files that nobody here had looked at, and did everything by themselves. Next to 30 published methods they end up in the middle: better than 23 with drug stores and 22 with fashion, and better than only 4 with the orders of seven warehouses. In a second look at the same weeks they were closer, but those weeks had been used by then. [All 13 sets by name](competitions.md), next to the best.
 
+**A range that holds at every level.** A new method, [HCFM](https://arxiv.org/abs/2612.35874), lets a neural network draw whole futures for all items at once, so that the range of a shop fits those of its items. The swarm now does the same in a simpler way: it adds up a group first, on each of the earlier days that it tries anyway, and sees how far off it was. This is what came out of both on real shop sales, 1,570 series of Favorita for 28 days and 2,842 of Walmart for 8 weeks, in four periods. A range should hold 8 times out of 10
+
+| | Holds for one item group in one shop | For a shop | How wide it is for everything together |
+| --- | --- | --- | --- |
+| Whole earlier periods of misses, all shops at the same time | 77% | 85% | 7% of the sales |
+| Each one by itself, as if the others had nothing to do with it | 78% | 59% | 1%, and it never held |
+| Adding up the lows and the highs | 78% | 96% | 19% |
+
+A small version of HCFM, made after the paper and trained on the same sales on a normal PC, was no better in the last of these periods. Its score for a whole period, over all levels (lower is better), was 0.039 against 0.023 for the simpler way at Favorita, after 13 minutes of training. At Walmart it was 0.031 against 0.020 after 13 minutes, and 0.021 after 50 minutes. The authors used a graphics card, so their own version may well do better
+
 **A planning system** ([drp](../experiments/drp)): 20 made-up companies with a DRP system, with every name hidden
 
 | Question | Result |

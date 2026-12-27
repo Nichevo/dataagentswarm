@@ -88,7 +88,9 @@ HOLDS = {
     "memory": "kind about says expects# score# tests since@ checked@ yours",
     # Tracker, Slicer
     "changes": "what number by group was now size# since@ why",
-    "slices": "number by group last# next# year_ago# share# miss# one_by_one# lean# tells",
+    "slices": "number by group last# next# year_ago# share# miss# one_by_one# lean# below# above# low# high# tells",
+    # Prober
+    "could": "number other none# planned# most# since@",
     # Dashboard maker, Dashboard checker. The numbers themselves are in the folder `board`
     "boards": "number file",
     "boards_checked": "number fine why",

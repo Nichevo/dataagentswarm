@@ -101,9 +101,9 @@ def check():
     yield "what was wanted", same(wanted.wanted(was, was == 0).iloc[-1], 5)
     way = dict(key="item", column="item", names=["A", "B", "C"], own=True)
     board = dict(ways=[way, dict(key="family", column="family", names=["x", "y"], own=False)], codes=packed.squeeze(np.array([[0, 1, 2], [0, 0, 1]], np.int32)),
-                 values=packed.squeeze(np.arange(6, dtype=np.float32).reshape(3, 2)), things=3, miss={"": {"everything": .1}, "family": {"x": .2, "y": .3}, "item": {"A": .4, "B": .5, "C": .6}}, out={"1": "2026-01-01"})
+                 values=packed.squeeze(np.arange(6, dtype=np.float32).reshape(3, 2)), things=3, miss={"": {"everything": .1}, "family": {"x": .2, "y": .3}, "item": {"A": .4, "B": .5, "C": .6}}, reach={"family": {"x": [.1, .2]}}, out={"1": "2026-01-01"})
     x = packed.part(board, "family", "x")
-    yield "the numbers of one family", same(packed.opened(x)[0], [[0, 1], [2, 3]]) and x["ways"] == [way | dict(names=["A", "B"])] and x["miss"][""] == {"x": .2} and x["miss"]["item"] == {"A": .4, "B": .5} and x["out"] == {"1": "2026-01-01"}
+    yield "the numbers of one family", same(packed.opened(x)[0], [[0, 1], [2, 3]]) and x["ways"] == [way | dict(names=["A", "B"])] and x["miss"][""] == {"x": .2} and x["miss"]["item"] == {"A": .4, "B": .5} and x["reach"] == {"": {"x": [.1, .2]}} and x["out"] == {"1": "2026-01-01"}
     yield "words", words.change(.094) == "about 9% higher" and words.named("stock.on_hand") == "stock (on hand)" and words.amount(1234.5) == "1,234" and words.period(7) == "in 4 weeks" and words.days(1) == "1 day" and words.date(DAYS[0]) == "1 Jan 2024"
     yield "names", words.place("store|item", "S1, A") == "item A in store S1" and words.kinds(("store", "item")) == "pairs of store and item" and words.a_list("abcde") == "a, b, c and 2 more" and words.percent(.123) == "12%"
 

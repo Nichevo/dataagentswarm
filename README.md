@@ -116,7 +116,7 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | Reading | Opener, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
 | Drawing the network | Mapper, Map checker |
-| Looking ahead | Judge, Forecaster, Adjuster, Shipper, Planner, Rehearser |
+| Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser |
 | Advising | Splitter, Adviser |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
@@ -154,7 +154,9 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does every run end with a page? | Yes. Each of the 30 agents was made to stop with an error, to crash and to hang, and was switched off. 160 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
+| What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
+| Does every run end with a page? | Yes. Each of the 31 agents was made to stop with an error, to crash and to hang, and was switched off. 160 shared functions were broken one at a time, in two ways. All 21 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 11 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 187 lines that were true, and caught 371 of 372 that were spoiled on purpose. The other one said 9% where it was 7% |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
@@ -180,6 +182,8 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_wishes.py](tests/test_wishes.py) | Lines in `directions.csv`, also strange ones: is each followed, and does the forecast add up afterwards? |
 | [test_codes.py](tests/test_codes.py) | Whole numbers that could be a code or an amount: stores numbered from 0, and 5 pieces sold |
 | [test_item_changes.py](tests/test_item_changes.py) | Items that replace each other, and brand-new ones |
+| [test_ranges.py](tests/test_ranges.py) | Does the range around a forecast hold as often as it says? |
+| [test_other_plans.py](tests/test_other_plans.py) | Without promotions, or with many: does the forecast change as much as it should? |
 | [test_story.py](tests/test_story.py) | Lines of the story that are spoiled on purpose |
 | [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
