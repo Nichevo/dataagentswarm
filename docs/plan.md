@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes show most of the 33 agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes show most of the 35 agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -451,9 +451,27 @@ A sales forecast is only the start. It has to become shipments between places, t
 
 The real files also brought nine mistakes to light that no made-up file had shown. The worst was a long code such as 3e2147483648abc, which looks like a huge number and stopped the program before it had read anything. Orders that were cancelled long ago also counted as late. All nine are repaired, and a new test with made-up parcels watches over the worst ones.
 
-**What it does not know yet.** All of these companies were made up, and all of them order by one kind of rule. A separate test learns the rules of a planning system: with another forecast, 94 of 100 purchase orders then came out the same in four of five kinds of company. The two are not joined yet. The cheaper split leaves out what it costs to change a plant, contracts and taxes. No real list of shipments by air and by sea was tried.
+**What it does not know yet.** All of these companies were made up, and all of them order by one kind of rule. The cheaper split leaves out what it costs to change a plant, contracts and taxes. No real list of shipments by air and by sea was tried.
 
 To click through one yourself, run `python tests/made_up.py network ../try` and then `python -m swarm ../try/network ../try/swarm`. Its places and numbers are made up.
+
+### If you already have a planning system
+
+Put its plan in the folder as it comes out of the system: the one for the stores, the one for what is made and bought, or both. The swarm finds it by itself, because the stock in it adds up from week to week.
+
+1. **It learns how your system thinks.** How much safety stock it keeps, by which cases it rounds, how long things take, which weeks can no longer change, and how one plan feeds the other. Then it writes your whole plan again with those rules, to check them.
+2. **It looks at what went into the plan.** Is the forecast too high or too low for a group of items, and was it before? Do things take longer than the plan counts on?
+3. **It lets your own system plan again with the right input.** You see only the lines that change, the reason, and both plans week by week.
+
+| Question | What came out in 20 made-up companies that it had not seen before |
+| --- | --- |
+| **Does it understand the system?** | It wrote 99.9% of the plans for the stores again exactly, and 97.9% of the plans for making and buying |
+| **Are the lines that it shows better?** | 87% were closer to what the system would have planned with the right input. Taken together, they were 80% less far off |
+| **Does it show all of them?** | No, 67% of the lines that should change |
+| **Does it see what is wrong in the input?** | It found 35 of 40 product families with a wrong forecast, and 160 of 176 late stores and parts. It never called anything late that was not |
+| **Does it see what somebody changed by hand?** | In 9 of 18 lines. A change that the rules could have made as well does not stand out |
+
+Two of the 20 got no lines at all. Their plans were by month, and the names of their columns said nothing, so the swarm could not tell the forecast from the sales. The page always says which number it compared your forecast with, so you can see if it took the wrong one.
 
 ## How it tells the story
 
@@ -656,7 +674,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 33 agents stop with an error, crash, hang or be switched off, and broke 160 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 35 agents stop with an error, crash, hang or be switched off, and broke more than 200 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -679,8 +697,8 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The 33 small agents, on your own PC, for a folder of your own CSV and Excel files, as your systems export them. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. A file that is too hard gives a question, and the run goes on.
-2. **Version 2: decide.** You add goals and limits. It weighs what to order, make, ship and hold against them, and says what lead time to plan with. This also brings what it learns about your planning system, “what if”, a second look at all advice, a plan for five years ahead, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
+1. **Version 1: see clearly.** The 35 small agents, on your own PC, for a folder of your own CSV and Excel files, as your systems export them. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. If they hold the plan of your planning system, it learns how that system works, and shows only the lines that it would plan differently. A file that is too hard gives a question, and the run goes on.
+2. **Version 2: decide.** You add goals and limits. It weighs what to order, make, ship and hold against them, and says what lead time to plan with. This also brings “what if”, a second look at all advice, a plan for five years ahead, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 
 ## A trial, item changes and privacy

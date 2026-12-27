@@ -16,7 +16,7 @@ WORDS = {"amount": "an amount", "level": "a level", "ahead": "known in advance"}
 
 def used(run):
     """The files that something came out of."""
-    out = {*run.read("numbers").file, *run.read("reading").file}
+    out = {*run.read("numbers").file, *run.read("reading").file, *run.read("rules").plan, *run.read("rules")["list"].dropna()}
     links = run.read("connections")
     ways = [str(x).split("|")[0] for x in links.how]
     for name in run.names():

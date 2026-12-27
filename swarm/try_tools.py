@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .tools import cells, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, wanted, words
+from .tools import cells, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, understand, wanted, words
 from .tools.network import Map
 from .tools.tables import Number, Run, Table
 
@@ -57,6 +57,20 @@ def network(folder):
     return Run(folder)
 
 
+def plan():
+    """The plan of a system that sends whole cases of 12 to three stores, one week earlier, so that at least 20 are left."""
+    rows, rng, dates = [], np.random.default_rng(1), DAYS[-30:]
+    for item, place in [(i, p) for i in "ABCD" for p in ("S1", "S2", "S3")]:
+        need, left, come = rng.integers(3, 30, len(dates)), [30], []
+        for x in need:
+            come.append(int(np.ceil(max(20 - left[-1] + x, 0) / 12)) * 12)
+            left.append(left[-1] + come[-1] - x)
+        rows.append(pd.DataFrame(dict(week=dates, item=item, place=place, need=need, come=come, send=[*come[1:], 0], left=left[1:]), dtype=object))
+    rows = pd.concat(rows, ignore_index=True)
+    number = {c: float for c in ("need", "come", "send", "left")}
+    return Table("plan", cells_of(rows.astype(number), "item", "place"), dict(week="when", item="thing", place="thing") | dict.fromkeys(number, "ahead"), "series", 7.)
+
+
 def check():
     same = lambda a, b: np.allclose(np.asarray(a, float), np.asarray(b, float), atol=1e-6)
     with tempfile.TemporaryDirectory() as folder:
@@ -102,6 +116,8 @@ def check():
     yield "how far off", same(scores.mark(a * 1.1, a, False, 7)[:3], (.1, .1, 2 * .1 / 2.1)) and scores.pick(dict(x=[(.1, 0)], y=[(.05, 0)])) == "y"
     wave = pd.DataFrame(100 + 30 * np.sin(2 * np.pi * DAYS.dayofyear.to_numpy() / 365.25), DAYS)
     yield "the shape of the year", np.corrcoef(season.pattern(wave, DAYS[-1:])[0][:, 0], wave[0])[0, 1] > .99
+    chain = understand.understand([plan()], DAYS[-31])
+    yield "how a planning system works", chain.right()["places"] > .99 and same(chain.play(np.full(12, 2.))["places"][:, :9].sum() > 1.8 * chain.usual["places"][:, :9].sum(), 1)
     yield "a recipe", same(sums.recipe(np.array([[1., 0], [0, 1], [1, 1]]), np.array([2., 3, 5])), [2, 3])
     yield "what fits inside what", nests.nests(dict(store=np.array(list("abcdef")), region=np.array(list("xxxyyy"))))["store"] == ["region"]
     was = pd.DataFrame(dict(a=[5.] * 9 + [0]), DAYS[:10])

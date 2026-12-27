@@ -85,6 +85,13 @@ HOLDS = {
     "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
     "split_links": "how item from to share# by pieces#",
     "stops": "how plant store missed# after# pieces#",
+    # Rule learner: how the planning system behind your own plan works, how much of the plan those rules write again, and where the plan does something else than a list says
+    "rules": "plan who says right# list",
+    # Comparer: what goes into your plan that the files do not bear out, with the lines that it changes, or that have to start earlier. Then the lines that would come out different, with how much more
+    # they have than their own rules would give, and also step by step
+    "causes": "cause# kind by group from@ until@ theirs# ours# low# high# lean# lines#",
+    "differs": "line# plan what item place size# from@ until@ theirs# ours# cause# hand#",
+    "differs_steps": "line# from@ theirs# ours#",
     # Adviser
     "advice": "kind weight# text why item place",
     # Memory, Examiner. The first one is how it was at the start of this run, with whatever a person changed, and `memory` how it is at the end

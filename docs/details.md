@@ -121,7 +121,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has 33 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has 35 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ Version 1 has 33 agents in two swarms. Each has one job and is named after it, n
 
 All but the last four of these are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
 
-The other ten only work if there is something for them to do. Two of them listen to your directions, and the other eight draw and plan a supply chain, if your files hold one:
+The other twelve only work if there is something for them to do. Two of them listen to your directions, and the other ten draw and plan a supply chain, if your files hold one:
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -159,11 +159,13 @@ The other ten only work if there is something for them to do. Two of them listen
 | **Adjuster** | Changes a forecast where you want something different, and says what came of it | A total is really kept, and nothing changes that nobody asked for |
 | **Mapper** | Finds who makes what, who sends what to whom, and by which ways | Everything adds up |
 | **Map checker** | Follows the stock week by week in every place, with its own sums | What the Mapper would rather not hear |
+| Rule learner | Works out from the plan of your planning system how that system thinks, and writes the plan again to check it | The rules explain the plan to the last piece, or it says that they do not |
 | **Shipper** | Says when everything on its way should arrive: early, likely and late | A ship and a plane have nothing in common |
 | **Planner** | Works back from what customers should want to what has to be made, sent and bought, in 60 futures | How sure it is |
 | **Rehearser** | Makes the same plan for a day half a year ago, and looks at what was really ordered after it | Not being fooled: all that came later is hidden |
 | **Stock watcher** | Says what runs out, where and in which week | One list that every page agrees with |
 | **Splitter** | Looks for a cheaper split of the work between plants, and says what customers would miss | What a change does to customers |
+| Comparer | Says which lines your own planning system would have made different, if it had known what is in your files | Not one line that would come out about the same |
 | **Adviser** | Says what to do first, in a few lines with the reason behind each | What cannot wait, and not saying more than it knows |
 
 The tests used some other roles, and a few of them still turn up on these pages. This is what becomes of them:

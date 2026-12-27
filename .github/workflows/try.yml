@@ -62,3 +62,7 @@ jobs:
         run: |
           brains tests/test_network.py --seeds 1 2
           brains tests/test_network.py --seeds 1 2 --monthly --orders
+      - name: Next to the plan of another system
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: brains tests/test_theirs.py --seeds 2 --companies months cases --jobs 2

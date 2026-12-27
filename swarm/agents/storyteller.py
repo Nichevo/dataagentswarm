@@ -229,7 +229,7 @@ def files(run):
             yield "file", 8, r.file, f"In {r.file}, {what}.", []
     for r in run.read("unmatched").itertuples():
         if r.missing:
-            yield "file", 5 * r.share, r.file, f"In {r.file}, {r.missing:.0f} of the {r.of:.0f} different values in “{r.column}” are not in {r.other}, such as {r.examples}.", []
+            yield "file", 5 * r.share, r.file, f"In {r.file}, {r.missing:,.0f} of the {r.of:,.0f} rows have something in “{r.column}” that is not in {r.other}, such as {r.examples}.", []
     m = run.read("mistakes")
     many = m.groupby(["file", "column", "why"]).thing.transform("size") > 3 if len(m) else m.index != m.index
     for (file, column, why), rows in m[many & (m.value == "")].groupby(["file", "column", "why"]):

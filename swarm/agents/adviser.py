@@ -1,22 +1,23 @@
 """Adviser: what should somebody do first?
 
-Reads   plan, runs_out, short, arrivals, ways, rehearsed, splits, split_links, stops, places
+Reads   plan, runs_out, short, arrivals, ways, rehearsed, splits, split_links, causes, differs, stops, places
 Writes  advice: a few lines, each with the reason behind it
 Cares   about what cannot wait, and about not saying more than it knows
 
-It works nothing out. Every number in its lines comes from the Stock watcher, the Planner or the Splitter, and the reason says how sure they are. If ordering
+It works nothing out. Every number in its lines comes from the Stock watcher, the Planner, the Splitter or the Comparer, and the reason says how sure they are. If ordering
 the same again was better than the plan the last time that this was tried, it gives no advice about what to buy, and says so.
 """
 import numpy as np
 import pandas as pd
 
 from ..tools.dates import DAY
+from ..theirs import found
 from ..tools.words import a_list, date, one_of, percent, place, start
 
 SOON, WEEKS = 56, 26                            # days ahead in which running out is something for today, and the weeks that are planned
 MORE, LESS = 1.4, .6                            # a purchase is worth a line if it is this much more or less than usual
 SHOULD = .5                                     # what is less likely than this gets no line
-SHORT, BUY = 4, 3                               # lines of each kind
+SHORT, OWN, BUY = 4, 2, 3                       # lines of each kind
 
 
 def amount(v):
@@ -29,7 +30,7 @@ def share(v):
 
 
 def work(run):
-    out = [line for tell in ((run_out, buy, split, stop) if len(run.read("plan")) else (run_out,)) for line in tell(run, Names(run))]
+    out = [line for tell in ((run_out, own_plan, buy, split, stop) if len(run.read("plan")) else (run_out, own_plan)) for line in tell(run, Names(run))]
     run.write("advice", sorted(out, key=lambda line: -line[1]))
 
 
@@ -78,11 +79,18 @@ def run_out(run, name):
         yield "short", 100 - k, text, why, r.item, r.place
 
 
+def own_plan(run, name):
+    """What goes into the plan of your own planning system that your files do not bear out."""
+    lines = found(run)
+    for k, (line, why) in enumerate(lines[:OWN]):
+        yield "own plan", 60 - k, line, f"{why} {'The rest is' if len(lines) > OWN else 'All of it is'} on the page “Next to your own plan”.", "", ""
+
+
 def buy(run, name):
     """What has to be bought that is much more or less than usual."""
     p, back, weeks = run.read("plan"), run.read("rehearsed"), run.read("plan_weeks")
     if len(back) and back.off.iloc[0] >= back.repeat_off.iloc[0]:
-        yield "careful", 50, "Do not follow the plan for what to buy yet. Ordering the same again came closer the last time.", \
+        yield "careful", 50, "Do not follow the swarm's own plan for what to buy yet. Ordering the same again came closer the last time.", \
             f"On {date(back.day.iloc[0])}, with everything after it hidden, the plan for the next {back.weeks.iloc[0]:.0f} weeks was {percent(back.off.iloc[0])} off, and ordering the same again {percent(back.repeat_off.iloc[0])}. So here is no advice on what to buy.", "", ""
         return
     p = p[(p.what == "buy") & (p.before > 0)]

@@ -12,8 +12,8 @@ from . import last_resort, safety, yours
 from . import desks
 from .desks import Job, Team
 
-BEFORE = [["Opener"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper"], ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
-AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
+BEFORE = [["Opener"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"], ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
+AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works

@@ -73,6 +73,20 @@ Nobody has to say so. The swarm tries every way to read the files, and a supply 
 
 `python tests/made_up.py network ../try` makes up a company with 25 places in eight countries.
 
+### If you already have a planning system
+
+Put its plan in the folder too, as it comes out of the system: the DRP plan for what goes to each store, the MRP plan for what is made and bought, or one of the two. The swarm finds the plan by itself, because its stock adds up from week to week. Then it works out how your system thinks: how much safety stock it keeps, how many weeks one order covers, by which cases it rounds, how long things take, which weeks can no longer change, and how one plan feeds the other. It checks that by writing your whole plan again with those rules.
+
+![Next to your own plan: why some lines would come out differently, and a table of only those lines](docs/images/own-plan.png)
+
+The page **Next to your own plan** then shows only the lines where your own system would have made something else, if it had known what is in your files:
+
+- **The forecast in it leans.** For example, it is a third too high for all drinks, and it was so before. The new amounts are what your system would make of the forecast put right. If the earlier forecasts were not wrong in the same way, somebody may know more than the files, so it is only a question.
+- **Things take longer than it says.** For example, the plan counts on three weeks to a store, and it was four for all of the last year.
+- **Somebody changed a line by hand**, so that it no longer follows the rules of the rest. It cannot see that everywhere: a change that the rules could have made as well does not stand out.
+
+Tap a line to see both plans week by week, or save the lines for Excel. The swarm changes nothing in your system. The page also says how it thinks your system works, and which number it compared your forecast with, so you can see if it got something wrong. If the rules cannot be found, the page and the questions say so.
+
 ### What is in your private folder
 
 | | |
@@ -130,10 +144,10 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | | |
 | --- | --- |
 | Reading | Opener, Arranger, Linker, Reader, Guard, List checker, Join checker, Listener |
-| Finding out | Connector, Timer, Successor, Counter, Measurer |
+| Finding out | Connector, Timer, Successor, Counter, Measurer, Rule learner |
 | Drawing the network | Mapper, Map checker |
 | Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser, Stock watcher |
-| Advising | Splitter, Adviser |
+| Advising | Splitter, Comparer, Adviser |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
@@ -173,17 +187,18 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Does it read files as other systems write them? | The same shops were written in 61 layouts, such as an Excel report with a column for each week, a pivot table, or orders in two files. On five new sets of shops all 61 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
 | How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
 | What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
-| Does every run end with a page? | Yes. Each of the 33 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
-| Is the story true? | The Story checker confirmed all 181 lines that were true, and caught all 359 that were spoiled on purpose |
+| Does every run end with a page? | Yes. Each of the 35 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Is the story true? | The Story checker confirmed all 359 lines that were true, and caught 716 of 717 that were spoiled on purpose |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
 | Does it understand a supply chain? | In 32 new made-up networks it found 99.7% of who sends what to whom, and made nothing up. What has to be bought in the next half year was 27% off, against 85% if you order the same again. The range that should hold 80% held 79%. When it gave a chance of 46% that something runs out, it ran out in 50% |
+| Does it understand your planning system? | In 20 made-up companies that it had not seen before, it wrote 99.9% of the plans for the stores again exactly, and 97.9% of the plans for making and buying. Of the lines that it would change, 87% were closer to what the system would have planned with the right input. It showed 67% of the lines that should change. It found 35 of 40 product families with a wrong forecast, 160 of 176 late stores and parts, and 9 of 18 lines that somebody had changed by hand. Two of the 20 got no lines, because their plans were by month and their columns had names that said nothing |
 | Is a cheaper split of the work really cheaper? | On twelve of those networks it said 8.2%, and a year later 7.3% was saved. It also said that customers would miss 3.5% if everything changes in a day, and they missed 3.4%. These networks were drawn at random, so a real company should expect to save less |
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 264 of 270 were stopped or put right. Of 144 normal weeks, 6 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing in a short list |
 | When does what is on its way arrive? | On 99,000 real parcels in Brazil, the range that should hold 80% of the arrivals held 88%. The likely day was 5.4 days off, and the day promised to the customer 12.4. How many come in one week is still too sure of itself: that range held 8 times out of 19 |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2.7 minutes the first time and 1.3 minutes after that. That is on a PC with 4 cores, and the largest agent took 2.2 GB of memory |
+| How long does it take? | For 500 items in 20 stores with three years of days, 2.7 minutes the first time and 1.3 minutes after that. That is on a PC with 4 cores, and the largest agent took 2.2 GB of memory. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 6.6 minutes, then 5.2, and 4.2 GB |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
 
@@ -206,6 +221,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_pages.py](tests/test_pages.py) | Do the separate pages follow the settings, and does every link lead somewhere? |
 | [test_dashboard.py](tests/test_dashboard.py) | The numbers on the dashboard, in a real browser with all kinds of filters, and numbers that are spoiled on purpose |
 | [test_network.py](tests/test_network.py) | Networks that go on for a year after today: is the map right, is the plan right, and is a cheaper split really cheaper? |
+| [test_theirs.py](tests/test_theirs.py) | Companies with a planning system of their own: are its rules found, and are the lines that would be different really better? |
 | [test_supply.py](tests/test_supply.py) | The pages about the network and what to buy, in a real browser, with a click on everything |
 | [test_parcels.py](tests/test_parcels.py) | Parcels that are on their way: when will each one be there, and which will never come? Also on 99,000 real ones, which you download yourself |
 | [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |

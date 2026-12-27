@@ -134,7 +134,7 @@ class Connector:
         if found:
             _, target, source, share = min(found, key=lambda f: f[0])
             return [self.row("goes into", target, source, 1, 1 - share, f"{link}|{source.things[0]}")]
-        if link not in set(run.read("reading").file):                                       # the Mapper may know
+        if link not in {*run.read("reading").file, *run.read("rules")["list"].dropna()}:     # the Mapper or the Rule learner may know
             read = a_list([c.replace("_", " ") for c in t.rows], 5)
             run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
         return []

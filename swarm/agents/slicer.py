@@ -14,6 +14,7 @@ import pandas as pd
 
 from ..tools.dates import MONTH
 from ..tools.nests import nests
+from ..tools.wanted import went_short
 
 GROUPS = 200                                    # of one kind. With more, only the largest
 THINGS = 5000                                   # single things, the largest first
@@ -71,11 +72,15 @@ def missed(run, n):
     m, chosen = run.read("marks"), run.read("chosen")
     method = chosen.method[chosen.number == str(n)].iloc[0]
     days, real, step, parts = m.day[(m.number == str(n)) & (m.method == method) & (m.quick == "no") & m.miss.notna()], run.history(n), run.step(n), []
+    short = went_short(run, n, real)
     for day in days:
         said = run.at(day).tried(str(n), method)
         if said is not None:
             came = real.reindex(index=said.index, columns=run.wide(n).columns).fillna(0)
             said = said.reindex(columns=came.columns).fillna(0)
+            if short is not None:                               # more was wanted than what came out of an empty shelf, so a forecast was not too high there
+                out_of_it = short.reindex(index=came.index, columns=came.columns, fill_value=False)
+                came = came.where(~out_of_it, np.fmax(came, said))
             parts.append([x.groupby(np.arange(len(x)) // max(round(size / step), 1)).sum().to_numpy() for size in (MONTH, 7) for x in (said, came)])
     if not parts:
         return None
