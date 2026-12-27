@@ -2,7 +2,9 @@
 data/
 *.csv
 *.parquet
-*.xlsx
+*.xls*
+*.ods
+*.tsv
 *.db
 *.db-shm
 *.db-wal

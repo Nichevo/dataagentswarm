@@ -86,6 +86,7 @@ async function dashboard(root, boards, focus) {
     const k = period(b), s = b.step, one = s <= 7 ? 'week' : s > 27 && s < 32 ? 'month' : s > 80 && s < 100 ? 'quarter' : s > 360 && s < 370 ? 'year' : '';
     return one ? k === 1 ? one : `${k} ${one}s` : `${Math.round(s * k)} days`;
   };
+  const whole = w => /^\d/.test(w) ? w : `a ${w}`;             // a month, and 4 weeks
   const usual = (b, use, miss) => {                            // how far off the forecast usually is, or how far its range reaches, if that was measured for exactly these things
     const p = picked(b), pair = b.ways.find(w => w.key === '*');
     if (!p.length) return Object.values(miss[''] || {})[0] ?? null;
@@ -113,7 +114,8 @@ async function dashboard(root, boards, focus) {
     return make('div', {className: 'pick'}, button, panel);
   };
   const far = Math.max(28, ...boards.map(b => 7 * Math.round(b.ahead.length * Math.max(b.step, 7) / 7))), spans = [...new Set([28, 84, 182].filter(d => d < far).concat(far))].sort((a, b) => a - b);
-  const span = make('select', {'aria-label': 'Over how long', onchange: e => { at.days = +e.target.value; show(); }}, ...spans.map(d => make('option', {value: d}, `${d / 7} weeks at a time`)));
+  const monthly = boards.every(b => b.step >= 28);
+  const span = make('select', {'aria-label': 'Over how long', onchange: e => { at.days = +e.target.value; show(); }}, ...spans.map(d => make('option', {value: d}, monthly ? `${Math.round(d / 28) > 1 ? `${Math.round(d / 28)} months` : '1 month'} at a time` : `${d / 7} weeks at a time`)));
   const clear = make('button', {type: 'button', className: 'link', onclick: () => { at.pick.clear(); show(); }}, 'Show everything');
   row.append(...kinds.map(filter), span, clear);
   document.addEventListener('click', e => { if (document.contains(e.target) && !e.target.closest('.pick')) shut(); });
@@ -135,8 +137,8 @@ async function dashboard(root, boards, focus) {
     const against = (was, name) => { const c = change(f.now, was); return c == null ? null : small(make('b', {}, arrow(c)), ` ${same(c) ? 'as' : 'vs'} ${name}`); }, then = change(f.next, f.now);
     return make('button', {type: 'button', className: 'tile', 'aria-pressed': b.number === at.number, onclick: () => { at.number = b.number; at.next = null; show(); if (closer.getBoundingClientRect().top > .8 * innerHeight) closer.scrollIntoView({behavior: 'smooth'}); }},
       make('span', {className: 'what'}, capital(b.name)), make('span', {className: 'big'}, many(f.now) || '-'), small(b.level ? `on ${day(Date.parse(b.today))}` : `in the last ${w}`),
-      against(f.before, b.level ? `${w} ago` : `the ${w} before`), against(f.year, 'a year ago'), spark(b, total(b, use)),
-      f.next == null ? null : small(b.level ? `In ${w}: ` : `Next ${w}: `, make('b', {}, many(f.next, b.whole)), then == null ? '' : ` (${arrow(then)})`),
+      against(f.before, b.level ? `${whole(w)} ago` : `the ${w} before`), against(f.year, 'a year ago'), spark(b, total(b, use)),
+      f.next == null ? null : small(b.level ? `In ${whole(w)}: ` : `Next ${w}: `, make('b', {}, many(f.next, b.whole)), then == null ? '' : ` (${arrow(then)})`),
       out ? make('span', {className: 'flag'}, `${out} should run out within 4 weeks`) : null,
       lacks(b).length ? small(`Not split by ${lacks(b).join(' or ')}`) : null);
   };
@@ -164,7 +166,7 @@ async function dashboard(root, boards, focus) {
     }
     const rows = [...got.values()], w = words(b), off = b.miss[way.key] || {}, pct = v => v == null ? '' : `${Math.round(100 * v)}%`;
     for (const r of rows) Object.assign(r, {was: change(r.now, r.before), ago: change(r.now, r.year), then: change(r.next, r.now), off: r.count === all.get(r.name) ? off[r.name] ?? null : null});
-    const columns = [['name', capital(way.name)], ['now', b.level ? 'Now' : `Last ${w}`, many], ['was', b.level ? `vs ${w} ago` : `vs the ${w} before`, arrow], ['ago', 'vs a year ago', arrow], ['next', b.level ? `In ${w}` : `Next ${w}`, v => many(v, b.whole)],
+    const columns = [['name', capital(way.name)], ['now', b.level ? 'Now' : `Last ${w}`, many], ['was', b.level ? `vs ${whole(w)} ago` : `vs the ${w} before`, arrow], ['ago', 'vs a year ago', arrow], ['next', b.level ? `In ${whole(w)}` : `Next ${w}`, v => many(v, b.whole)],
       ['then', 'Change', arrow], ['off', 'Forecast usually off by', pct], ['out', 'Run out', v => v ? many(v) : '']].filter(([k]) => k === 'name' || rows.some(r => k === 'out' ? r.out : r[k] != null));
     const sort = columns.some(([k]) => k === at.sort) ? at.sort : 'now', turn = at.up ? 1 : -1, high = Math.max(...rows.map(r => r.now || 0), 1e-9);
     rows.sort((x, y) => sort === 'name' ? turn * byName(x.name, y.name) : (x[sort] == null) - (y[sort] == null) || turn * (x[sort] - y[sort]));

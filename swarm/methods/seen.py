@@ -12,6 +12,7 @@ from .new_things import carried_over, getting_going
 
 QUICK = 1000                                    # things to look at for a quick look, if there are at least twice as many
 MANY = 200                                      # groups that a file may put things in
+LEARN = 8                                       # dates until today that something has to be known for, before anybody can say what it does
 CLOSED = .02                                    # a day on which so little goes on, next to other days, is a closed day
 
 
@@ -120,11 +121,14 @@ def some_things(run, n):
 
 
 def told_ahead(run, n):
-    """Every number that is known in advance for the things of this one, or for some kind of them, such as a price, or the days a store is closed. Whether it matters is for a method to find out."""
+    """Every number that is known in advance for the things of this one, or for some kind of them, such as a price, or the days a store is closed. Whether it matters is for a method to find out.
+
+    It needs some past for that. A plan that only begins today has none, and nobody could say what it does to a number."""
     plans, out = set(run.read("connections").query("kind == 'plan for'").other), []
     for driver in run.numbers("ahead"):
         fits = [next((mine for mine in n.things if run.family(n.table, mine) == run.family(driver.table, c)), None) for c in driver.things]
-        if None not in fits and len(set(fits)) == len(fits) and str(driver) not in plans:
+        rows = run.table(driver.table).rows
+        if None not in fits and len(set(fits)) == len(fits) and str(driver) not in plans and rows[driver.when][rows[driver.column].notna() & (rows[driver.when] <= run.today)].nunique() >= LEARN:
             out.append(replace(driver, things=tuple(fits)))
     return out
 

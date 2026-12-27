@@ -13,8 +13,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from made_up import HERE, as_known, business, put
 import numpy as np
+import pandas as pd
+from made_up import HERE, as_known, business, put
+from test_layouts import lay
 
 STOCK = [f"S{i % 4 + 1},{1001 + i % 25},{i}" for i in range(100)]
 PICTURE = bytes(np.random.default_rng(1).integers(0, 256, 5000, dtype=np.uint8))
@@ -42,7 +44,9 @@ ALONE = {                                       # all that is in the folder
     "one list": {"items.csv": lines("item,family", *(f"{i},f{i % 3}" for i in range(30)))},
     "one short file": {"sales.csv": lines("week,units", *(f"{d},{k}" for k, d in enumerate(WEEKS[-5:])))},
     "one number for each week": {"sales.csv": lines("week,units", *(f"{d},{100 + k % 7}" for k, d in enumerate(WEEKS)))},
-    "an Excel file": {"sales.xlsx": PICTURE},
+    "a damaged Excel file": {"sales.xlsx": PICTURE},
+    "an Excel file": {"sales.xlsx": pd.DataFrame({"week": WEEKS, "units": 100 + np.arange(len(WEEKS)) % 7})},
+    "two sheets": {"book.xlsx": {"sales": pd.DataFrame({"week": WEEKS, "units": 100 + np.arange(len(WEEKS)) % 7}), "notes": pd.DataFrame({"note": ["ask Kim"]})}},
 }
 
 
@@ -64,9 +68,8 @@ def one(job):
         files, keep, asks, name = folder / "files", folder / "keep", False, "extra"
         if kind == "alone":
             files.mkdir()
-            for file, inside in ALONE[what].items():
-                (files / file).write_bytes(inside)
-            asks, name = what in ("nothing at all", "an Excel file"), "sales" if ALONE[what] else ""
+            lay(ALONE[what], files)
+            asks, name = what in ("nothing at all", "a damaged Excel file"), "sales" if ALONE[what] else ""
         else:
             shown = put(as_known(business("clinic", seed)[0]), files)
             if kind == "next to it":
@@ -97,7 +100,8 @@ def main():
     for fine, kind, what, many, question, error in results:
         print(f"{'fine' if fine else 'BAD ':5}{kind:12}{what:34}{many:3} numbers forecast   {question or 'nothing asked'}{'   ' + error if not fine else ''}")
     print(f"\n{sum(r[0] for r in results)} of {len(results)} runs went as they should")
+    return all(r[0] for r in results)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

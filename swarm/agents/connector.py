@@ -17,7 +17,9 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
+from ..tools.layouts import figure
 from ..tools.sums import recipes
+from ..tools.words import a_list
 
 LUCK = 5                                        # how many times further than usual something must be before it is not luck
 SLICE = 300                                     # things to look at if there are many more. What holds for these holds for the others
@@ -40,6 +42,8 @@ def work(run):
         raise failed[0]
     no = {(b.about, b.says) for b in run.read("beliefs").itertuples() if b.kind == "link" and b.yours == "no"} | {(about, says) for kind, about, says in run.taken_out() if kind == "link"}
     rows = [r for r in rows if (r[1], f"{r[0]}: {r[2]}") not in no]                                   # a person said that this one is wrong
+    called = {r[2] for r in rows if r[0] == "forecast of" and figure(r[2].rpartition(".")[2]) == "forecast"}                                              # and what is called a forecast fills no stock
+    rows = [r for r in rows if not (r[0] == "in and out" and r[2] in called)]
     balance = [(r[1], r[2]) for r in rows if r[0] == "in and out"]
     rows = [r for r in rows if not (r[0] == "forecast of" and any((level, r[1]) in balance and (level, r[2]) in balance for level, _ in balance))]          # who leaves is not a forecast of who comes
     plans = {r[2] for r in rows if r[0] in ("plan for", "forecast of")}
@@ -131,7 +135,8 @@ class Connector:
             _, target, source, share = min(found, key=lambda f: f[0])
             return [self.row("goes into", target, source, 1, 1 - share, f"{link}|{source.things[0]}")]
         if link not in set(run.read("reading").file):                                       # the Mapper may know
-            run.ask("Connector", link, f"What is {link} for? The numbers in the other files do not follow it, so it is not used.")
+            read = a_list([c.replace("_", " ") for c in t.rows], 5)
+            run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
         return []
 
     def plan_for(self, plan):
@@ -163,10 +168,10 @@ class Connector:
             x = self.run.wide(n).reindex(index=y.index, columns=y.columns)
             ratio = y.sum() / x.sum().replace(0, np.nan)
             even = lambda z: (z / z.mean().replace(0, np.nan) - 1).to_numpy().ravel()
-            both = np.isfinite(even(x) + even(y))
-            if both.sum() < 12 or np.corrcoef(even(x)[both], even(y)[both])[0, 1] < max(.1, 3 / np.sqrt(len(y))):         # it has to go up and down with it
+            both, called = np.isfinite(even(x) + even(y)), figure(n.column) == "forecast"               # if its name says so, it may be a bad one
+            if both.sum() < 12 or not called and np.corrcoef(even(x)[both], even(y)[both])[0, 1] < max(.1, 3 / np.sqrt(len(y))):         # it has to go up and down with it
                 continue
-            if .4 < ratio.median() < 2.5 and rough(x) < .8 * rough(y) and (wrong := miss(x * ratio, y)) < 1.1 * miss(usual(y), y):
+            if .4 < ratio.median() < 2.5 and rough(x) < .8 * rough(y) and (wrong := miss(x * ratio, y)) < (2 if called else 1.1) * miss(usual(y), y):
                 found.append((wrong, n, ratio.median()))
         return [self.row("forecast of", real, best[1], best[2], 1 - best[0])] if (best := min(found, key=lambda f: f[0], default=None)) else []
 

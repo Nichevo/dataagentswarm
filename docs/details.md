@@ -99,7 +99,7 @@ This is part of what they worked out about the library, with the real names put 
 ### What else the tests showed
 
 - **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%. A simple average missed by 17.7%.
-- **The layout does not matter.** One file per year, months across the top, total rows, other date styles and dollar signs all gave the same answers.
+- **The layout does not matter.** The same shops were written in 61 ways, such as months across the top, a pivot table, a file for each year, orders in two files, other date styles and Excel. On five new sets of shops all 61 were read right.
 - **A file can be missing.** With any one file taken away, 96% of the answers stayed exactly the same and no false connection appeared.
 - **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 300 of their 332 strongest surprises were still at the right time. By luck it would be 1 in 5.
 - **They find groups by themselves.** The list of product families was taken away in ten made-up chains of shops. They found the three families exactly in four, and nearly in three more. In the other three they put two families together, and those two really did rise and fall together, never more than 7% apart.
@@ -121,11 +121,12 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has 31 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has 33 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
 | **Opener** | Opens whatever is in the folder, also with other separators or a title above the table | No file stops the run |
+| **Arranger** | Turns every file into a plain table: a column for each week, two heading lines, stock below sales, or the heads and the lines of orders in two files | The same numbers, whatever they looked like |
 | **Reader** | Works out what each column is | Nothing lost or counted twice |
 | **Guard** | Puts each new file next to the last good one, before the others use it | No bad file gets in |
 | **List checker** | Finds mistakes in lists, such as a case size that is ten times too large | One wrong line does not spoil the rest |
@@ -150,7 +151,7 @@ Version 1 has 31 agents in two swarms. Each has one job and is named after it, n
 
 All but the last four of these are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
 
-The other nine only work if there is something for them to do. Two of them listen to your directions, and the other seven draw and plan a supply chain, if your files hold one:
+The other ten only work if there is something for them to do. Two of them listen to your directions, and the other eight draw and plan a supply chain, if your files hold one:
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -161,6 +162,7 @@ The other nine only work if there is something for them to do. Two of them liste
 | **Shipper** | Says when everything on its way should arrive: early, likely and late | A ship and a plane have nothing in common |
 | **Planner** | Works back from what customers should want to what has to be made, sent and bought, in 60 futures | How sure it is |
 | **Rehearser** | Makes the same plan for a day half a year ago, and looks at what was really ordered after it | Not being fooled: all that came later is hidden |
+| **Stock watcher** | Says what runs out, where and in which week | One list that every page agrees with |
 | **Splitter** | Looks for a cheaper split of the work between plants, and says what customers would miss | What a change does to customers |
 | **Adviser** | Says what to do first, in a few lines with the reason behind each | What cannot wait, and not saying more than it knows |
 
@@ -320,7 +322,7 @@ Jobs should be small, about 10 to 60 seconds each, so a crash loses little and a
 
 ## What to build first
 
-Start with one PC and one folder of CSV files. Decisions come next, once the picture has earned your trust.
+Start with one PC and one folder of CSV and Excel files. Decisions come next, once the picture has earned your trust.
 
 1. **Version 1: see clearly.** Point it at a folder and set a time limit. It shows what it thinks every column is and how the files connect, and asks only where it matters. Then it makes one page: what changed, what comes next, how long things take, and **what will run out or fill up, and when**. The memory and the story checker are part of it from the start.
 2. **Version 2: decide.** You add goals and limits. It suggests how much spare to hold, how much to add and when, and how to share what is short. The five supply chain decisions are the first test.

@@ -49,8 +49,36 @@ def layouts(rng):
     yield "from one store to another", dict(lists, moved=moved), dict(from_store=CODE, to_store=CODE, item=CODE, pieces=AMOUNT)
 
 
+def said(rng):
+    """What the names of columns say, and what the numbers only show in part: a list with a few letters between its numbers, a forecast that is far off, and a plan that begins today."""
+    codes, mixed = [str(1000 + 7 * k) for k in range(24)], [f"M{k:02d}" for k in range(1, int(rng.integers(4, 7)))]
+    recipe = pd.DataFrame([(c, p, round(float(rng.uniform(.1, 2)), 2)) for c in codes for p in rng.choice([*mixed, *(f"R{k}" for k in range(200, 212))], 3, replace=False)] +
+                          [(m, f"R{k}", round(float(rng.uniform(.1, 2)), 2)) for m in mixed for k in rng.choice(np.arange(200, 212), 2, replace=False)], columns=["into", "part", "amount"])
+    sales = cross(week=WEEKS, item=codes)
+    level = rng.lognormal(3, .8, 24)[np.tile(np.arange(24), len(WEEKS))] * (1 + .3 * np.sin(sales.week.dt.dayofyear / 58))
+    sales["units"], off = rng.poisson(level), np.repeat(rng.choice([.7, 1, 1.4], 6), 4)[np.tile(np.arange(24), len(WEEKS))]
+    sales["forecast"] = sales.groupby("item").units.transform(lambda x: x.rolling(8, min_periods=1).mean().shift().bfill()) * off
+    coming = cross(week=pd.date_range(WEEKS[-1] + pd.Timedelta(days=7), periods=26, freq="7D"), item=codes)
+    coming["forecast"], coming["to_make"] = rng.uniform(5, 50, len(coming)).round(1), rng.integers(0, 90, len(coming))
+    stock = cross(week=WEEKS, part=[*codes, *mixed, *(f"R{k}" for k in range(200, 212))])
+    stock["used"] = rng.poisson(30, len(stock))
+    return dict(recipe=recipe, sales=sales.round(1), plan=coming, used=stock), set(mixed)
+
+
+def check_said(seed):
+    from swarm.methods.seen import told_ahead
+    files, mixed = said(np.random.default_rng([seed, 1]))
+    with tempfile.TemporaryDirectory() as folder:
+        run = work(start(put(files, folder + "/files"), folder + "/keep", clock=f"{WEEKS[-1] + pd.Timedelta(days=7):%Y-%m-%d} 08:00"), *READING, "connector")
+        sold = next(n for n in run.numbers("amount") if str(n) == "sales.units")
+        rows, links = run.table("recipe").rows, run.read("connections")
+        fine = {"a few codes with letters in a list of numbers": mixed <= set(rows["into"].dropna().astype(str)), "a forecast that is far off": run.table("sales").kind["forecast"] == "amount" and
+                ((links.kind == "forecast of") & (links.other == "sales.forecast")).any(), "a plan that begins today says nothing about the forecast": not told_ahead(run, sold)}
+    return [dict(seed=seed, what=what, wrong="" if ok else "not understood") for what, ok in fine.items()]
+
+
 def one(seed):
-    out = []
+    out = check_said(seed)
     for what, files, truth in layouts(np.random.default_rng(seed)):
         with tempfile.TemporaryDirectory() as folder:
             run = work(start(put(files, folder + "/files"), folder + "/keep", clock=f"{WEEKS[-1] + pd.Timedelta(days=7):%Y-%m-%d} 08:00"), *READING)

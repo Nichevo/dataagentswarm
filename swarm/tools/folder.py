@@ -17,7 +17,10 @@ LARGE = 200_000                                 # rows. A larger table of yours 
 # What each table in the folder holds. @ is a date and # a number. The first word of each group is the agent that writes it.
 HOLDS = {
     # Opener
-    "opened": "file rows# columns# did",
+    "opened": "file rows# columns# did place",
+    "first": "file line# text",
+    # Arranger. `parts` are the names of the opened files that it is made of
+    "arranged": "file rows# columns# did parts",
     # Runner, and the Reader for the day
     "about": "name value",
     # A person. Questions of earlier runs, with the answers, from questions.csv in the private folder
@@ -27,6 +30,7 @@ HOLDS = {
     # Reader. The rows of your files are in the folder `rows`
     "tables": "file shape step# rows# first@ last@",
     "columns": "file column kind sure",
+    "left_out": "file column why",
     # Guard
     "guarded": "file what then",
     # Listener, and the Adjuster for what came of it. The adjusted forecasts are in the folder `tried` too
@@ -74,7 +78,9 @@ HOLDS = {
     "rehearsed": "day@ weeks# off# repeat_off# holds# links#",
     "plan": "what item from to by low# middle# high# before# soon_low# soon# soon_high# fast#",
     "plan_weeks": "what item from to week@ low# middle# high# ago#",
-    "short": "item place chance# week@ pieces# stock# coming#",
+    "short": "item place chance# soon# week@ pieces# stock# coming#",
+    # Stock watcher
+    "runs_out": "number thing item place chance# day@ stock# coming# pieces# why",
     # Splitter
     "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
     "split_links": "how item from to share# by pieces#",
@@ -109,6 +115,10 @@ class Folder:
 
     # Plain tables
 
+    def files(self):
+        """The names of the tables in the folder `text`, as the Arranger left them, or else as the Opener did."""
+        return list((self.read("arranged") if len(self.read("arranged")) else self.read("opened")).file)
+
     def read(self, name, part=""):
         """A table that some agent wrote. If it was written in parts, all of them together, or only one."""
         file, parts = self.folder / name / f"{part}.csv" if part else self.folder / f"{name}.csv", sorted((self.folder / name).glob("*.csv"))
@@ -125,9 +135,9 @@ class Folder:
 
     def open(self, file, columns, there):
         plain, dates = [c.strip("#@") for c in columns], [c[:-1] for c in columns if c[-1] == "@"]
-        if not there:
+        rows = pd.read_csv(file, dtype={c: str for c in plain if c + "#" not in columns}, keep_default_na=False, na_values={c[:-1]: [""] for c in columns if c[-1] == "#"}) if there else ()
+        if not len(rows):
             return pd.DataFrame({c.strip("#@"): pd.Series(dtype=float if c[-1] == "#" else "datetime64[ns]" if c[-1] == "@" else object) for c in columns})
-        rows = pd.read_csv(file, dtype={c: str for c in plain if c + "#" not in columns}, keep_default_na=False, na_values={c[:-1]: [""] for c in columns if c[-1] == "#"})
         for c in dates:
             rows[c] = pd.to_datetime(rows[c], errors="coerce")
         return rows.reindex(columns=plain)

@@ -1,7 +1,7 @@
 """Reader: works out what each column is, from its values alone.
 
-Reads   opened
-Writes  tables, columns, the last day that the files know about, and the rows of every file in the folder `rows`
+Reads   arranged, and the text of every file
+Writes  tables, columns, left_out, the last day that the files know about, and the rows of every file in the folder `rows`
 Cares   that nothing is lost, and nothing is counted twice
 
 A column is one of
@@ -20,25 +20,30 @@ and a file is one of
     links     which things go with which
     facts     one row for each thing, such as the family it belongs to
 """
+import re
 from itertools import combinations
 
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import labels, names_in, read_column, same_things, whole
-from ..tools.dates import DAY, step_of
+from ..tools.cells import labels, names_in, read_column, read_numbers, same_things, whole
+from ..tools.dates import DAY, next_date, step_of
 from ..tools.folder import load
 from ..tools.lasting import is_state
+from ..tools.layouts import FIGURES, figure
+from ..tools.spells import as_days, is_spells, named_days
 from ..tools.tables import Number, Table, pivot
 
 CLOSED = 3                                      # days in a row that a business may be shut
 NEARLY = .8                                     # share of a column in a list that has to be numbers
+NOT_NOW = r"safety|\bmin|\bmax|target|minimum|maximum|reorder"               # a stock that somebody wants to have, and not what is there
 RARE = 12                                       # different labels for special days, at most
+MONTHLY = 20                                    # days in a step
 MANY = 1_000_000                                # numbers. Of a longer table, only a part of the things is looked at
 
 
 def work(run):
-    raws = {name: load(run.folder / "text", name)[0] for name in run.read("opened").file}
+    raws = {name: load(run.folder / "text", name)[0] for name in run.files()}
     try:
         tables, today = read(raws, pd.Timestamp(run.about("clock")), run.ahead)
     except Exception:                           # one of the files makes it impossible, so it is left out
@@ -59,16 +64,17 @@ def work(run):
                 t.unsure.discard(column)
         run.put(t)
     run.describe(tables)
+    run.write("left_out", [(t.name, c, why) for t in tables for c, why in t.left_out.items()])
     run.note("today", f"{today:%Y-%m-%d}")
 
 
 def read(raws, clock, ahead):
     """All files as tables, and the last day that they know about. Nothing that really happened can be later than the clock of the PC."""
-    tables = []
+    tables, names = [], {name: {c: names_in(raw[c]) for c in raw} for name, raw in raws.items()}
     for name, raw in raws.items():
         columns = {c: read_column(raw[c]) for c in raw}
         if all(k != "when" for k, _ in columns.values()):       # in a list, a few words between the numbers are most likely mistakes. The List checker looks at them
-            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") else (k, v) for c, (k, v) in columns.items()}
+            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") and not codes_elsewhere(names, name, c) else (k, v) for c, (k, v) in columns.items()}
         tables.append(Table(name, pd.DataFrame({c: v for c, (_, v) in columns.items()}), {c: {"label": "thing"}.get(k, k) for c, (k, _) in columns.items()}))
     for t in tables:                            # a name that is different on every row is a thing if another file uses it too
         for c in t.columns("note"):
@@ -96,7 +102,9 @@ def read(raws, clock, ahead):
     tables = [t for t in tables if t not in spells]
     today = find_today(tables, clock)
     tables = [t.shape == "events" and named_days(t, known([o for o in tables if o is not t]), today, ahead) or t for t in tables]
+    tables += [new for t in list(tables) for new in only_today(t, tables, today)]
     for t in tables:
+        t.left_out |= {c: why_not(t, c) for c in t.rows if t.kind[c] == "ignore" and c not in t.left_out}
         t.rows = t.rows[[c for c in t.rows if t.kind[c] != "ignore"]]
         t.kind = {c: k for c, k in t.kind.items() if c in t.rows}
         judge_numbers(t, today, tables)
@@ -106,6 +114,13 @@ def read(raws, clock, ahead):
 
 
 # Things
+
+def codes_elsewhere(names, name, c):
+    """Are the few words between the numbers in this column codes, such as M04 between 1001 and 1002? Then a column of another file holds them too, next to the same numbers."""
+    mine = names[name][c]
+    words = set(pd.Series(sorted(mine), dtype=object)[lambda x: read_numbers(x).isna()])
+    return any(len(words & other) > len(words) / 2 and same_things(mine, other) for file, columns in names.items() if file != name for other in columns.values())
+
 
 def find_codes(t, known, others, lists, last):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
@@ -193,8 +208,20 @@ def drop_totals(t):
         one, all_ = one[all_ > 0], all_[all_ > 0]
         twice = one[c][(2 * one["(value)"] - all_).abs() <= .01 * all_].value_counts() / max(len(one[others].drop_duplicates()), 1)
         if one[c].nunique() > 2 and len(total := twice[twice > .95].index):
+            many = int(t.rows[c].isin(total).sum())
+            t.left_out[f"{c}: {', '.join(map(str, total[:3]))}"] = f"{many:,} {'line is' if many == 1 else 'lines are'} the sum of the others"
             t.rows = t.rows[~t.rows[c].isin(total)].reset_index(drop=True)
             t.rows[c] = labels(t.rows[c])
+
+
+def why_not(t, c):
+    """Why nobody looks at this column."""
+    there = t.rows[c].dropna()
+    if there.nunique() < 2:
+        return "empty" if there.empty else f"always “{there.iloc[0]}”"
+    if there.is_unique or there.nunique() > .5 * len(there):
+        return "another one on nearly every line, such as a number of the line or a note"
+    return "it says nothing that the date does not say" if t.columns("when") else "it says nothing that the other columns do not say"
 
 
 def give_shape(t):
@@ -203,6 +230,8 @@ def give_shape(t):
         t.shape = "facts" if any(t.rows[c].is_unique for c in things) else "links"
     elif len(when) == 1 and t.columns("number") and not t.rows.duplicated(when + things).any():
         t.shape, t.step = "series", step_of(np.sort(t.rows[when[0]].dropna().unique()))
+        if t.step > MONTHLY and t.rows[when[0]].dropna().dt.is_month_end.all():              # 31 January stands for January, and not for the days after it
+            t.rows[when[0]] = t.rows[when[0]].dt.to_period("M").dt.start_time
     else:
         t.shape = "events"
 
@@ -211,9 +240,31 @@ def give_shape(t):
 
 def last_day(t, column):
     """The last day that a column covers."""
-    if t.shape == "events":
-        return t.rows[column].max()
-    return t.rows[t.columns("when")[0]][t.rows[column].notna()].max() + (max(round(t.step), 1) - 1) * DAY
+    return t.rows[column].max() if t.shape == "events" else next_date(last_step(t, column), t.step) - DAY
+
+
+def last_step(t, column):
+    """The first day of the last step that a series says something about."""
+    return t.rows[t.columns("when")[0]][t.rows[column].notna()].max()
+
+
+def only_today(t, tables, today):
+    """A list of what is in stock right now has no date in it. It gets the date of today, as a table of its own if the list says more than that. The numbers cannot tell, so a word has to."""
+    things = t.columns("thing")
+    known = any(same_things(names_in(t.rows[c]), names_in(o.rows[d])) for o in tables if o.shape in ("series", "events") for c in things for d in o.columns("thing"))
+    stocks = [c for c in t.columns("number") if (figure(c) or figure(t.name)) == "stock" and not re.search(NOT_NOW, f"{c} {t.name}", re.I)]
+    if t.columns("when") or not known or not stocks:
+        return []
+    key = next(([c] for c in things if t.rows[c].is_unique), things)
+    if t.rows.duplicated(key).any():
+        return []
+    rest = [c for c in t.columns("thing", "number") if c not in key + stocks]
+    new = Table(t.name if not rest else f"{t.name} today", t.rows[key + stocks].assign(date=today), dict.fromkeys(key, "thing") | dict.fromkeys(stocks, "level") | {"date": "when"}, "series", 1.)
+    if not rest:
+        tables.remove(t)
+    t.kind.update(dict.fromkeys(stocks, "ignore"))
+    t.left_out |= dict.fromkeys(stocks, f"it is how much there is today, so it is in a table of its own, {new.name}")
+    return [new]
 
 
 def filled_later(t, column):
@@ -256,15 +307,21 @@ def judge_numbers(t, today, tables):
                 t.kind[c] = "state"
                 t.unsure.add(c)
     for c in t.columns("number") if t.shape == "series" else []:
-        if last_day(t, c) > today + (max(round(t.step), 1) - 1) * DAY:
+        if last_step(t, c) > today:
             t.kind[c] = "ahead"
         else:
             like = level_or_amount(t, c)
+            if t.step > MONTHLY or .35 < like < .6:                                          # within a month, stock is used up and filled again, so the numbers cannot tell. A word may
+                like = {"stock": 1., "price": 1., "sales": 0., "supply": 0., "forecast": 0.}.get(figure(c) or figure(t.name), like)
             t.kind[c] = "level" if like > .5 else "amount"
             if .35 < like < .6 or t.rows.loc[t.rows[c].notna(), t.columns("when")[0]].nunique() < 12:
                 t.unsure.add(c)
+    flows = [t.rows[c].mean() for c in t.columns("amount") if figure(c) != "forecast"]
+    for c in t.columns("level") if t.shape == "series" else []:                                  # a forecast is as smooth as a level, but about as large as what it is a forecast of
+        if figure(c) == "forecast" and not re.search(FIGURES["stock"], c, re.I) and any(.5 < t.rows[c].mean() / flow < 2 for flow in flows if flow > 0):
+            t.kind[c] = "amount"
     for c in t.columns("special"):
-        if last_day(t, c) > today + (max(round(t.step), 1) - 1) * DAY:
+        if last_step(t, c) > today:
             t.kind[c] = "ahead"
     for c in t.columns("number", "special"):
         t.kind[c] = "fixed" if t.kind[c] == "number" else "ignore"
@@ -302,53 +359,3 @@ def level_or_amount(t, column):
     apart = np.array([(wide.diff(k) ** 2).mean().to_numpy() for k in (1, 2, 3, 4)])
     start = np.clip(np.polyfit((1, 2, 3, 4), np.nan_to_num(apart), 1)[1] / np.maximum(np.nan_to_num(apart[0]), 1e-9), 0, 1)
     return float(memory + 1 - np.average(start, weights=np.nan_to_num(wide.var().to_numpy()) + 1e-9)) / 2
-
-
-# Lists of special days
-
-def is_spells(t):
-    """Is it a list of dates from and until? Then both are filled in on every row, and there are never two at once for the same thing."""
-    if len(t.columns("when")) != 2:
-        return False
-    (first, last), things = t.stages(), t.columns("thing")
-    rows = t.rows.sort_values(first)
-    before = rows.groupby(things, observed=True)[last].shift() if things else rows[last].shift()
-    return bool(rows[[first, last]].notna().all().all() and (rows[first] <= rows[last]).all() and not (rows[first] <= before).any())
-
-
-def as_days(t, known, begin, end):
-    """A list of when something held, from one date until another, as a number for every day. It is 0 on all other days.
-
-    Such a list is known in advance: school holidays, a promotion, a closed road. What other files use as a thing stays a thing. Any other label
-    becomes a table of its own.
-    """
-    first, last = t.stages()
-    things = [c for c in t.columns("thing") if any(same_things(names_in(t.rows[c]), other) for other in known)]
-    says, out = [c for c in t.columns("thing") if c not in things], []
-    days = pd.date_range(min(begin, t.rows[first].min()), max(end, t.rows[last].max()))
-    for label, rows in t.rows.groupby(says, observed=True) if says else [((), t.rows)]:
-        spells = pd.DataFrame({"day": [pd.date_range(a, b) for a, b in zip(rows[first], rows[last])]}, rows.index).explode("day")
-        for c in t.columns("number") or [None]:
-            on = rows[things].join(spells).assign(on=rows[c] if c else 1.)
-            on = on.pivot_table("on", "day", things or (lambda _: 0), "sum", observed=True).reindex(days).fillna(0)
-            on = on.stack(list(range(on.columns.nlevels)), future_stack=True).rename("on").reset_index() if things else on.iloc[:, 0].rename("on").rename_axis("day").reset_index()
-            on = on.set_axis(["day", *things, "on"], axis=1)
-            name = ": ".join([t.name, *map(str, label), *([str(c)] if c else [])])
-            out.append(Table(name, on.assign(**{o: labels(on[o]) for o in things}), {"day": "when", "on": "ahead"} | dict.fromkeys(things, "thing"), "series", 1.))
-    return out
-
-
-def named_days(t, known, today, ahead):
-    """A list of days with a name, such as the holidays, with a row for every day. None if it is a list of something else.
-
-    It must go on after today, or have names that come back once a year. A day that is not in the list has no name, and that is known for as far as we look ahead.
-    """
-    when, says = t.columns("when"), [c for c in t.columns("thing", "ignore") if t.rows[c].nunique() > 1 and not pd.api.types.is_numeric_dtype(t.rows[c])]         # most holidays have a name of their own
-    if len(when) != 1 or not says or t.columns("number") or not t.rows[when[0]].is_unique or any(same_things(names_in(t.rows[c]), other) for c in says for other in known):
-        return None
-    again = [t.rows.sort_values(when[0]).groupby(c, observed=True)[when[0]].diff().dropna().dt.days for c in says]
-    if t.rows[when[0]].max() <= today and not any(len(gaps) >= 3 and gaps.between(300, 430).mean() >= .8 for gaps in again):
-        return None
-    rows = t.rows.dropna(subset=when).set_index(when[0])[says]
-    days = pd.date_range(rows.index.min(), max(rows.index.max(), today + ahead * DAY), name=when[0])
-    return Table(t.name, rows.reindex(days).reset_index(), {when[0]: "when"} | dict.fromkeys(says, "named"), "series", 1.)

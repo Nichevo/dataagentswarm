@@ -115,8 +115,8 @@ class Ears:
 
     def nobody(self, text):
         known = {k: v for names in self.names.values() for k, v in names.items()}
-        close = get_close_matches(tidy(text), known, 1, .6)
-        return f"There is no “{text}” in your files." + (f" Did you mean “{known[close[0]]}”?" if close else "")
+        close = get_close_matches(tidy(text), known, 2, .8) or get_close_matches(tidy(text), known, 1, .6)
+        return f"There is no “{text}” in your files." + (f" Did you mean {' or '.join(f'“{known[c]}”' for c in close)}?" if close else "")
 
     def number(self, text, kinds):
         """The number that a line is about. If it does not say, that is the amount with the most lines in the files, and it says so."""
@@ -207,6 +207,9 @@ class Ears:
         if do == "leave out":
             many = self.leave_out(parts)
             return [base | dict(said=f"{start(what)} is left out: {many:,} lines with a date.")]
+        file = next((t for t in self.run.names() if tidy(t) == tidy(number)), None)
+        if do == "stay quiet about" and file and not parts:     # everything in it, also dates
+            return [base | dict(number=file, said=f"No lines about {file}. The numbers are still on the dashboard.")]
         some = [n for n in ([self.number(number, [f for f, _ in parts])[0]] if number.strip() else self.numbers) if all(self.column(n, f) for f, _ in parts)]
         if not some:
             raise Unclear(f"No number in your files can be split like that: {what}.")

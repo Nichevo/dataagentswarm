@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .tools import cells, costs, dates, lasting, nests, packed, playing, scores, season, sums, trips, wanted, words
+from .tools import cells, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, wanted, words
 from .tools.network import Map
 from .tools.tables import Number, Run, Table
 
@@ -90,6 +90,13 @@ def check():
     yield "days in weeks", list(dates.in_weeks(days, days.index[-1], "sum")) == [7, 6, 7] and dates.in_weeks(days, days.index[-1], "mean").index[0] == DAYS[0] + pd.Timedelta(days=3)
     yield "codes that look like huge numbers", cells.to_numbers(pd.Series(["3e2147483648abc", "3e2147483648", "9.5e-05"])).notna().tolist() == [False, False, True]
     yield "numbers and dates in text", cells.read_column(pd.Series(["1,5", "2,25", "3,0", "4,75"] * 5))[0] == "number" and cells.read_column(pd.Series(["2024-01-31", "2024-02-01"] * 9))[0] == "when"
+    yield "numbers and months in other ways", list(cells.read_column(pd.Series(["1.234,5", "12-", "3,25"] * 6))[1][:3]) == [1234.5, -12, 3.25] and \
+        list(cells.read_column(pd.Series(["01.2024", "02.2024"] * 9))[1][:2]) == [pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1)]
+    months = pd.DataFrame({"a": [31., 29.]}, index=pd.to_datetime(["2024-01-01", "2024-02-01"]))
+    spread, known = dates.spread(months, 31, pd.Timestamp(2024, 3, 4), np.arange(-9, -1))
+    yield "months in weeks", same(spread[0], 7) and known.all()
+    wide = pd.DataFrame({"item": ["A", "B"]} | {f"W{k:02d} 2024": [str(k), str(k + 5)] for k in range(1, 11)})
+    yield "a column for each week", layouts.plain(wide, [], "sales")[0].shape == (20, 3)
     yield "a part of the steps", same(dates.share_within(DAYS[:4], 7, DAYS[1], DAYS[2] + pd.Timedelta(days=3)), [0, 1, 4 / 7, 0])
     a = pd.DataFrame(dict(a=[10., 10], b=[30., 30]), DAYS[:2])
     yield "how far off", same(scores.mark(a * 1.1, a, False, 7)[:3], (.1, .1, 2 * .1 / 2.1)) and scores.pick(dict(x=[(.1, 0)], y=[(.05, 0)])) == "y"

@@ -14,7 +14,7 @@ import pandas as pd
 
 from ..tools.dates import DAY
 from ..tools.sums import recipe as learned
-from ..tools.network import BACK, HERE, Map, complete_from, index_of, moves_of, on, recipe_of, weekly
+from ..tools.network import BACK, HERE, LONGEST, Map, complete_from, index_of, moves_of, on, recipe_of, weekly
 
 ADDS_UP = .08                                   # how far off it may be, as a share of what came in
 SAME = .15                                      # the same for what is made and what is used in files without places, because part of it is still on its way
@@ -69,7 +69,7 @@ def families(run, t):
 def try_all(run, t, item, place, begin):
     """Every way of reading the files with this file for what moved, and the ones that add up best: ({what: (file, column)}, how far off over the whole time, how far off from week to week, and what is held against it)."""
     want = {item, place} - {""}
-    series = [n for n in run.numbers("amount", "level") if not n.events and run.step(n) <= 7 and {run.family(n.table, c) for c in n.things} == want and len(n.things) == len(want)]
+    series = [n for n in run.numbers("amount", "level") if not n.events and run.step(n) <= LONGEST and {run.family(n.table, c) for c in n.things} == want and len(n.things) == len(want)]
     levels, amounts = series, [n for n in series if not run.is_level(n)]                   # the Reader can take a stock for an amount, but it does not add up as one
     column = {f: [c for c in t.columns("thing") if run.family(t.name, c) == f] for f in want}
     pieces = [c for c in t.columns("fixed", "amount") if pd.api.types.is_numeric_dtype(t.rows[c])]
@@ -78,6 +78,7 @@ def try_all(run, t, item, place, begin):
     ends = [dict(to=(t.name, b), **({"from": (t.name, a)} if a else {})) for a, b in [*permutations(column[place], 2), *((None, b) for b in column[place])]] if place else [{}]
     start = {"item": ("", item), "item column": (t.name, column[item][0]), "moves": (t.name, "")} | ({"place": ("", place)} if place else {})
     seen = {(n, level): (*(w := weekly(run, n, begin, level)), index_of(run, n, w[1], item, place)) for n in series for level in {n not in amounts, True}}
+    levels, amounts = ([n for n in some if seen[n, n not in amounts][2] < BACK] for some in (levels, amounts))       # not what is only known for today
     return [x for end in ends for x in with_ends(run, start | end, pieces, levels, amounts, seen, [None, *recipes_in(run, item)], begin)]
 
 
@@ -137,7 +138,7 @@ def made_apart(run, r, begin):
     s, _ = moves_of(run, r, begin)
     first = complete_from(s, begin, 0)
     sent = s[(s.ordered >= begin - pd.Timedelta(weeks=BACK - first))].groupby("item").pieces.sum()
-    series = lambda family: [n for n in run.numbers("amount") if not n.events and run.step(n) <= 7 and [run.family(n.table, c) for c in n.things] == [family]]
+    series = lambda family: [n for n in run.numbers("amount") if not n.events and run.step(n) <= LONGEST and [run.family(n.table, c) for c in n.things] == [family]]
     found = {}
     for n in series(r["item"][1]):
         x, things, _ = weekly(run, n, begin)

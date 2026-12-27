@@ -42,10 +42,15 @@ def work(run):
 
 def hushed(quiet, line):
     """Did a person ask for no lines about this? It is about the whole number, or about this name and everything inside it."""
-    about = line[2] if isinstance(line[2], tuple) else (line[2], "", "")
-    mine = dict(zip(about[1].split("|"), about[2].split(", "))) if "|" in about[1] else {about[1]: about[2]}
-    return line[0] not in ("yours", "asked") and any((q.number == about[0] or q.number.startswith(f"{about[0]}.") and not q.by) and (not q.by or all(mine.get(b) == g for b, g in zip(q.by.split("|"), q.group.split(", ") if "|" in q.by else [q.group])))
-                                                     for q in quiet.itertuples())
+    if line[0] in ("yours", "asked"):
+        return False
+    number, by, group = line[2] if isinstance(line[2], tuple) else (line[2], "", "")
+    mine = dict(zip(by.split("|"), group.split(", "))) if "|" in by else {by: group}
+    for q in quiet.itertuples():
+        same = q.number == number or number.startswith(f"{q.number}.") or q.number.startswith(f"{number}.") and not q.by
+        if same and (not q.by or all(mine.get(b) == g for b, g in zip(q.by.split("|"), q.group.split(", ") if "|" in q.by else [q.group]))):
+            return True
+    return False
 
 
 def same_news(a, b):
@@ -77,10 +82,11 @@ def focus(run):
 
 
 def runs_out(run):
-    """What should be empty within four weeks, how much of it, and which one first."""
+    """What should be empty within four weeks, how much of it, and which one first. Where there is a plan, the Adviser says it, because that knows what is on the way."""
+    planned = {f"{r.file}.{r.column}" for r in run.read("reading").query("what == 'stock'").itertuples()} & set(run.read("runs_out").number)
     for r in run.read("numbers").query("kind == 'level' and things != ''").itertuples():
         n, ahead = run.number(r.number), run.forecast(r.number)
-        if ahead is None:
+        if ahead is None or r.number in planned:
             continue
         y = run.history(n).reindex(columns=ahead.columns)
         line, soon = EMPTY * y.mean(), ahead[ahead.index <= run.today + SOON * DAY]

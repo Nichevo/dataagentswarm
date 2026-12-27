@@ -1,0 +1,64 @@
+# Tries every change on a new Windows PC, with nothing but the libraries in environment.yml. Everything in it is made up.
+name: Does it still work?
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "0"           # as on a PC where nobody has changed anything
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the libraries
+        run: |
+          "$CONDA/Scripts/conda.exe" env create --yes --quiet --prefix "$RUNNER_TEMP/brains"
+          "$CONDA/Scripts/conda.exe" list --prefix "$RUNNER_TEMP/brains"
+          mkdir "$RUNNER_TEMP/bin"
+          printf '%s\n' '#!/bin/bash' '"$CONDA/Scripts/conda.exe" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python "$@"' > "$RUNNER_TEMP/bin/brains"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: The whole swarm on made-up shops, two times
+        run: |
+          brains tests/made_up.py shops "$RUNNER_TEMP/my files"
+          brains -m swarm "$RUNNER_TEMP/my files/shops" "$RUNNER_TEMP/my files/swarm"
+          brains -m swarm "$RUNNER_TEMP/my files/shops" "$RUNNER_TEMP/my files/swarm"
+          test -f "$RUNNER_TEMP/my files/swarm/pages/how-read.html"
+          cat "$RUNNER_TEMP/my files/swarm/runs/"*/report.txt
+      - name: Files in many layouts
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: brains tests/test_layouts.py --seeds 601
+      - name: Files that are open in Excel
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          brains tests/test_open_files.py --rounds 60
+          brains tests/test_windows.py
+      - name: Files that are damaged or strange
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: brains tests/test_strange_files.py
+      - name: Libraries that are missing
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: brains tests/test_libraries.py
+      - name: A supply chain, by week, and by month with orders in two files
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          brains tests/test_network.py --seeds 1 2
+          brains tests/test_network.py --seeds 1 2 --monthly --orders

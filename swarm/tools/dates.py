@@ -64,4 +64,24 @@ def in_weeks(x, today, how):
     begin = today + DAY
     first, last = -(((begin - x.index[0]).days + 1) // 7), ((x.index[-1] - begin).days - 5) // 7           # one day may be missing at each end
     weeks = x.groupby((x.index - begin).days // 7).agg(how).reindex(range(first, last + 1))
-    return (weeks.fillna(0) if how == "sum" else weeks.ffill()).set_axis([begin + pd.Timedelta(days=7 * k) for k in range(first, last + 1)])
+    return (weeks.fillna(0) if how == "sum" else weeks.ffill()).set_axis(begin + pd.to_timedelta(7 * np.arange(first, last + 1), "D"))
+
+
+def spread(y, step, begin, weeks, level=False):
+    """Months, or any other steps longer than a week, as weeks that start a number of `weeks` from the day `begin`: things x weeks, and which weeks are known.
+
+    An amount is spread evenly over the days of its month. A level is what it was at the end of a month, and moves in a straight line in between.
+    """
+    dates = pd.DatetimeIndex(y.index)
+    start, end = np.asarray((dates - begin).days, float), np.asarray((ends(dates, step) - begin).days, float) + 1
+    if start[0] < 0 < end[-1] and max(weeks) <= 0:                                          # the last month is not over yet, so it holds what there was until today
+        end[-1] = 0
+    left, right = 7. * np.asarray(weeks), 7. * np.asarray(weeks) + 7
+    values = np.nan_to_num(y.to_numpy(float))
+    known = (right > start[0]) & (left < end[-1])
+    if level:
+        at = np.clip(np.searchsorted(end, right), 1, max(len(end) - 1, 1)) if len(end) > 1 else np.zeros(len(right), int)
+        far = np.clip((right - end[at - 1]) / np.maximum(end[at] - end[at - 1], 1), 0, 1)[:, None]
+        return (values[at - 1] * (1 - far) + values[at] * far).T * known, known
+    share = np.clip(np.minimum(end, right[:, None]) - np.maximum(start, left[:, None]), 0, None) / np.maximum(end - start, 1)
+    return (share @ values).T, known

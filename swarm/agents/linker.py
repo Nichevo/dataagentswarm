@@ -1,6 +1,6 @@
 """Linker: finds which columns in different files hold the same things, also if the codes are written differently.
 
-Reads   opened, and the text of every file
+Reads   arranged, and the text of every file
 Writes  things, rewritten, and the text of a file again if its codes are written in another way now
 Cares   that no link is lost, and that no false one is made
 
@@ -53,7 +53,7 @@ class Group:
 
 
 def work(run):
-    files = {name: load(run.folder / "text", name)[0] for name in run.read("opened").file}
+    files = {name: load(run.folder / "text", name)[0] for name in run.files()}
     linker = Linker(files, run)
     for step in (linker.two_in_one, linker.written_differently, linker.translated, linker.small_numbers_apart):
         step()

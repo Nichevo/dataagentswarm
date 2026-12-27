@@ -273,13 +273,16 @@ def files(world, play, now=None, hide=True, rng=None):
     i, p = np.nonzero(w.makes)
     out["costs"] = pd.DataFrame({"place": code[p], "item": item[i], "cost": w.make[i, p]})
     out["prices"] = pd.DataFrame([(item[r], code[x], q) for (r, x), q in w.price.items() if ((w.item == r) & (w.source == x)).any()], columns=["item", "place", "price"])
-    if not hide:
-        return out, code
+    return (hidden(out, rng) if hide else out), code
+
+
+def hidden(out, rng):
+    """The same files, with names that say nothing."""
     hidden = {}
     for k, name in enumerate(rng.permutation(list(out))):
         t = out[name][list(rng.permutation(list(out[name])))]
         hidden[f"file {k + 1}"] = t.rename(columns={c: f"{'abcdefghij'[k]}{j + 1}" for j, c in enumerate(t)})
-    return hidden, code
+    return hidden
 
 
 def spoken(world, play):
