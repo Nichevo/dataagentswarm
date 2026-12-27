@@ -4,7 +4,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from .periods import read_periods
+from .periods import like_periods, read_periods
 
 FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%y", "%m/%d/%y", "%d.%m.%y", "%d %b %Y", "%d-%b-%Y", "%d-%b-%y", "%d %b %y", "%d %B %Y", "%b %d, %Y",
            "%B %d, %Y", "%b %Y", "%b-%y", "%Y-%m", "%Y/%m/%d", "%Y.%m.%d", "%Y%m%d")
@@ -46,25 +46,33 @@ def labels(column):
     return pd.Series(pd.Categorical.from_codes(np.append(np.cumsum(used) - 1, -1)[place], names[used].astype(object)), column.index)
 
 
+def a_taste(text):
+    """A few of many values, spread evenly. What does not look like a date there is no column of dates."""
+    return text.iloc[np.linspace(0, len(text) - 1, min(TASTE, len(text))).astype(int)] if len(text) > TASTE else text
+
+
 def read_dates(text, share=MOST):
     """The dates in a column of different values, or None if they are something else.
 
     If 01/08 can be read two ways, always the first of the month wins, and then the reading with the steadier gaps.
     """
-    text = text.str.replace(CLOCK, "", regex=True).str.replace(BEFORE, "", regex=True, flags=re.I)
-    few = text.iloc[np.linspace(0, len(text) - 1, min(TASTE, len(text))).astype(int)] if len(text) else text
+    clean = lambda text: text.str.replace(CLOCK, "", regex=True).str.replace(BEFORE, "", regex=True, flags=re.I)
+    few, all_ = clean(a_taste(text)), None
     best, steadiest = None, np.inf
     for form in FORMATS if len(text) else ():
         if pd.to_datetime(few, format=form, errors="coerce").notna().mean() < min(.5, share):
             continue
-        found = pd.to_datetime(text, format=form, errors="coerce")
+        all_ = clean(text) if all_ is None else all_
+        found = pd.to_datetime(all_, format=form, errors="coerce")
         if found.notna().mean() < share or not found.dropna().dt.year.between(1950, 2100).all():
             continue
         gaps = np.diff(np.sort(found.dropna().unique())) / np.timedelta64(1, "D")
         uneven = -1 if (found.dropna().dt.day == 1).all() else gaps.std() / gaps.mean() if len(gaps) else 0
         if uneven < steadiest - 1e-9:
             best, steadiest = found, uneven
-    return best if best is not None else read_periods(text) if share == MOST and len(text) else None
+    if best is not None or share != MOST or not len(text) or not like_periods(few):
+        return best
+    return read_periods(clean(text) if all_ is None else all_)
 
 
 def to_numbers(text):

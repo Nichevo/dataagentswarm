@@ -44,8 +44,8 @@ def work(run):
     for name, (raw, some) in together(new).items():                                             # a wide table for each year only fits together now
         out[name], parts[name] = raw, [p for s in some for p in parts[s]]
         said[name] = [what for s in some for what in said[s]] + ([f"put together from {len(some)} files"] if len(some) > 1 else [])
-    for heads, lines in orders(out):
-        out[lines], taken = with_heads(out[lines], out[heads], *orders_in(out[heads], out[lines]))
+    for heads, lines, a, b in orders(out):
+        out[lines], taken = with_heads(out[lines], out[heads], a, b)
         said[lines].append(f"{', '.join(taken)} came from {heads}")
         parts[lines] += parts[heads]
         if not any(read_column(out[heads][c])[0] == "number" for c in out[heads] if c not in taken):
@@ -162,30 +162,30 @@ def parts_of_one(a, b):
 # Orders and their lines
 
 def orders(tables):
-    """Pairs of files, one with a line for each order and one with a line for each item of it. No other file knows the numbers of the orders, otherwise they could be items or stores."""
-    used = {(n, c): {tidy(v) for v in names} for n, raw in tables.items() for c in raw if len(names := names_in(raw[c])) >= ORDERS and read_column(raw[c])[0] != "when"}
+    """Pairs of files, one with a line for each order and one with a line for each item of it, and the columns that have the number of the order. No other file knows those numbers,
+    otherwise they could be items or stores."""
+    when = {n: [c for c in raw if read_column(raw[c])[0] == "when"] for n, raw in tables.items()}
+    codes = {(n, c): {tidy(v) for v in names} for n, raw in tables.items() for c in raw if c not in when[n] and len(names := names_in(raw[c])) >= ORDERS}
     out = []
-    for heads, lines in [(a, b) for a in tables for b in tables if a != b]:
-        if (pair := orders_in(tables[heads], tables[lines])) is None or any(lines == b or heads == b for _, b in out):
+    for heads, lines in [(a, b) for a in tables for b in tables if a != b and when[a]]:
+        if any(lines in pair[:2] or heads == pair[1] for pair in out) or (pair := orders_in(heads, lines, tables, when[lines], codes)) is None:
             continue
-        if not any(len(used[lines, pair[1]] & codes) > .5 * len(used[lines, pair[1]]) for (n, _), codes in used.items() if n not in (heads, lines)):
-            out.append((heads, lines))
+        mine = codes[lines, pair[1]]
+        if not any(len(mine & other) > .5 * len(mine) for (n, _), other in codes.items() if n not in (heads, lines)):
+            out.append((heads, lines, *pair))
     return out
 
 
-def orders_in(heads, lines):
+def orders_in(heads, lines, tables, dates, codes):
     """The column with the number of the order in both files, or None if they are something else."""
-    if not any(read_column(heads[c])[0] == "when" for c in heads):
-        return None
-    dates = [c for c in lines if read_column(lines[c])[0] == "when"]
-    for a in [c for c in heads if heads[c].is_unique and len(heads) >= ORDERS]:
-        codes = {tidy(v) for v in names_in(heads[a])}
-        for b in [c for c in lines if c not in dates]:
-            mine = lines[b].astype(object).map({v: tidy(v) for v in names_in(lines[b])})
-            there = set(mine.dropna())
-            if len(there) < ORDERS or len(there & codes) < .95 * len(there) or mine.is_unique or np.mean([v.isdigit() for v in there]) > .5 and len(max(there, key=len)) < 4:
+    for a in [c for c in tables[heads] if (heads, c) in codes and tables[heads][c].is_unique]:
+        for b in [c for c in tables[lines] if (lines, c) in codes]:
+            there = codes[lines, b]
+            if len(there & codes[heads, a]) < .95 * len(there) or np.mean([v.isdigit() for v in there]) > .5 and len(max(there, key=len)) < 4:
                 continue
-            if all(lines[c].groupby(mine).nunique().mean() <= FEW for c in dates):              # an item is sold on many days, but an order has only one
+            raw = tables[lines]
+            mine = raw[b].astype(object).map({v: tidy(v) for v in names_in(raw[b])})
+            if not mine.is_unique and all(raw[c].groupby(mine).nunique().mean() <= FEW for c in dates):              # an item is sold on many days, but an order has only one
                 return a, b
     return None
 

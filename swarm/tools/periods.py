@@ -62,6 +62,12 @@ def in_a_row(dates, kind):
     return float(np.mean(np.diff(dates) <= np.timedelta64(usual, "D"))) >= .95
 
 
+def like_periods(few):
+    """Do these values look like periods? A quick look at some of them saves reading them all."""
+    few = few.astype(str).str.strip()
+    return any(few.str.fullmatch(pattern.pattern, flags=re.I).mean() >= .5 for pattern in FORMS.values())
+
+
 def read_periods(text):
     """The first day of each period in a column of different values, or None if they are something else."""
     text = text.astype(str).str.strip()
