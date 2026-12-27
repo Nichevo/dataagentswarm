@@ -20,6 +20,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
 a{color:var(--blue)}a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}nav{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 16px;font-size:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.card{display:flex;flex-direction:column;gap:2px;color:var(--ink);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .card:hover{border-color:var(--quiet)}.card b{color:var(--blue)}.card span{color:var(--quiet);font-size:14px}
+pre{font:13px/1.5 ui-monospace,Consolas,monospace;margin:0;padding:8px 10px;background:var(--page);border-radius:8px}.flag{font-size:13px;font-weight:600;background:var(--mark);border-radius:6px;padding:1px 8px;margin-left:6px}.careful{background:var(--mark);border-radius:10px;padding:10px 14px}
 @media (max-width:480px){.more{padding:0 14px 14px}th,td{padding-left:6px;font-size:13px}td.words,th.words{min-width:64px}}
 """
 

@@ -9,10 +9,10 @@ from html import escape
 import numpy as np
 import pandas as pd
 
-from . import supply
+from . import reading, supply
 from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
 from .tools.dates import in_weeks
-from .tools.words import amount, date, days, named, percent, place, start
+from .tools.words import amount, date, days, named, percent, period, place, start
 from .yours import OURS
 
 AT_TOP = dict(asked=5, focus=3, out=2, late=1, gone=1, jumped=2, change=2, expected=1, new=1, news=1, list=1, group=0, file=1)        # how many lines of each kind go at the top
@@ -174,7 +174,8 @@ class Page:
         for r in self.run.read("could").query("planned > 0").itertuples():
             what, says = named(r.other), lambda x: f"about {amount(x)} ({100 * (x / r.planned - 1):+.0f}%)"
             without = f"Without {what} it would be {says(r.none)}." if abs(r.none / r.planned - 1) > .005 else f"Hardly any of that comes from {what}."
-            out.append(f"{start(named(r.number))} should be {amount(r.planned)} in the next 4 weeks. {without} With as much of it as in the 4 weeks from {date(r.since)}, the busiest so far, it would be {says(r.most)}.")
+            size = period(self.run.step(self.run.number(r.number))).removeprefix("in ").removeprefix("a ")                                            # 4 weeks, or month
+            out.append(f"{start(named(r.number))} should be {amount(r.planned)} in the next {size}. {without} With as much of it as in the {size} from {date(r.since)}, the busiest so far, it would be {says(r.most)}.")
         return "<h2>What another plan could change</h2>" + "".join(f"<p>{escape(x)}</p>" for x in out) + "<p class=quiet>The same forecast again, with everything else as it is.</p>" if out else ""
 
     def forecasts(self):
@@ -182,7 +183,7 @@ class Page:
         for number, c in self.chosen.iterrows():
             all_, one = (s.loc[(s.number == number) & (s.by == ""), k] for k in ("miss", "one_by_one"))
             rows.append([start(named(number)), percent(all_.iloc[0]) if len(all_) else "", percent(one.iloc[0]) if len(one) else "", c.method if c.days else f"{c.method}, because {c.why}"])
-        return table(["", "Total", "One by one", "Method"], rows, (0, 3)) + "<p class=quiet>How far off the forecasts were on earlier days, over four weeks at a time, with everything after that day hidden.</p>" if rows else ""
+        return table(["", "Total", "One by one", "Method"], rows, (0, 3)) + "<p class=quiet>How far off the forecasts were on earlier days, over four weeks or a month at a time, with everything after that day hidden.</p>" if rows else ""
 
     def beliefs(self):
         words = {"column": "{} is an {}", "link": "{} goes together with {}", "time": "{}: how long it takes is told best by {}"}
@@ -228,6 +229,11 @@ class Page:
         return [*self.run.read("problems").what, *(f"{start(named(n))} is not on the dashboard, because the Dashboard checker does not agree with it: {why}." for n, why in getattr(self, "off", [])),
                 *([f"{self.failed} parts of this page could not be made."] if self.failed else [])]
 
+    def how_read(self):
+        """How every file was read, and in one line if all of them were."""
+        said, wrong = self.part(reading.short, self.run) or ("", False)
+        return said, wrong, self.part(reading.page, self.run, table)
+
     def trust(self, boards):
         """How sure all of it is, in parts: (name, what is in it)."""
         wrong, claims, (beliefs, many) = getattr(self, "wrong", self.told[:0]), self.run.read("claims"), self.part(self.beliefs) or ("", 0)
@@ -272,6 +278,8 @@ class Page:
         boards = self.part(self.boards) or []
         focus, trust, lines = self.part(self.focus, boards) or [], "".join(fold(*x) for x in self.trust(boards)), self.unsure(first)
         supplies, do = self.supplies(), self.part(supply.first, self.run, fold)
+        said, wrong, read = self.how_read()
+        trust, asked = fold("How your files were read", read) + trust, (f"<p>{escape(said)} Which ones is below, under “How your files were read”.</p>" if wrong else "") + asked
         do = do and f"<h2>What to do first</h2>{do}"
         behind = "".join(f"<details><summary>{escape(name)}</summary><div class=more>{html}</div></details>" for _, name, _, html in supplies)
         if boards:

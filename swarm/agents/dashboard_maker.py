@@ -1,6 +1,6 @@
 """Dashboard maker: packs every number, week by week and thing by thing, so that the page can add up any part of it that a person picks.
 
-Reads   numbers, chosen, slices, connections, and the forecasts of the methods that got the job
+Reads   numbers, chosen, slices, connections, runs_out, and the forecasts of the methods that got the job
 Writes  boards: which file holds which number. The files themselves are in the folder `board`, one for each number
 Cares   about the same total, whichever way it is cut
 
@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from ..tools.dates import DAY, in_weeks
+from ..tools.dates import in_weeks
 from ..tools.folder import at_once
 from ..tools.packed import squeeze
 from ..tools.words import named
@@ -20,7 +20,7 @@ BACK = 60                                       # weeks of history, so that the 
 STEPS = 40                                      # the same for months and longer steps
 THINGS = 20000                                  # for one number. The smaller ones are put together, so that all sums stay right
 OTHERS, FEW = "(the smaller ones)", 200         # those keep the names that few enough things share
-EMPTY, SOON = .02, 28                           # a level has run out below this share of its average, and how many days ahead that is worth a warning
+SHOULD = .5                                     # what is less likely than this is not on the dashboard
 
 
 def work(run):
@@ -52,7 +52,7 @@ def pack(run, n, near):
     if ahead is not None:                                       # with what is new, and is only in the forecast because a person asked for it
         whole = whole.reindex(columns=whole.columns.append(ahead.columns.difference(whole.columns, sort=False)), fill_value=0.)
     ahead = whole[:0] if ahead is None else ahead.reindex(columns=whole.columns).fillna(0)
-    out = runs_out(run, whole, ahead) if level and n.things else {}
+    out = runs_out(run, n, whole.columns) if level and n.things else {}
     real, ahead = (in_weeks(x, run.today, "last" if level else "sum") if step < 7 else x for x in (whole, ahead))
     real = real.tail(BACK if step <= 7 else STEPS)
     if not len(real):
@@ -95,13 +95,12 @@ def largest(ways, values, many, out):
     return [(*way[:-1], np.r_[x[alone], added.index.get_level_values(k).to_numpy()].astype(object)) for k, (way, x) in enumerate(zip(ways, texts))], np.concatenate([values[alone], added.to_numpy()]), {int(place[k]): d for k, d in out.items()}
 
 
-def runs_out(run, y, ahead):
-    """Which things should be empty soon and are not yet, and when: {place: date}."""
-    if not len(ahead) or y.min().min() < 0:
-        return {}
-    line, soon = EMPTY * y.mean(), ahead[ahead.index <= run.today + SOON * DAY]
-    empty = (soon <= line).to_numpy() & (y.iloc[-1] > line).to_numpy()
-    return {int(k): f"{soon.index[empty[:, k].argmax()]:%Y-%m-%d}" for k in np.flatnonzero(empty.any(axis=0))} if len(soon) else {}
+def runs_out(run, n, things):
+    """What the Stock watcher says about each thing that should run out soon: {place: date}."""
+    r = run.read("runs_out")
+    r = r[(r.number == str(n)) & ~(r.chance < SHOULD)]
+    day = dict(zip(r.thing, r.day))
+    return {k: f"{day[name]:%Y-%m-%d}" for k, x in enumerate(things) if (name := ", ".join(map(str, x)) if isinstance(x, tuple) else str(x)) in day}
 
 
 def missed(run, n, ways):

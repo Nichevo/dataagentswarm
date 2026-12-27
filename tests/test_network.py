@@ -16,14 +16,14 @@ import pandas as pd
 from made_up import HERE, put, start, whole, work
 
 sys.path.insert(0, str(HERE / "experiments" / "network"))
-from world import World, files, names, until_today                                          # noqa: E402
+from world import World, files, hidden, names, until_today                                          # noqa: E402
 
 from swarm.tools.network import Map                                                         # noqa: E402
 from swarm.agents.planner import MISSED                                                     # noqa: E402
 from swarm.agents.splitter import SLOWLY, STOP, TODAY                                      # noqa: E402
 from swarm.tools.playing import both, play, ranges                                                # noqa: E402
 
-WEEKS, BEFORE = 26, ("opener", "linker", "reader", "guard", "list_checker", "join_checker", "mapper")
+WEEKS, BEFORE = 26, ("opener", "arranger", "linker", "reader", "guard", "list_checker", "join_checker", "mapper")
 ROLES = ("supplier", "plant", "warehouse", "store")
 
 
@@ -118,12 +118,36 @@ def other_splits(seed, code, m):
     return pd.DataFrame(out)
 
 
+def by_month(table):
+    """The same files with one line a month. The shipments keep their days."""
+    out = {}
+    for name, t in table.items():
+        if "week" in t:
+            keys = t.assign(week=pd.to_datetime(t.week).dt.strftime("%Y-%m")).groupby([c for c in t if c in ("week", "place", "item")], as_index=False)
+            t = keys.last() if name == "stock" else keys.sum(min_count=1)
+        out[name] = t
+    return out
+
+
+def heads_and_lines(table):
+    """The shipments in two files: one line for each order with where it went and when, and one for each item in it."""
+    s = table.pop("shipments")
+    head = [c for c in s if c not in ("number", "item", "pieces", "freight")]
+    s["order"] = "PO" + (s.groupby(head, dropna=False).ngroup() + 70001).astype(str)
+    return table | {"orders": s.drop_duplicates("order")[["order", *head]], "order lines": s[["order", "item", "pieces", "freight"]]}
+
+
 def one(job):
-    seed, all_, splits, unsaid = job
+    seed, all_, splits, unsaid, how = job
     w = World(seed)
     table, code = files(w, until_today(w))
     if unsaid:
         table = {name: t.drop(columns=[c for c in t if t[c].isin(["sea", "air"]).any()]) for name, t in table.items()}
+    if how:
+        table, code = files(w, until_today(w), hide=False)
+        table = by_month(table) if "monthly" in how else table
+        table = heads_and_lines(table) if "orders" in how else table
+        table = table if "names" in how else hidden(table, np.random.default_rng(6))
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         run = whole(put(table, folder / "files"), folder / "keep") if all_ else work(start(put(table, folder / "files"), folder / "keep"), *BEFORE)
@@ -143,9 +167,12 @@ def main():
     parser.add_argument("--whole", action="store_true")
     parser.add_argument("--splits", action="store_true", help="also live for a year with each split, about a minute more")
     parser.add_argument("--unsaid", action="store_true", help="no column says whether something went by sea or by air")
+    parser.add_argument("--monthly", dest="how", action="append_const", const="monthly", help="one line a month for sales, stock and production")
+    parser.add_argument("--orders", dest="how", action="append_const", const="orders", help="shipments in two files, with a line for each order and a line for each item in it")
+    parser.add_argument("--names", dest="how", action="append_const", const="names", help="files and columns have names that say what they are")
     a = parser.parse_args()
     with ProcessPoolExecutor(1 if a.whole else 4) as pool:
-        both_ = list(pool.map(one, [(s, a.whole, a.splits, a.unsaid) for s in a.seeds]))
+        both_ = list(pool.map(one, [(s, a.whole, a.splits, a.unsaid, a.how or []) for s in a.seeds]))
     r = pd.DataFrame([x for x, _ in both_])
     print(r.round(3).to_string(index=False))
     x = r.mean()
@@ -155,7 +182,8 @@ def main():
     if a.splits:
         x = pd.concat([y for _, y in both_])
         print("\nOther splits, told and what happened\n" + (100 * x.groupby("how", sort=False).mean(numeric_only=True)).round(1).assign(networks=x.groupby("how", sort=False).size()).to_string())
+    return r.links.min() > .9 and r.off.max() < .02
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

@@ -29,6 +29,7 @@ class Table:
     shape: str = ""                             # series, events, links or facts
     step: float = 0.                            # days between dates, in a series
     unsure: set = field(default_factory=set)    # columns that a person should confirm
+    left_out: dict = field(default_factory=dict)        # column -> why it is not looked at
 
     def columns(self, *kinds):
         return [c for c in self.rows if self.kind.get(c) in kinds]

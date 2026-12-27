@@ -18,6 +18,8 @@ from made_up import ALL, TODAY, as_known, business, put, whole
 import numpy as np
 import pandas as pd
 
+from swarm.tools.dates import share_within
+
 NOW = datetime(TODAY.year, TODAY.month, TODAY.day, 8)
 HEAD = ["do", "number", "who", "value", "from", "until"]
 QUICK = [("not allowed", "what all of them teach, what a ready-made model says, a ready-made model that knows what is coming")]          # the methods that take long have nothing to do with this
@@ -73,7 +75,7 @@ def drawn(name, seed):
         heard, was, now = answers(folder / "keep"), before(run, number), run.forecast(number)
         k, steps = run.number(number).things.index(thing), was.index
         length = run.step(run.number(number))
-        within = lambda a, b: np.array([max((min(d + pd.Timedelta(days=max(length, 1)), b + pd.Timedelta(days=1)) - max(d, a)).total_seconds(), 0) / 86400 / max(length, 1) for d in steps])
+        within = lambda a, b: share_within(steps, length, a, b)
         monthly = length >= 28
         on, late = within(first, last), within(first, TODAY + pd.Timedelta(days=9999))
         fine = lambda what, yes: out.append((f"{name}: {what}", bool(yes)))

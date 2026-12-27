@@ -4,7 +4,7 @@ A swarm of small programs, called brains. They read a folder of data files, work
 
 Nobody tells them what the data is about, so they are not tied to any topic. Supply chain is one example. It is not built in.
 
-**Status: version 1 works on a folder of your own CSV files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. If your files are about a supply chain, it also draws the network, and says what to buy and make, how sure that is, and what to do first. Deciding stays with you.
+**Status: version 1 works on a folder of your own CSV and Excel files, on one PC.** So far it was only tested on made-up businesses and on public files with real sales. It shows what is going on and what comes next. If your files are about a supply chain, it also draws the network, and says what to buy and make, how sure that is, and what to do first. Deciding stays with you.
 
 ![Who passes what to whom](docs/images/parts.png)
 
@@ -19,7 +19,7 @@ python -m swarm FILES KEEP
 ```
 
 - The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 100 MB on Windows or a Mac, and 150 MB on Linux. The small ready-made model (22 MB) is already in this repository.
-- `FILES` is the folder with your CSV files, such as `C:\data\files`. They are only read, and never changed. If you have Excel files, save them as CSV first.
+- `FILES` is the folder with your CSV and Excel files, such as `C:\data\files`. Folders inside it count too. The files are only read, and never changed.
 - `KEEP` is a private folder for everything that the swarm makes and remembers, such as `C:\data\swarm`. It is made if it is not there. This code is public, so the swarm refuses to start if one of the two folders is inside this one.
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
@@ -31,11 +31,27 @@ This first page is a small one, with what to look at first. Tap a line for its c
 - **The dashboard**, with every number and every line about it.
 - **A page for each family**, or whatever other names your numbers have, such as each store or each ward. It holds nothing about the others, so you can give it to whoever needs it.
 - **The network** and **What to buy and make**, if your files are about a supply chain. See [below](#if-your-files-are-about-a-supply-chain).
+- **How your files were read.** The first lines of each file, what every column was taken for, and what was left out and why. Look at this page first: half a minute is enough to see if something was read in the wrong way. If so, the first page says it too.
 - **How sure is it?** How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.
 
 ![The dashboard for the same shops: a row of filters, a card for each number, a large chart, and the lines that stand out next to it](docs/images/page.png)
 
 On the dashboard there is a card for each number, with how it is now, how it was before, and what comes next. Pick stores, items or whatever names your files have, and the cards, the chart, the table and the lines that stand out all follow. Tap a card for a closer look, put another number next to it, or split it by any kind of name. The rows of the table can be saved for Excel. What you picked is also in the address of the page, so a bookmark brings it back.
+
+### Which files it can read
+
+You can take them as your systems export them. The swarm turns them around by itself:
+
+| | |
+| --- | --- |
+| Kinds of files | CSV and text with any sign between the columns, and Excel, where every sheet with a table counts. Two heading lines, a title above the table and totals in between are fine |
+| One line for | a day, a week, a month, a quarter or a year, or for an order. A column for each week or month works as well, and so does a line for each kind of number, such as sales, stock and forecast |
+| Dates | `2026-01-31`, `31/01/2026`, `31 Jan 2026`, `20260131`, `Jan-26`, `W05 2026`, `2026-W05`, `01.2026`, `Q1 2026`, a year and a week in two columns, and more |
+| Numbers | `1,234.5`, `1.234,5`, `1 234,5`, `12-`, `(12)` and `25 PCS` |
+| Parts of one table | A file for each year or each store is put together. The heads and the lines of orders, in two files, are too |
+| Without a date | A list of what is in stock now counts as today |
+
+What it cannot make sense of becomes a question, and the rest goes on.
 
 To try it first, let it make up the files of a chain of shops. The other businesses are network, clinic, water, help desk, bike hire, farm, library and gym:
 
@@ -113,10 +129,10 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 
 | | |
 | --- | --- |
-| Reading | Opener, Linker, Reader, Guard, List checker, Join checker, Listener |
+| Reading | Opener, Arranger, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer |
 | Drawing the network | Mapper, Map checker |
-| Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser |
+| Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser, Stock watcher |
 | Advising | Splitter, Adviser |
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
@@ -174,6 +190,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | --- | --- |
 | [made_up.py](tests/made_up.py) | Makes up the files of eight kinds of businesses |
 | [test_faults.py](tests/test_faults.py) | Breaks one agent or one shared function at a time |
+| [test_layouts.py](tests/test_layouts.py) | The same shops in 61 layouts, as planning systems and Excel write them |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |
@@ -191,8 +208,11 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_supply.py](tests/test_supply.py) | The pages about the network and what to buy, in a real browser, with a click on everything |
 | [test_parcels.py](tests/test_parcels.py) | Parcels that are on their way: when will each one be there, and which will never come? Also on 99,000 real ones, which you download yourself |
 | [test_open_files.py](tests/test_open_files.py) | Somebody has the memory, the questions or the settings open, and types in them before, during and after a run |
+| [test_windows.py](tests/test_windows.py) | The same on a real Windows PC, where Windows itself says that a file is open |
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |
 | [speed.py](tests/speed.py) | How long a large folder takes |
+
+Every change is tried on Windows and on Linux before it gets in, with [these steps](.github/workflows/try.yml).
 
 Before that, many [experiments](docs/experiments.md) tried out each part, also those for version 2.
 

@@ -11,22 +11,33 @@ import numpy as np
 import pandas as pd
 
 from .cells import to_numbers
-from .dates import DAY, in_weeks
+from .dates import DAY, ends, in_weeks, spread
 from .tables import Number
 
 LATELY = 26                                     # weeks. A split between two sources is counted over these
 WINDOWS = (4, 8, 13, 26)                        # weeks of demand that somebody could look back at to decide how much to order
 BACK = 156                                      # weeks of history
+LEVEL = 13                                      # weeks that say how much it is lately
+LONGEST = 31                                    # days in a step. Weeks and months can be put together, but nobody can tell weeks from quarters
 HERE, PLANT, OUTSIDE = "(here)", "(the plant)", "(outside)"         # for places that have no name in the files
 ROLES = ("supplier", "plant", "warehouse", "store")
 
 
 def weekly(run, n, begin, level=False):
     """A number as things x weeks, of which the last one ends just before the day `begin`, and its things. `level` is for how it is at the end of a week, and otherwise it is added up."""
+    if run.step(n) > 7:
+        y = run.wide(n)
+        y = y[y.index <= run.today]
+        out, known = spread(y, run.step(n), begin, np.arange(-BACK, 0), level)
+        if len(late := np.flatnonzero(~known & (np.arange(BACK) > known.argmax()))) and not level:             # nothing yet about the last weeks, so they are as the ones before
+            out[:, late] = out[:, max(late[0] - LEVEL, 0):late[0]].mean(axis=1, keepdims=True)
+        elif len(late):
+            out[:, late] = out[:, late[0] - 1:late[0]]
+        return out.astype(np.float32), y.columns, int(known.argmax())
     y = run.history(n)
     y = in_weeks(y, run.today, "last" if level else "sum") if run.step(n) < 7 else y
-    week = np.asarray((y.index - begin).days // 7 + BACK)
     out = np.zeros((y.shape[1], BACK), np.float32)
+    week = np.asarray((y.index - begin).days // 7 + BACK)
     fits = (week >= 0) & (week < BACK)
     np.add.at(out.T, week[fits], y.to_numpy(np.float32)[fits])
     return out, y.columns, int(week[fits].min(initial=BACK))
@@ -134,8 +145,13 @@ class Map:
         y = self.run.forecast(str(n)) if n else None
         if y is None or not len(y):
             return None
-        y = in_weeks(y, self.run.today, "sum") if self.run.step(n) < 7 else y
-        return on(self.cells, index_of(self.run, n, y.columns, self.item_family, self.place_family), y.to_numpy(np.float32).T)
+        step = self.run.step(n)
+        if step > 7:
+            weeks = int((ends(y.index, step)[-1] - self.run.today).days // 7)
+            x = spread(y, step, self.begin, np.arange(weeks))[0] if weeks > 0 else np.zeros((y.shape[1], 0))
+        else:
+            x = (in_weeks(y, self.run.today, "sum") if step < 7 else y).to_numpy().T
+        return on(self.cells, index_of(self.run, n, y.columns, self.item_family, self.place_family), x.astype(np.float32))
 
     def number(self, what):
         file, column = self.reading[what]

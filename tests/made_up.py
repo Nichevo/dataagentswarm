@@ -20,7 +20,7 @@ from test_brains import visible                         # noqa: E402
 from swarm.tools.tables import Run                      # noqa: E402
 
 ALL = list(BUSINESSES)
-READING = ["opener", "linker", "reader"]
+READING = ["opener", "arranger", "linker", "reader"]
 
 
 def as_known(files, weeks_ago=0):

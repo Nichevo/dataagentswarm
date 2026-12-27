@@ -1,19 +1,21 @@
 """Adviser: what should somebody do first?
 
-Reads   plan, short, arrivals, ways, splits, split_links, stops, places
+Reads   plan, runs_out, short, arrivals, ways, rehearsed, splits, split_links, stops, places
 Writes  advice: a few lines, each with the reason behind it
 Cares   about what cannot wait, and about not saying more than it knows
 
-It works nothing out. Every number in its lines comes from the Planner or the Splitter, and the reason says how sure they are.
+It works nothing out. Every number in its lines comes from the Stock watcher, the Planner or the Splitter, and the reason says how sure they are. If ordering
+the same again was better than the plan the last time that this was tried, it gives no advice about what to buy, and says so.
 """
 import numpy as np
 import pandas as pd
 
 from ..tools.dates import DAY
-from ..tools.words import a_list, date, one_of, percent, start
+from ..tools.words import a_list, date, one_of, percent, place, start
 
 SOON, WEEKS = 56, 26                            # days ahead in which running out is something for today, and the weeks that are planned
 MORE, LESS = 1.4, .6                            # a purchase is worth a line if it is this much more or less than usual
+SHOULD = .5                                     # what is less likely than this gets no line
 SHORT, BUY = 4, 3                               # lines of each kind
 
 
@@ -27,9 +29,8 @@ def share(v):
 
 
 def work(run):
-    if len(run.read("plan")):
-        out = [line for tell in (run_out, buy, split, stop) for line in tell(run, Names(run))]
-        run.write("advice", sorted(out, key=lambda line: -line[1]))
+    out = [line for tell in ((run_out, buy, split, stop) if len(run.read("plan")) else (run_out,)) for line in tell(run, Names(run))]
+    run.write("advice", sorted(out, key=lambda line: -line[1]))
 
 
 class Names:
@@ -47,27 +48,43 @@ class Names:
         return f"{x_} in {self.about[x]}" if self.about.get(x) and self.about[x] not in x else x_
 
 
+def things_of(run, number):
+    """The columns that name the things of a stock, also if there was too little of it for a forecast."""
+    return next(n.things for n in run.numbers("level") if str(n) == number)
+
+
 def run_out(run, name):
-    """What customers will soon not get, and what could still be done about it."""
-    s, ways, links, comes = run.read("short"), run.read("ways"), run.read("links"), run.read("arrivals")
-    s = s[s.week <= run.today + SOON * DAY].assign(lost=lambda x: x.chance * x.pieces).sort_values("lost", ascending=False)
-    for r in s.head(SHORT).itertuples():
+    """What customers will soon not get, and what could still be done about it. First what the Stock watcher has in its list for the next four weeks, and then what the Planner sees after that."""
+    ways, links, comes, soon = run.read("ways"), run.read("links"), run.read("arrivals"), run.read("runs_out")
+    soon = soon[~(soon.chance < SHOULD)].assign(lost=lambda x: x.chance.fillna(1) * x.pieces.fillna(x.pieces.median() if x.pieces.notna().any() else 1)).sort_values("lost", ascending=False)
+    later = run.read("short")
+    later = later[(later.week > run.today + 28 * DAY) & (later.week <= run.today + SOON * DAY) & (later.chance >= SHOULD)].assign(lost=lambda x: x.chance * x.pieces, thing="", number="", day=lambda x: x.week)
+    later = later[~pd.MultiIndex.from_frame(later[["item", "place"]]).isin(list(zip(soon["item"], soon.place)))].sort_values("lost", ascending=False)
+    for k, r in enumerate([*soon.head(SHORT).itertuples(), *later.head(max(SHORT - len(soon), 0)).itertuples()]):
+        what, where = (name.item(r.item), "" if r.place in ("(here)", "") else f" in {name.place(r.place)}") if r.item else (place("|".join(things_of(run, r.number)), r.thing), "")
         mine = comes[(comes["item"] == r.item) & (comes.to == r.place)] if len(comes) else comes
         first = mine.sort_values("middle").iloc[0] if len(mine) else None
-        text = f"{start(name.item(r.item))} {'should' if r.chance >= .5 else 'may'} run out{'' if r.place == '(here)' else f' in {name.place(r.place)}'} in the week of {date(r.week)}."
-        why = f"That happens in {percent(r.chance)} of the futures that were played, and customers then miss about {amount(r.pieces)}. There {'is' if r.stock == 1 else 'are'} {amount(r.stock)} left, and " + \
-            (f"{amount(r.coming)} on the way. The first {'of them ' if len(mine) > 1 else ''}should come around {date(first.middle)}, between {date(first.low)} and {date(first.high)}." if first is not None else "nothing is on the way.")
+        text = f"{start(what)} {'should' if r.thing else 'may'} run out{where} {'around' if not r.item else 'in the week of'} {date(r.day)}."
+        why = f"There {'is' if r.stock == 1 else 'are'} {amount(r.stock)} left" + ("" if not r.item else ", and nothing is on the way" if first is None else f", and {amount(r.coming)} on the way") + ". "
+        if first is not None:
+            why += f"The first {'of them ' if len(mine) > 1 else ''}should come around {date(first.middle)}, between {date(first.low)} and {date(first.high)}. "
+        why += start(r.why.replace("; ", ", and ")) + "." if r.thing else f"It happens in {percent(r.chance)} of the futures that were played."
+        why += f" Customers then miss about {amount(r.pieces)}." if r.pieces > 0 else ""
         sources = links[(links["item"] == r.item) & (links.to == r.place)]["from"]
         legs = ways[ways["from"].isin(sources) & (ways.to == r.place)].sort_values("days")
         if len(legs) > 1 and legs.days.iloc[0] < .6 * legs.days.iloc[-1]:
             quick = legs.iloc[0]
             text += f" Something that goes by {quick.by} now can be there in {quick.days:.0f} days."
-        yield "short", 100 + r.lost / max(s.lost.max(), 1e-9), text, why, r.item, r.place
+        yield "short", 100 - k, text, why, r.item, r.place
 
 
 def buy(run, name):
     """What has to be bought that is much more or less than usual."""
     p, back, weeks = run.read("plan"), run.read("rehearsed"), run.read("plan_weeks")
+    if len(back) and back.off.iloc[0] >= back.repeat_off.iloc[0]:
+        yield "careful", 50, "Do not follow the plan for what to buy yet. Ordering the same again came closer the last time.", \
+            f"On {date(back.day.iloc[0])}, with everything after it hidden, the plan for the next {back.weeks.iloc[0]:.0f} weeks was {percent(back.off.iloc[0])} off, and ordering the same again {percent(back.repeat_off.iloc[0])}. So here is no advice on what to buy.", "", ""
+        return
     p = p[(p.what == "buy") & (p.before > 0)]
     usual = p.before * 4 / WEEKS
     p = p.assign(usual=usual, ratio=p.soon / usual.where(usual > 0), size=(p.soon - usual).abs() / max(usual.sum(), 1e-9))

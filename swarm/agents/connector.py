@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from ..tools.sums import recipes
+from ..tools.words import a_list
 
 LUCK = 5                                        # how many times further than usual something must be before it is not luck
 SLICE = 300                                     # things to look at if there are many more. What holds for these holds for the others
@@ -131,7 +132,8 @@ class Connector:
             _, target, source, share = min(found, key=lambda f: f[0])
             return [self.row("goes into", target, source, 1, 1 - share, f"{link}|{source.things[0]}")]
         if link not in set(run.read("reading").file):                                       # the Mapper may know
-            run.ask("Connector", link, f"What is {link} for? The numbers in the other files do not follow it, so it is not used.")
+            read = a_list([c.replace("_", " ") for c in t.rows], 5)
+            run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
         return []
 
     def plan_for(self, plan):

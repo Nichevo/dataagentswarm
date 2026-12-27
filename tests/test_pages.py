@@ -13,7 +13,7 @@ from made_up import as_known, business, put, whole
 
 from swarm.yours import OURS
 
-OTHERS = {"dashboard", "how-sure", "network", "to-buy"}          # the shops make things themselves, so there is a network
+OTHERS = {"dashboard", "how-read", "how-sure", "network", "to-buy"}          # the shops make things themselves, so there is a network
 
 
 def main():

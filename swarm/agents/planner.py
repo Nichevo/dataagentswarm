@@ -3,7 +3,7 @@
 Reads   reading, recipes, the forecast of the sales, and the files that the Mapper chose
 Writes  plan: for each item and leg, and for each thing that is made, how much in the next half year and in the next four weeks, each as a range
         plan_weeks: the same for what is bought and made, added up from week to week, next to the same weeks a year ago
-        short: what should run out where, how likely that is, and from which week
+        short: what should run out where, how likely that is, in half a year and in four weeks, and from which week
 Cares   about how sure it is. It plays the next weeks many times, each time with other sales and other arrivals, see tools/playing.py
 """
 import numpy as np
@@ -71,9 +71,9 @@ def runs_out(m, f, weeks):
     usual = want.mean(axis=(0, 2))
     bad = f.missed > MISSED * np.maximum(want, usual[None, :, None])
     ever, first = bad.any(axis=2), bad.argmax(axis=2)
-    chance = ever.mean(axis=0)
+    chance, soon = ever.mean(axis=0), bad[:, :, :SOON].any(axis=2).mean(axis=0)
     way = m.shipments[m.shipments.arrived.isna()].groupby("to_cell").pieces.sum()
     rows = []
     for c in np.flatnonzero((chance >= LIKELY) & m.sells.any(axis=1)):
-        rows.append((m.items[c], m.places[c], chance[c], weeks[int(np.median(first[ever[:, c], c]))], f.missed[ever[:, c], c].sum(axis=1).mean(), m.stock[c, -1], way.get(c, 0)))
-    return sorted(rows, key=lambda r: -r[2] * r[4])[:ROWS]
+        rows.append((m.items[c], m.places[c], chance[c], soon[c], weeks[int(np.median(first[ever[:, c], c]))], f.missed[ever[:, c], c].sum(axis=1).mean(), m.stock[c, -1], way.get(c, 0)))
+    return sorted(rows, key=lambda r: -r[2] * r[5])[:ROWS]

@@ -9,11 +9,11 @@ from html import escape
 from . import supply
 from .page import Page, fold, table
 from .tools.packed import opened, part
-from .tools.words import amount, one_of, plural, start
+from .tools.words import amount, one_of, period, plural, start
 
 MOST, MANY = 100, 40                            # names that can get a page each if a person asks for it, and if the swarm chooses
 WEEKS = 4                                       # for the table on the first page
-FIRST, SURE = "dashboard.html", "how-sure.html"
+FIRST, READ, SURE = "dashboard.html", "how-read.html", "how-sure.html"
 SUPPLY = {"network": "network.html", "tobuy": "to-buy.html"}
 WHAT = {"network": "Who makes what, who sends what to whom, how long that takes, and what happens if it changes.", "tobuy": "How much of each thing for the next weeks, how sure that is, and by when to decide."}
 
@@ -34,6 +34,8 @@ def work(run):
     for one in pages.supply:
         (folder / SUPPLY[one[0]]).write_text(pages.around(one[1], f"<h1>{escape(one[1])}</h1>{one[3]}", supplies=[one]), encoding="utf-8")
     (folder / SURE).write_text(pages.sure(boards), encoding="utf-8")
+    pages.read = pages.how_read()
+    (folder / READ).write_text(pages.around("How your files were read", f"<h1>How your files were read</h1><p class=quiet>{escape(pages.read[0])}</p>{pages.read[2]}"), encoding="utf-8")
     (run.folder / "start.html").write_text(pages.begin(boards, top, len(rest) + len(old), groups, sorry), encoding="utf-8")            # the last one, so that it is only there if the others are
 
 
@@ -62,7 +64,7 @@ class Pages(Page):
 
     def around(self, title, body, boards=(), focus=(), supplies=()):
         """A page in the folder, with the way back."""
-        there = [("../page.html", "Start"), (FIRST, "Dashboard"), *((SUPPLY[id_], name) for id_, name, *_ in self.supply), (SURE, "How sure is it?")]
+        there = [("../page.html", "Start"), (FIRST, "Dashboard"), *((SUPPLY[id_], name) for id_, name, *_ in self.supply), (READ, "How your files were read"), (SURE, "How sure is it?")]
         out = self.document(title, "<nav>" + "".join(f"<a href='{to}'>{name}</a>" for to, name in there if name != title) + "</nav>" + body, boards, focus, supplies)
         self.charts = []                        # the next page has its own
         return out
@@ -76,7 +78,7 @@ class Pages(Page):
 
     def groups(self, boards, way, folder):
         """A page for each name, and the table that leads to them, the largest first."""
-        (key, first), rows, taken = way, [], {FIRST, SURE, *SUPPLY.values()}
+        (key, first), rows, taken = way, [], {FIRST, READ, SURE, *SUPPLY.values()}
         focus = [f for f in self.part(self.focus, boards) or [] if f[0] != key]
         names = sorted({n for b in boards for w in b["ways"] if w["key"] == key for n in w["names"]})
         lead = min((b for b in boards if any(w["key"] == key for w in b["ways"])), key=lambda b: (b["level"], -b["things"]))            # what is known in most detail, such as the sales
@@ -96,8 +98,8 @@ class Pages(Page):
             own = next((b for b in mine if b["number"] == lead["number"]), None)
             rows.append((file, title, len(lines), *(figures(own) if own else (None,) * 3)))
         rows.sort(key=lambda r: -(r[3] or 0))
-        weeks = f"{WEEKS} weeks"
-        head = [start(called(first)), f"{start(lead['name'])} {'now' if lead['level'] else f'in {weeks}'}", "A year ago", f"In {weeks}" if lead["level"] else f"Next {weeks}", "Lines about it"]
+        weeks = period(lead["step"]).removeprefix("in ")                                       # 4 weeks, or a month
+        head = [start(called(first)), f"{start(lead['name'])} {'now' if lead['level'] else f'in {weeks}'}", "A year ago", f"In {weeks}" if lead["level"] else f"Next {weeks.removeprefix('a ')}", "Lines about it"]
         said = table(head, [[f"\0{k}", *("" if v is None else amount(v) for v in r[3:]), r[2] or ""] for k, r in enumerate(rows)])
         for k, (file, title, *_) in enumerate(rows):
             said = said.replace(f"<td>\0{k}</td>", f"<td><a href='pages/{file}'>{escape(title)}</a></td>")
@@ -123,10 +125,12 @@ class Pages(Page):
         numbers = f"{len(boards)} numbers" if len(boards) > 1 else "One number"
         cards = [(FIRST, "Dashboard", f"{numbers}{' that you can filter by ' + ' and '.join(filter(None, [', '.join(ways[:-1]), ways[-1]])) if ways else ''}" + (f", and {more} more {'line' if more == 1 else 'lines'} about them." if more else ".")),
                  *((SUPPLY[id_], name, WHAT[id_]) for id_, name, *_ in self.supply),
+                 (READ, "How your files were read", f"{self.read[0]} What every column was taken for, and what was left out."),
                  (SURE, "How sure is it?", "How far off the forecasts usually are, what the swarm believes about your files, and how all of it was checked.")]
         do, stands = self.part(supply.first, self.run, fold), self.unsure(first)
+        look = f"<p>{escape(self.read[0])} <a href='pages/{READ}'>See how your files were read</a>.</p>" if self.read[1] else ""
         title = "What to do first" if do else "What stands out"
-        body = f"<h1>{title}</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first or do else ''}</p>{f'{do}<h2>What stands out</h2>' if do else ''}{stands}{asked}<h2>A closer look</h2><div class=cards>" + \
+        body = f"<h1>{title}</h1><p class=quiet>{self.upto()}{' Tap a line to see what is behind it.' if first or do else ''}</p>{look}{f'{do}<h2>What stands out</h2>' if do else ''}{stands}{asked}<h2>A closer look</h2><div class=cards>" + \
             "".join(f"<a class=card href='pages/{to}'><b>{escape(name)}</b><span>{escape(what)}</span></a>" for to, name, what in cards) + "</div>" + groups + \
             (f"<p class=quiet>{escape(sorry)}</p>" if sorry else "") + \
             f"<p class=quiet>To mail everything at once, use <a href='runs/{escape(self.run.folder.name)}/page.html'>all of it in one file</a>.</p>" + \

@@ -1,0 +1,60 @@
+# Tries every change on a new Windows PC and on Linux, with nothing but the libraries in environment.yml. Everything in it is made up.
+name: Does it still work?
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows, on: windows-latest, conda: Scripts/conda.exe}
+          - {name: Linux, on: ubuntu-latest, conda: bin/conda}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "0"           # as on a PC where nobody has changed anything
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the libraries
+        run: |
+          "$CONDA/${{ matrix.conda }}" env create --yes --quiet --prefix "$RUNNER_TEMP/brains"
+          "$CONDA/${{ matrix.conda }}" list --prefix "$RUNNER_TEMP/brains"
+      - name: The whole swarm on made-up shops, two times
+        run: |
+          brains() { "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python "$@"; }
+          brains tests/made_up.py shops "$RUNNER_TEMP/my files"
+          brains -m swarm "$RUNNER_TEMP/my files/shops" "$RUNNER_TEMP/my files/swarm"
+          brains -m swarm "$RUNNER_TEMP/my files/shops" "$RUNNER_TEMP/my files/swarm"
+          test -f "$RUNNER_TEMP/my files/swarm/pages/how-read.html"
+          cat "$RUNNER_TEMP/my files/swarm/runs/"*/report.txt
+      - name: Files in many layouts
+        run: |
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_layouts.py --seeds 601
+      - name: Files that are open in Excel
+        run: |
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_open_files.py --rounds 60
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_windows.py
+      - name: Files that are damaged or strange
+        run: |
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_strange_files.py
+      - name: Libraries that are missing
+        run: |
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_libraries.py
+      - name: A supply chain, by week, and by month with orders in two files
+        run: |
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_network.py --seeds 1 2
+          "$CONDA/${{ matrix.conda }}" run --prefix "$RUNNER_TEMP/brains" --no-capture-output python tests/test_network.py --seeds 1 2 --monthly --orders

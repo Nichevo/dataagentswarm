@@ -41,7 +41,7 @@ def one(job):
     seed, knows = job
     files, truth = change(business("shops", seed)[0], "item", np.random.default_rng([seed, 7]))
     with tempfile.TemporaryDirectory() as folder:
-        run = work(start(put(as_known(files), Path(folder) / "files"), Path(folder) / "keep"), "opener", "linker", "reader", "list_checker", "join_checker", "connector", "successor")
+        run = work(start(put(as_known(files), Path(folder) / "files"), Path(folder) / "keep"), "opener", "arranger", "linker", "reader", "list_checker", "join_checker", "connector", "successor")
         found = dict(zip(run.read("successors").query("sure >= .5").new, run.read("successors").query("sure >= .5").old))
         if not knows:
             run.write("successors", [])

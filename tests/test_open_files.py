@@ -8,6 +8,7 @@ after a run. At the end everything that the person did has to be there, and ever
 import argparse
 import csv
 import io
+import sys
 import tempfile
 from pathlib import Path
 
@@ -146,7 +147,8 @@ def main():
         (keep / "settings.csv").write_text("name;value\ndays ahead;28\nswitched off;Examiner", encoding="utf-8")
         check("semicolons between the columns are fine", yours.settings(keep, runner.SETTINGS, []) == {**runner.SETTINGS, "days ahead": "28", "switched off": "Examiner"})
     print(f"\n{sum(results)} of {len(results)} are fine")
+    return all(results)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

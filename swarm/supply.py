@@ -13,7 +13,7 @@ NETWORK_SCRIPT, BUY_SCRIPT, SUPPLY_STYLE = (Path(__file__).with_name(name).read_
 ROLES = ["supplier", "plant", "warehouse", "store"]
 WEEKS, LINES = 26, 3000                         # weeks in the plan, and purchases on the page at most. All of them are in plan_weeks.csv
 UNNAMED = {"(here)": "Here", "(the plant)": "The plant", "(outside)": "Elsewhere"}
-FEW = 4                                         # lines of advice in sight
+FEW, SHOULD = 4, .5                             # lines of advice in sight, and how likely something has to be before it is said to happen
 
 
 def advice(run):
@@ -22,9 +22,10 @@ def advice(run):
 
 
 def first(run, fold):
-    lines = [fold(*x) for x in advice(run)]
-    more = len(lines) - FEW
-    return "".join(lines[:FEW]) + (f"<details><summary>{more} more</summary><div class=more>{''.join(lines[FEW:])}</div></details>" if more > 1 else "".join(lines[FEW:])) if lines else ""
+    lines, soon = [fold(*x) for x in advice(run)], run.read("runs_out")
+    more, many = len(lines) - FEW, int((~(soon.chance < SHOULD)).sum())
+    all_ = f"<p>{many} things should run out within 4 weeks. The first lines are about those that matter most, and all of them are on the dashboard and in runs_out.csv.</p>" if many > FEW and lines else ""
+    return all_ + "".join(lines[:FEW]) + (f"<details><summary>{more} more</summary><div class=more>{''.join(lines[FEW:])}</div></details>" if more > 1 else "".join(lines[FEW:])) if lines else ""
 
 
 # The map
@@ -122,13 +123,23 @@ def to_buy(run):
     return dict(begin=day(weeks.week.min()), lines=lines, coming=coming) if lines else None
 
 
-def buy_body(run, data):
+def tried(run):
+    """Can anybody follow this plan? What came of it on an earlier day, and if it was no better than ordering the same again."""
     back = run.read("rehearsed")
-    trust = f"On {date(back.day.iloc[0])}, with everything after it hidden, the same plan was {percent(back.off.iloc[0])} off over {back.weeks.iloc[0]:.0f} weeks. Ordering the same again was {percent(back.repeat_off.iloc[0])} off. {percent(back.holds.iloc[0])} of what really was needed was inside the range." if len(back) else ""
+    if not len(back):
+        return "Nobody knows yet how good this plan is. The files do not go back far enough to try it on earlier weeks.", True
+    r = back.iloc[0]
+    said = f"On {date(r.day)}, with everything after it hidden, the same plan was {percent(r.off)} off over {r.weeks:.0f} weeks. Ordering the same again was {percent(r.repeat_off)} off."
+    return (f"Do not follow this plan yet. {said}", True) if r.off >= r.repeat_off else (f"{said} {percent(r.holds)} of what really was needed was inside the range.", False)
+
+
+def buy_body(run, data):
+    trust, careful = tried(run)
+    warning, trust = (f"<p class=careful>{escape(trust)}</p>", "") if careful else ("", trust)
     few = " Only the largest are here. All of them are in plan_weeks.csv." if len(data["lines"]) == LINES else ""
     lists = "".join(f"<div><label class=t for={id_}>{name}</label><select id={id_}>{options}</select></div>" for id_, name, options in (
         ("from", "Place", ""), ("sort", "Order", "<option value=much>The most pieces first<option value=change>The largest change first<option value=name>By name")))
-    return f"<p class=quiet>Worked back from what customers should want, through the stock, what is on the way, and how long everything takes. It was played many times, each time with other sales and other arrivals.</p>" + \
+    return warning + f"<p class=quiet>Worked back from what customers should want, through the stock, what is on the way, and how long everything takes. It was played many times, each time with other sales and other arrivals.</p>" + \
         "<div class=set><div><span class=t>What</span><div class=row id=kind role=group aria-label=What></div></div><div><span class=t>To order in the next</span><div class=row id=span role=group aria-label='To order in the next'></div></div>" + lists + "</div>" + \
         "<div class=ways><span><i class=band style='background:var(--blue)'></i>Needed in nearly every future</span><span><i class=band style='background:var(--wash);box-shadow:inset 0 0 0 1px var(--blue)'></i>May be needed</span><span><i class=line></i>Likely</span><span><i class=dot></i><span id=last></span></span></div>" + \
         f"<div class=scroll id=lines></div><div class=set><button type=button id=save>Save these for Excel</button></div><p class=quiet>{escape((trust + few).strip())}</p>"
