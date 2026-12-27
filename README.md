@@ -212,7 +212,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_public.py](tests/test_public.py) | Public files with real sales. They are downloaded, and are not in this repository |
 | [speed.py](tests/speed.py) | How long a large folder takes |
 
-Every change is tried on Windows and on Linux before it gets in, with [these steps](.github/workflows/try.yml).
+Every change is also tried on a new Windows PC before it gets in, with [these steps](.github/workflows/try.yml).
 
 Before that, many [experiments](docs/experiments.md) tried out each part, also those for version 2.
 

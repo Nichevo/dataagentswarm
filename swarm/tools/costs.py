@@ -61,16 +61,16 @@ def cheapest(m, demand, limit, same_suppliers=False):
         return None
     to, source, way, each = (np.array(x) for x in zip(*flows))
     n, f = len(makes), len(flows)
-    column = {c: j for j, c in enumerate(makes)}
-    made = m.parts["into"].map(column)
+    made = pd.Index(makes).get_indexer(m.parts["into"])
     rows = np.unique(np.r_[makes, to])                                                      # whatever comes in or is made at a place goes out, is sold or is used there
     row = np.full(len(m.cells), -1)
     row[rows] = np.arange(len(rows))
     r, c, v = np.r_[row[makes], row[m.parts.part], row[to], row[source]], np.r_[np.arange(n), made, n + np.arange(f), n + np.arange(f)], np.r_[np.ones(n), -m.parts.much, np.ones(f), -np.ones(f)]
+    r, c, v = (x[(r >= 0) & (c >= 0)] for x in (r, c, v))
     used = np.unique(m.place[makes])
     room = np.zeros((len(used), n + f))
     room[np.searchsorted(used, m.place[makes]), np.arange(n)] = 1
-    got = linprog(np.r_[make[makes], each], room, np.minimum(limit[used], 1e12), coo_matrix((v[r >= 0], (r[r >= 0], c[r >= 0])), (len(rows), n + f)).tocsr(), demand[rows], method="highs")
+    got = linprog(np.r_[make[makes], each], room, np.minimum(limit[used], 1e12), coo_matrix((v, (r, c)), (len(rows), n + f)).tocsr(), demand[rows], method="highs")
     if not got.success:
         return None
     new = pd.DataFrame(dict(to=to, source=source, way=way, pieces=got.x[n:]))

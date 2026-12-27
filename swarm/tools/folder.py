@@ -135,9 +135,9 @@ class Folder:
 
     def open(self, file, columns, there):
         plain, dates = [c.strip("#@") for c in columns], [c[:-1] for c in columns if c[-1] == "@"]
-        if not there:
+        rows = pd.read_csv(file, dtype={c: str for c in plain if c + "#" not in columns}, keep_default_na=False, na_values={c[:-1]: [""] for c in columns if c[-1] == "#"}) if there else ()
+        if not len(rows):
             return pd.DataFrame({c.strip("#@"): pd.Series(dtype=float if c[-1] == "#" else "datetime64[ns]" if c[-1] == "@" else object) for c in columns})
-        rows = pd.read_csv(file, dtype={c: str for c in plain if c + "#" not in columns}, keep_default_na=False, na_values={c[:-1]: [""] for c in columns if c[-1] == "#"})
         for c in dates:
             rows[c] = pd.to_datetime(rows[c], errors="coerce")
         return rows.reindex(columns=plain)
