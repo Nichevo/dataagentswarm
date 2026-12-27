@@ -26,11 +26,11 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import labels, names_in, read_column, same_things, whole
+from ..tools.cells import labels, names_in, read_column, read_numbers, same_things, whole
 from ..tools.dates import DAY, next_date, step_of
 from ..tools.folder import load
 from ..tools.lasting import is_state
-from ..tools.layouts import figure
+from ..tools.layouts import FIGURES, figure
 from ..tools.spells import as_days, is_spells, named_days
 from ..tools.tables import Number, Table, pivot
 
@@ -70,11 +70,11 @@ def work(run):
 
 def read(raws, clock, ahead):
     """All files as tables, and the last day that they know about. Nothing that really happened can be later than the clock of the PC."""
-    tables = []
+    tables, names = [], {name: {c: names_in(raw[c]) for c in raw} for name, raw in raws.items()}
     for name, raw in raws.items():
         columns = {c: read_column(raw[c]) for c in raw}
         if all(k != "when" for k, _ in columns.values()):       # in a list, a few words between the numbers are most likely mistakes. The List checker looks at them
-            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") else (k, v) for c, (k, v) in columns.items()}
+            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") and not codes_elsewhere(names, name, c) else (k, v) for c, (k, v) in columns.items()}
         tables.append(Table(name, pd.DataFrame({c: v for c, (_, v) in columns.items()}), {c: {"label": "thing"}.get(k, k) for c, (k, _) in columns.items()}))
     for t in tables:                            # a name that is different on every row is a thing if another file uses it too
         for c in t.columns("note"):
@@ -114,6 +114,13 @@ def read(raws, clock, ahead):
 
 
 # Things
+
+def codes_elsewhere(names, name, c):
+    """Are the few words between the numbers in this column codes, such as M04 between 1001 and 1002? Then a column of another file holds them too, next to the same numbers."""
+    mine = names[name][c]
+    words = set(pd.Series(sorted(mine), dtype=object)[lambda x: read_numbers(x).isna()])
+    return any(len(words & other) > len(words) / 2 and same_things(mine, other) for file, columns in names.items() if file != name for other in columns.values())
+
 
 def find_codes(t, known, others, lists, last):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
@@ -309,6 +316,10 @@ def judge_numbers(t, today, tables):
             t.kind[c] = "level" if like > .5 else "amount"
             if .35 < like < .6 or t.rows.loc[t.rows[c].notna(), t.columns("when")[0]].nunique() < 12:
                 t.unsure.add(c)
+    flows = [t.rows[c].mean() for c in t.columns("amount") if figure(c) != "forecast"]
+    for c in t.columns("level") if t.shape == "series" else []:                                  # a forecast is as smooth as a level, but about as large as what it is a forecast of
+        if figure(c) == "forecast" and not re.search(FIGURES["stock"], c, re.I) and any(.5 < t.rows[c].mean() / flow < 2 for flow in flows if flow > 0):
+            t.kind[c] = "amount"
     for c in t.columns("special"):
         if last_step(t, c) > today:
             t.kind[c] = "ahead"
