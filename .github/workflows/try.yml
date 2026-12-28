@@ -46,6 +46,12 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: brains tests/test_layouts.py --seeds 601
+      - name: Dates in many ways, and small mistakes
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          brains tests/test_dates.py --seeds 941
+          brains tests/test_small_mistakes.py --seeds 951
       - name: Files that are open in Excel
         if: ${{ !cancelled() }}
         timeout-minutes: 10

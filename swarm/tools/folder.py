@@ -21,6 +21,8 @@ HOLDS = {
     # Opener
     "opened": "file rows# columns# did place",
     "first": "file line# text",
+    # Date reader. What it did with the dates in a column
+    "dates": "file column said",
     # Arranger. `parts` are the names of the opened files that it is made of
     "arranged": "file rows# columns# did parts",
     # Runner, and the Reader for the day

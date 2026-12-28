@@ -68,7 +68,7 @@ def files(run):
     opened, arranged = run.read("opened").set_index("file"), run.read("arranged").set_index("file")
     names = list(arranged.index) if len(arranged) else list(opened.index)
     known, use, left, columns, guarded = set(run.names()), used(run), run.read("left_out"), run.read("columns"), run.read("guarded")
-    first, out = run.read("first"), []
+    first, dated, out = run.read("first"), run.read("dates"), []
     for name in names[:FACTS]:
         parts = [p for p in (arranged.parts[name] if len(arranged) else name).split("|") if p in opened.index]
         about = arranged.loc[name] if len(arranged) else opened.loc[name]
@@ -77,7 +77,7 @@ def files(run):
         t = run.table(sorted(mine)[0]) if mine else None
         dates = [d for n in mine for d in ([run.table(n).rows[c].min() for c in run.table(n).columns("when")] + [run.table(n).rows[c].max() for c in run.table(n).columns("when")]) if pd.notna(d)]
         out.append(dict(name=name, of=[opened.place[p] or p for p in parts], lines=int(about.rows), use=bool(use & set(mine)), says=says(t) if t is not None else "Nobody could make anything of it",
-                        dates=(min(dates), max(dates)) if dates else None, did=[d for d in about.did.split("; ") if d], first=list(first.text[first.file == parts[0]]) if parts else [], columns=rows,
+                        dates=(min(dates), max(dates)) if dates else None, did=[d for d in about.did.split("; ") if d] + list(dated.said[dated.file.isin(parts)]), first=list(first.text[first.file == parts[0]]) if parts else [], columns=rows,
                         out=[(r.column, r.why) for r in left[left.file.isin([name, *mine])].itertuples()], questions=asked(run, {name, *parts, *mine}),
                         guard=[f"{r.what}. {start(r.then)}" for r in guarded[(guarded.file == name) & (guarded.what != "")].itertuples()]))
     return sorted(out, key=lambda f: (f["use"], not f["questions"], f["name"]))
@@ -115,7 +115,7 @@ def page(run, table):
     out = [f"<p>{escape(q)}</p>" for q in unread(run, all_)]
     for f in all_:
         of = [x for x in f["of"] if x.rsplit(".", 1)[0] != f["name"] or len(f["of"]) > 1]
-        about = [f"{f['lines']:,} lines" + (f" out of {a_list(of, NAMES)}" if of else ""), f"{date(f['dates'][0])} to {date(f['dates'][1])}" if f["dates"] else ""]
+        about = [f"{f['lines']:,} {'line' if f['lines'] == 1 else 'lines'}" + (f" out of {a_list(of, NAMES)}" if of else ""), f"{date(f['dates'][0])} to {date(f['dates'][1])}" if f["dates"] else ""]
         body = [f"<p>{escape(q)}</p>" for q in f["questions"] + f["guard"]]
         body.append(f"<p>{escape(f['says'])}. {escape(', '.join(filter(None, about)))}.</p>")
         if f["did"]:

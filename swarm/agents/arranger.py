@@ -19,7 +19,7 @@ from ..tools.folder import alone, load, save
 from ..tools.layouts import figure, plain, with_year
 from ..tools.periods import in_heading
 
-STAMP = r"[ _-]*((19|20)\d\d([-_. ]?W?\d\d?([-_. ]?\d\d?)?)?|\(\d+\))$"     # a date or (2) at the end of the name of a file
+STAMP = r"[ _-]*((19|20)\d\d([-_. ]?W?\d\d?([-_. ]?\d\d?)?)?|[0-3]?\d([-_. ]?)[01]?\d\5((19|20)\d\d|\d\d)|\(\d+\))$"     # a date or (2) at the end of the name of a file
 ORDERS = 50                                     # different ones, at least, before two files are taken for orders and their lines
 FEW = 1.2                                       # dates for one order, on average, at most
 

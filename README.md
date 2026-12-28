@@ -95,11 +95,21 @@ Tap a line to see both plans week by week, or save the lines for Excel. The swar
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
 | `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
-| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
+| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `dates` (`day first`, or `month first` if you write 5 January as 01/05), `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
 | `runs` | A folder for each run, with every table that the agents wrote. The `page.html` in it holds everything in one file, so that is the one to mail. `report.txt` in it says how the run went, without a single name or value out of your files |
 | `last-seen`, `good-tools` | For the swarm itself |
 
 You can have all of these files open during a run. The swarm never waits for them and never writes over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`, the page says so, and the next run puts the two together. What you type during a run counts from the next run on.
+
+### Dates, and small mistakes in your files
+
+Nearly every file has a few things in it that are not right. One of them should not spoil the rest, and you should be able to see what was done about it. That is on the page **How your files were read**.
+
+- **Dates can be written in nearly any way**, such as 05/01/2026, 20260105, 5-Jan-26 or 2026-01-05 14:30, also more than one way in a file. 05/01/2026 is 5 January, unless other dates show that the month comes first: 01/25/2026 can only be January. If a column does not show it, the other columns count, then the other files, and then `dates` in `settings.csv`.
+- **A date that cannot be right**, such as 31/02/2026, or 2027 on a single line while all others end last week, counts as empty, and you get a question. So does a number that is a thousand times as large as nearly all others.
+- **5-Jan without a year**, as Excel often saves it, gets the year that fits best, and you get a question. For more than eleven months nobody can tell, so then it only asks.
+- **Lines that are there twice** count once, empty lines do not count, and a word between numbers, such as “TBC”, is an empty cell.
+- **A whole file that looks wrong** waits for your answer, and until then the last good one is used.
 
 ### Give it directions
 
@@ -143,7 +153,7 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 
 | | |
 | --- | --- |
-| Reading | Opener, Arranger, Linker, Reader, Guard, List checker, Join checker, Listener |
+| Reading | Opener, Date reader, Arranger, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer, Rule learner |
 | Drawing the network | Mapper, Map checker |
 | Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser, Stock watcher |
@@ -186,9 +196,11 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
 | Does it read files as other systems write them? | The same shops were written in 67 layouts, such as an Excel report with a column for each week, a pivot table, orders in two files, or a “-” or NULL in every cell without a number. On four new sets of shops all 67 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
+| Does it read every date right? | The files of made-up shops were written with 96 kinds of dates: many ways to write a day, two ways in one column, days and months changed over by Excel, no year, and places in a warehouse such as 04-11-02 that only look like dates. The version before read 58 of them right. Now all 96 are, also on new shops |
+| Does a small mistake do harm? | One at a time, 122 small mistakes were put in good files, such as a date in the wrong year, a line that is there twice, a loose quote or empty lines at the bottom. The rest of the numbers has to stay as it was. In the version before, 24 of them did harm, and now none does. Of 96 more in the files of eight other kinds of businesses it was 17, and now none |
 | How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
 | What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
-| Does every run end with a page? | Yes. Each of the 35 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 36 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 359 lines that were true, and caught 716 of 717 that were spoiled on purpose |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
@@ -210,6 +222,8 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_faults.py](tests/test_faults.py) | Breaks one agent or one shared function at a time |
 | [test_helpers.py](tests/test_helpers.py) | Agents that do parts of each other's jobs: is the result the same, and what if a helper fails? |
 | [test_layouts.py](tests/test_layouts.py) | The same shops in 67 layouts, as planning systems and Excel write them |
+| [test_dates.py](tests/test_dates.py) | The same files with 96 kinds of dates: is every date the day that it was? |
+| [test_small_mistakes.py](tests/test_small_mistakes.py) | One small mistake at a time in good files: does everything else stay as it was? |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |

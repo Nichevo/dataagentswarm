@@ -14,9 +14,10 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from ..tools.cells import emptied
+from ..tools.cells import emptied, read_dates
 from ..tools.folder import save
 from ..tools.periods import in_heading
 from ..yours import patiently
@@ -25,6 +26,7 @@ LINES = 400                                     # that are looked at to see how 
 FIRST = 6                                       # lines that are kept to show what the file looked like
 BROKEN = .02                                    # share of the lines that may have another length. They are left out
 SIGNS = {",": "commas", ";": "semicolons", "\t": "tabs", "|": "upright lines"}
+LONG = 5                                        # lines in one cell. More than that is no remark, but a quote that was never closed
 TEXT, EXCEL = (".csv", ".tsv", ".txt"), (".xlsx", ".xlsm", ".xlsb", ".xls")
 HEAVY = 20_000_000                              # bytes in all files together. Then this takes so long that others should help
 DEEP, MANY = 4, 5000                            # folders inside each other, and files. Whoever points at a whole disk does not wait for hours
@@ -58,7 +60,7 @@ def open_one(run, name, file):
             raw, empty = emptied(raw)
             save(run.folder / "text", mine, raw)
             out.append((mine, ((len(raw), raw.shape[1], "; ".join(did + empty), file.name + (f", sheet {sheet}" if len(some) > 1 else "")), lines), ""))
-            out += [(mine, None, f"In {file.name}, {what}. Is that all right?") for what in did if "left out" in what]
+            out += [(mine, None, f"In {file.name}, {what}. {'Is that all right?' if 'left out' in what else 'Can you add them?'}") for what in did if "left out" in what or "no headings" in what]
     except TooHard as question:
         out.append((name, None, str(question)))
     except PermissionError:
@@ -102,7 +104,41 @@ def odd(raw):
     if len(names) == 1:                         # one column that holds a whole line, below a title
         some = pd.Series([names[0], *raw.iloc[:, 0].astype(str).head(LINES)])
         return any(some.str.contains(s, regex=False).mean() > .5 or s in names[0] for s in list(SIGNS)[1:])
-    return without > len(names) / 3 or not isinstance(raw.index, pd.RangeIndex)
+    return without > len(names) / 3 or not isinstance(raw.index, pd.RangeIndex) or headless(raw.head(LINES))
+
+
+def headless(raw):
+    """Is the first line not a heading, but as good as all others? Then there is a date above the dates, or a number above numbers next to a name that comes back below it."""
+    text = {c: raw[c].astype(str).str.strip() for c in raw}
+    first = {c: str(c).strip() for c in raw}
+    if any(re.search(r"\d", first[c]) and read_dates(pd.Series([first[c]])) is not None and (t := text[c][text[c] != ""].drop_duplicates()).size and read_dates(t) is not None for c in raw):
+        return True
+    back = [text[c] == first[c] for c in raw if first[c]]
+    again = np.logical_or.reduce(back) & ~np.logical_and.reduce(back) if back else np.zeros(1, bool)                      # a line that repeats all headings is none of these
+    return bool(again.sum() > 1 and any(re.fullmatch(r"-?\d+([.,]\d+)?", first[c]) and text[c].str.fullmatch(r"-?\d+([.,]\d+)?").mean() > .9 for c in raw))
+
+
+def swallowed(raw, file):
+    """Did a loose quote make one cell out of many lines?"""
+    with open(file, "rb") as f:
+        many = sum(part.count(b"\n") for part in iter(lambda: f.read(1 << 24), b""))
+    return many > len(raw) + LONG and any(raw[c].cat.categories.str.count("\n").max() > LONG for c in raw)
+
+
+def one_line(head):
+    """A heading without spaces around it, also if it stands on two lines."""
+    return " ".join(str(head).split())
+
+
+def cut(lines, sign):
+    """The cells of each line. A quote that is never closed would make one cell out of all lines after it, so then every line is read by itself."""
+    try:
+        rows = list(csv.reader(io.StringIO("\n".join(lines)), delimiter=sign))
+        if all(v.count("\n") <= LONG for r in rows for v in r if len(v) > LONG):
+            return rows
+    except csv.Error:
+        pass
+    return [next(csv.reader([line], delimiter=sign), []) for line in lines]
 
 
 def open_text(file):
@@ -119,8 +155,8 @@ def open_text(file):
     first = start.decode("utf-16" if wide else "utf-8", errors="replace").splitlines()[:FIRST]
     try:
         raw = usual(file)
-        if len(raw) and not odd(raw):
-            return {"": (raw.rename(columns=lambda c: str(c).strip()), [], first)}
+        if len(raw) and not odd(raw) and not swallowed(raw, file):
+            return {"": (raw.rename(columns=one_line), [], first)}
     except Exception:                           # whatever is wrong, the slow way finds out
         pass
     return {"": (*slowly(file, "utf-16" if wide else None), first)}
@@ -179,7 +215,7 @@ def slowly(file, code):
         lines = f.read().splitlines()
     best = None
     for sign in SIGNS:
-        rows = list(csv.reader(io.StringIO("\n".join(lines[:LINES])), delimiter=sign))
+        rows = cut(lines[:LINES], sign)
         sizes = Counter(len(r) for r in rows if len(r) > 1)
         if sizes and (best is None or sizes.most_common(1)[0][1] > best[0]):
             best = sizes.most_common(1)[0][1], sign, sizes.most_common(1)[0][0], rows
@@ -191,7 +227,11 @@ def slowly(file, code):
     _, sign, size, _ = best
     if sign != ",":
         did.append(f"there are {SIGNS[sign]} between the columns")
-    return as_table(list(csv.reader(io.StringIO("\n".join(lines)), delimiter=sign)), file.name, size, did)
+    rows, ended = cut(lines, sign), lambda rows, size: np.mean([len(r) < size or not r[size - 1].strip() for r in rows])
+    while size > 1 and ended(rows, size) == 1:                                                  # a sign behind the last column, on all lines or on all but the headings
+        size -= 1
+        rows = [r[:size] for r in rows]
+    return as_table(rows, file.name, size, did)
 
 
 def as_table(everything, name, size, did):
@@ -211,16 +251,20 @@ def as_table(everything, name, size, did):
     good = [r for r in body if len(r) == len(heads)]
     if not body:
         raise TooHard(f"{name} has headings, but nothing below them. Is there another one?")
-    if len(good) < (1 - BROKEN) * len(body):
+    if len(body) - len(good) > max(1, BROKEN * len(body)):
         raise TooHard(f"In {name}, {len(body) - len(good)} of {len(body)} lines have more or fewer columns than the headings. Can you save it again?")
     if len(good) < len(body):
-        did.append(f"{len(body) - len(good)} broken lines were left out")
+        did.append("1 broken line was left out" if len(good) == len(body) - 1 else f"{len(body) - len(good)} broken lines were left out")
     names, seen = [], Counter()
     for k, head in enumerate(heads):
-        head = head.strip() or f"column {k + 1}"
+        head = one_line(head) or f"column {k + 1}"
         seen[head] += 1
         names.append(head if seen[head] == 1 else f"{head}.{seen[head] - 1}")
-    return pd.DataFrame(good, columns=names).astype("category"), did
+    raw = pd.DataFrame(good, columns=names)
+    if headless(raw.head(LINES)):
+        did.append("there are no headings, so the columns got a number")
+        raw = pd.DataFrame([heads, *good], columns=[f"column {k + 1}" for k in range(len(heads))])
+    return raw.astype("category"), did
 
 
 def two_lines(above, heads):

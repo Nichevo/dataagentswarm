@@ -62,7 +62,8 @@ def said(rng):
     coming["forecast"], coming["to_make"] = rng.uniform(5, 50, len(coming)).round(1), rng.integers(0, 90, len(coming))
     stock = cross(week=WEEKS, part=[*codes, *mixed, *(f"R{k}" for k in range(200, 212))])
     stock["used"] = rng.poisson(30, len(stock))
-    return dict(recipe=recipe, sales=sales.round(1), plan=coming, used=stock), set(mixed)
+    boxes = pd.DataFrame(dict(item=[*codes, *(f"X{k}" for k in range(1, 6))], box=rng.integers(2, 9, 29) * 6))
+    return dict(recipe=recipe, sales=sales.round(1), plan=coming, used=stock, boxes=boxes), set(mixed)
 
 
 def check_said(seed):
@@ -72,7 +73,7 @@ def check_said(seed):
         run = work(start(put(files, folder + "/files"), folder + "/keep", clock=f"{WEEKS[-1] + pd.Timedelta(days=7):%Y-%m-%d} 08:00"), *READING, "connector")
         sold = next(n for n in run.numbers("amount") if str(n) == "sales.units")
         rows, links = run.table("recipe").rows, run.read("connections")
-        fine = {"a few codes with letters in a list of numbers": mixed <= set(rows["into"].dropna().astype(str)), "a forecast that is far off": run.table("sales").kind["forecast"] == "amount" and
+        fine = {"a few codes with letters in a list of numbers": mixed <= set(rows["into"].dropna().astype(str)), "a few that no other file has": run.table("boxes").rows["item"].notna().all(), "a forecast that is far off": run.table("sales").kind["forecast"] == "amount" and
                 ((links.kind == "forecast of") & (links.other == "sales.forecast")).any(), "a plan that begins today says nothing about the forecast": not told_ahead(run, sold)}
     return [dict(seed=seed, what=what, wrong="" if ok else "not understood") for what, ok in fine.items()]
 

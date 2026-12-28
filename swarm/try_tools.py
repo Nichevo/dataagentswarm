@@ -10,9 +10,11 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from .tools import cells, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, understand, wanted, words
+from .tools import cells, codes, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, understand, wanted, words
+from .tools.days import with_year
 from .tools.folder import Cut
 from .tools.network import Map
+from .tools.rows import lone_dates, one_line_each, onto_steps, put_together, too_large
 from .tools.tables import Number, Run, Table
 
 DAYS = pd.date_range("2024-01-01", periods=140, freq="7D")
@@ -31,6 +33,19 @@ def business(folder):
         run.put(t)
     run.describe(tables)
     return Run(folder), k
+
+
+def with_mistakes():
+    """140 weeks of three items, with one line twice, one date in the wrong year, one on a Tuesday, and one number that is far too large. And the same after the repairs."""
+    rows = pd.DataFrame([(d, i, 10. + j) for d in DAYS for j, i in enumerate("ABC")], columns=["week", "item", "units"])
+    rows.loc[[4, 200, 419], ["week"]] = [[DAYS[1] + pd.Timedelta(days=1)], [DAYS[66]], [DAYS[-1] + pd.Timedelta(days=364)]]
+    rows.loc[7, "units"] = 1e9
+    t, none = Table("sales", cells_of(pd.concat([rows, rows.iloc[[50]]], ignore_index=True), "item"), dict(week="when", item="thing", units="number"), "series", 7.), lambda question: ""
+    onto_steps(t)
+    lone_dates(t, ["week"], none)
+    put_together(t, none)
+    too_large(t, none)
+    return t
 
 
 def cells_of(rows, *things):
@@ -130,6 +145,15 @@ def check():
     yield "numbers and dates in text", cells.read_column(pd.Series(["1,5", "2,25", "3,0", "4,75"] * 5))[0] == "number" and cells.read_column(pd.Series(["2024-01-31", "2024-02-01"] * 9))[0] == "when"
     empty = cells.emptied(pd.DataFrame({"when": ["2024-01-31", "2024-02-01", "NULL"], "item": ["a", "-", "b"], "units": ["5", "-", "1,200.00"]}).astype("category"))[0]
     yield "empty cells", list(empty.when)[2] == "" and list(empty["item"])[1] == "-" and list(empty.units) == ["5", "0", "1,200.00"]
+    ways = ["25/01/2026", "05/01/2026", "20260105", "5-Jan-26", "Mon 05/01/2026", "2026-01-05T11:20:00", "31/02/2026"]
+    yield "days in many ways", [f"{d:%y%m%d}" if pd.notna(d) else "" for d in cells.read_dates(pd.Series(ways * 2, dtype=object), .5).iloc[:7]] == ["260125", *["260105"] * 5, ""]
+    t = with_mistakes()
+    yield "a few lines that are not right", len(t.asks) == 2 and len(t.rows) == 419 and t.rows.week.nunique() == 140 and t.rows.units.max() == 12 and one_line_each(t.rows, ["week", "item"])
+    some = pd.DataFrame(dict(item=np.tile(np.arange(1, 13), 30), units=np.tile([3, 5, 9, 1, 4, 2, 7], 52)[:360], week=np.repeat(DAYS[:30], 12)))
+    t = Table("sales", some, dict(week="when", item="number", units="number"))
+    codes.find_codes(t, codes.Look(some), [], [], [], True)
+    yield "which numbers are codes", t.kind == dict(week="when", item="thing", units="number")
+    yield "days without a year", list(with_year(pd.Series(["29-Dec", "5-Jan", "12-Jan"]), pd.Timestamp("2026-01-14"))) == ["2025-12-29", "2026-01-05", "2026-01-12"]
     yield "numbers and months in other ways", list(cells.read_column(pd.Series(["1.234,5", "12-", "3,25"] * 6))[1][:3]) == [1234.5, -12, 3.25] and \
         list(cells.read_column(pd.Series(["01.2024", "02.2024"] * 9))[1][:2]) == [pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1)]
     months = pd.DataFrame({"a": [31., 29.]}, index=pd.to_datetime(["2024-01-01", "2024-02-01"]))

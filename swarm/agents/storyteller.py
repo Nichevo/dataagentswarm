@@ -120,11 +120,11 @@ def gone(run):
     for file, rows in run.read("given_up").groupby("file"):
         to = run.table(file).stages()[-1]
         words = rows[rows.to == to].word.value_counts()
-        says = [a_list(f"{n:,} say “{word}”" for word, n in words.items() if word) + ", as rows have done that never went any further"] if words.index.any() else []
-        says += [f"{words['']:,} have waited a lot longer than nearly all others ever did"] if "" in words else []
+        says = [a_list(f"{n:,} {'says' if n == 1 else 'say'} “{word}”" for word, n in words.items() if word) + ", as rows have done that never went any further"] if words.index.any() else []
+        says += [f"{words['']:,} {'has' if words[''] == 1 else 'have'} waited a lot longer than nearly all others ever did"] if "" in words else []
         many, asks = f"{words.sum():,}", f"{file}.{to}"
         if says:
-            yield "gone", float(words.sum()), (asks, "", ""), f"In {file}, {many} rows without a date in “{to}” will probably never get one: {", and ".join(says)}. They are left out of what is still expected.", [("given up", asks, "", "", many, "")]
+            yield "gone", float(words.sum()), (asks, "", ""), f"In {file}, {many} {'row' if many == '1' else 'rows'} without a date in “{to}” will probably never get one: {", and ".join(says)}. {'It is' if many == '1' else 'They are'} left out of what is still expected.", [("given up", asks, "", "", many, "")]
 
 
 def jumped(run):

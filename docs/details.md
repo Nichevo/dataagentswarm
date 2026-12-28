@@ -100,6 +100,8 @@ This is part of what they worked out about the library, with the real names put 
 
 - **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%. A simple average missed by 17.7%.
 - **The layout does not matter.** The same shops were written in 67 ways, such as months across the top, a pivot table, a file for each year, orders in two files, a “-” for every zero, other date styles and Excel. On four new sets of shops all 67 were read right.
+- **Dates can be written in nearly any way.** The same files were written with 96 kinds of dates, and all of them are read right. Nobody can tell what 05/01/2026 is by itself. But if one date in the column is 25/01/2026, the day comes first. If the column does not show it, the other columns of the file do, or else the other files. If nothing does, the day comes first, because most people write it like that. You can change that in the settings.
+- **A small mistake stays small.** One date in 2027 between 15,600 lines of sales was enough for the first version to take all of them for a plan. Now 122 such mistakes, one at a time, change nothing but their own line. What is surely wrong is put right, and the page says so. What may be right, such as a very large number, counts as empty until you say that it is right.
 - **A file can be missing.** With any one file taken away, 96% of the answers stayed exactly the same and no false connection appeared.
 - **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 300 of their 332 strongest surprises were still at the right time. By luck it would be 1 in 5.
 - **They find groups by themselves.** The list of product families was taken away in ten made-up chains of shops. They found the three families exactly in four, and nearly in three more. In the other three they put two families together, and those two really did rise and fall together, never more than 7% apart.
@@ -121,11 +123,12 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has 35 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has 36 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
 | **Opener** | Opens whatever is in the folder, also with other separators or a title above the table | No file stops the run |
+| **Date reader** | Writes every date in one way, and finds out from all files together if 05/01/2026 is in January or in May | A day is never taken for a month, and a few odd dates do not spoil the others |
 | **Arranger** | Turns every file into a plain table: a column for each week, two heading lines, stock below sales, or the heads and the lines of orders in two files | The same numbers, whatever they looked like |
 | **Reader** | Works out what each column is | Nothing lost or counted twice |
 | **Guard** | Puts each new file next to the last good one, before the others use it | No bad file gets in |

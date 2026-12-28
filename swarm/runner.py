@@ -12,14 +12,14 @@ from . import last_resort, safety, yours
 from . import desks
 from .desks import Job, Team
 
-BEFORE = [["Opener"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"],
+BEFORE = [["Opener"], ["Date reader"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"],
           ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
 AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
 SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks",
-            "pages": "separate"}
+            "dates": "day first", "pages": "separate"}
 
 
 def number(text, otherwise):
@@ -85,7 +85,7 @@ def begin(files, keep, now, set_, said):
         folder = keep / "runs" / f"{now:%Y-%m-%d}-{again}"
     folder.mkdir(parents=True)
     write(folder / "about.csv", [("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 *((name, set_[name]) for name in ("not allowed", "what counts", "copy to", "pages"))])
+                                 *((name, set_[name]) for name in ("not allowed", "what counts", "copy to", "pages", "dates"))])
     for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
         if lines := yours.take(keep, mine, said):
             yours.save(folder / theirs, mine, lines)

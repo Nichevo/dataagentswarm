@@ -18,7 +18,7 @@ from heapq import nsmallest
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import CLOCK, names_in, read_dates, read_numbers, tidy
+from ..tools.cells import names_in, read_dates, read_numbers, tidy
 from ..tools.folder import load, save
 
 MOST, SAME, FITS, FEW = .98, .8, .6, 3          # share that a rule must hold for, share of two lists that is the same, share that must fit after tidying up, and how many
@@ -86,7 +86,7 @@ def codes_in(names, name, file):
     if len(different) < 2:
         return None
     some = pd.Series(nsmallest(TASTE, different), dtype=object)
-    if read_dates(pd.Series(nsmallest(TASTE, values), dtype=object).str.replace(CLOCK, "", regex=True)) is not None:
+    if read_dates(pd.Series(nsmallest(TASTE, values), dtype=object), name=name) is not None:
         return None
     digits = [t for t in different if t.isdigit()]
     if len(digits) >= MOST * len(different):
@@ -228,7 +228,7 @@ class Linker:
         def look(column):
             file, n = column
             names = names_in(files[file][n])
-            return codes_in(names, n, file), len(names) > 1 and read_dates(pd.Series(nsmallest(TASTE, names), dtype=object)) is not None
+            return codes_in(names, n, file), len(names) > 1 and read_dates(pd.Series(nsmallest(TASTE, names), dtype=object), name=n) is not None
         columns = [(file, n) for file, raw in files.items() for n in raw]
         looks = dict(zip(columns, run.share("columns", columns, look)))
         for file, raw in files.items():
@@ -269,7 +269,7 @@ class Linker:
 
     def write(self, c, spell, says):
         """Puts other codes in a column. `spell` turns the tidy code into the new one."""
-        old = next(iter(c.values))
+        old = min(c.values)
         self.files[c.file] = self.files[c.file].assign(**{c.name: self.files[c.file][c.name].astype(object).map({v: spell(t) for v, t in c.values.items()})})
         self.said.append((c.file, c.name, f"“{old}” is “{spell(c.values[old])}”, {says}"))
         c.values = {spell(t): tidy(spell(t)) for t in c.values.values()}

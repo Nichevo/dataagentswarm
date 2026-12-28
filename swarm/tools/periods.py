@@ -21,7 +21,7 @@ FORMS = {                                       # what comes first, and what is 
     "year name": re.compile(rf"{YEAR}{SIGN}{NAME}", re.I),
     "name year": re.compile(rf"{NAME}{SIGN}(?:{YEAR}|(\d\d))", re.I),
 }
-DAYS = r"(?:(?:19|20)\d\d[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/. ](?:\d{1,2}|[A-Za-z]{3,9})[-/. ](?:(?:19|20)\d\d|\d\d)|(?:19|20)\d{6})(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?"
+DAYS = r"(?:(?:19|20)\d\d[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/. ](?:\d{1,2}|[A-Za-z]{3,9})[-/. ](?:(?:19|20)\d\d|\d\d)|(?:19|20)\d{6}|[0-3]\d[01]\d(?:19|20)\d\d)(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?"
 IN_HEADING = re.compile(rf"(?<![A-Za-z0-9])(?:{DAYS}|{YEAR}{SIGN}{NAME}|{NAME}{SIGN}(?:{YEAR}|\d\d)|{YEAR}{SIGN}{WORD}?\.?{SIGN}\d{{1,3}}|{WORD}?\.?{SIGN}\d{{1,2}}[ ._/-]+{YEAR})(?![A-Za-z0-9])", re.I)
 
 

@@ -4,12 +4,9 @@ import re
 import numpy as np
 import pandas as pd
 
+from .days import order_of, put_together, take_apart
 from .periods import in_heading, like_periods, read_periods
 
-FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%y", "%m/%d/%y", "%d.%m.%y", "%d %b %Y", "%d-%b-%Y", "%d-%b-%y", "%d %b %y", "%d %B %Y", "%b %d, %Y",
-           "%B %d, %Y", "%b %Y", "%b-%y", "%Y-%m", "%Y/%m/%d", "%Y.%m.%d", "%Y%m%d")
-BEFORE = r"^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?|w/?[ec]|week (?:ending|commencing|starting|of)):? +(?=\w)"     # Mon 05 Jan 2026, or WE 05/01/2026
-CLOCK = r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?( ?[AaPp][Mm]|Z|[+-]\d\d:?\d\d)?$"            # the time of day, after a date
 UNITS = r"(?i)\s*\b(pcs?|pces?|ea|each|units?|cs|cases?|ctns?|cartons?|pallets?|kgs?|lbs?|tonnes?|m3|cbm|eur|usd|gbp|aud|nzd|cad)\.?$"          # after a number
 EXCEL = pd.Timestamp("1899-12-30")                              # Excel counts days from here
 SIGNS = r"[,%$€£¥\s]"                                           # found in and around numbers
@@ -20,7 +17,8 @@ NOTHING = {"null", "(null)", "<null>", "n/a", "#n/a", "nan", "nat", "<na>", "(bl
            "0000-00-00", "0000-00-00 00:00:00", "00.00.0000", "00/00/0000"}              # what programs write in a cell that is empty
 DASHES = {"-", "--", "–", "—"}
 MOST = .98                                                      # share of a column that must fit before it is believed
-TASTE = 500                                                     # values that are tried first, to see if a column could hold dates
+REAL = .9                                                       # share of the dates that must be real ones. 31/12/9999 is no real one
+TASTE = 500                                                     # values that are looked at first
 
 
 def different(column):
@@ -56,33 +54,13 @@ def labels(column):
     return pd.Series(pd.Categorical.from_codes(np.append(np.cumsum(used) - 1, -1)[place], names[used].astype(object)), column.index)
 
 
-def a_taste(text):
-    """A few of many values, spread evenly. What does not look like a date there is no column of dates."""
-    return text.iloc[np.linspace(0, len(text) - 1, min(TASTE, len(text))).astype(int)] if len(text) > TASTE else text
-
-
-def read_dates(text, share=MOST):
-    """The dates in a column of different values, or None if they are something else.
-
-    If 01/08 can be read two ways, always the first of the month wins, and then the reading with the steadier gaps.
-    """
-    clean = lambda text: text.str.replace(CLOCK, "", regex=True).str.replace(BEFORE, "", regex=True, flags=re.I)
-    few, all_ = clean(a_taste(text)), None
-    best, steadiest = None, np.inf
-    for form in FORMATS if len(text) else ():
-        if pd.to_datetime(few, format=form, errors="coerce").notna().mean() < min(.5, share):
-            continue
-        all_ = clean(text) if all_ is None else all_
-        found = pd.to_datetime(all_, format=form, errors="coerce")
-        if found.notna().mean() < share or not found.dropna().dt.year.between(1950, 2100).all():
-            continue
-        gaps = np.diff(np.sort(found.dropna().unique())) / np.timedelta64(1, "D")
-        uneven = -1 if (found.dropna().dt.day == 1).all() else gaps.std() / gaps.mean() if len(gaps) else 0
-        if uneven < steadiest - 1e-9:
-            best, steadiest = found, uneven
-    if best is not None or share != MOST or not len(text) or not like_periods(few):
-        return best
-    return read_periods(clean(text) if all_ is None else all_)
+def read_dates(text, share=MOST, name=""):
+    """The dates in a column of different values, or None if they are something else. See days.py for the ways to write a day, and periods.py for months and weeks."""
+    parts = take_apart(text, share, name)
+    if parts is not None:
+        days = put_together(parts, order_of(parts)[0])
+        return days if days.notna().mean() >= min(share, REAL) else None
+    return read_periods(text) if share == MOST and len(text) and like_periods(text if len(text) < TASTE else text.iloc[::len(text) // TASTE]) else None
 
 
 def emptied(raw):
@@ -91,12 +69,14 @@ def emptied(raw):
     A dash among dates is an empty cell too. Among numbers through time it is how Excel shows a zero, and in a list it says that nobody knows. Among names it can be a name.
     """
     names = {c: as_text(raw[c].cat.categories) for c in raw}
+    nothing = np.logical_and.reduce([np.append(names[c] == "", True)[raw[c].cat.codes] for c in raw])            # lines with nothing but commas
+    raw = raw[~nothing].reset_index(drop=True) if nothing.any() else raw
     among = lambda c, these: np.array([len(v) < 20 and v.lower() in these for v in names[c]], bool)
     word, dash = {c: among(c, NOTHING) for c in raw}, {c: among(c, DASHES) for c in raw}
     if not any(x.any() for x in (*word.values(), *dash.values())):
         return raw, []
     rest = {c: pd.Series(names[c][~word[c] & ~dash[c] & (names[c] != "")], dtype=object) for c in raw}
-    dates = {c for c in raw if read_dates(rest[c]) is not None}
+    dates = {c for c in raw if read_dates(rest[c], name=c) is not None}
     timed = dates or any(in_heading(c) for c in raw)
     out, did = {}, set()
     for c in [c for c in raw if word[c].any() or dash[c].any()]:
@@ -167,7 +147,7 @@ def read_column(raw, share=MOST):
     if there.nunique() < 2:
         return "ignore", labels(raw)
     back = lambda read: pd.Series(np.append(read.reindex(text.index).to_numpy(), read.dtype.type("NaT") if read.dtype.kind == "M" else np.nan)[place], raw.index)
-    dates = read_dates(there)
+    dates = read_dates(there, name=raw.name)
     if dates is not None:
         return "when", back(dates)
     could = np.average([v[0] in BEGINS for v in there], weights=times) >= share
