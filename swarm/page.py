@@ -96,7 +96,7 @@ class Page:
         return table(["", "Before", "Next", "Change", "8 out of 10 times", "Off by"], rows) + f"<p class=quiet>{escape(f'Method: {method}.' + (f' It goes together with {', '.join(dict.fromkeys(map(named, links.other)))}.' if len(links) else ''))}</p>"
 
     def waiting(self, line):
-        file, _, to = line.number.rpartition(".")
+        file, _, to = line.number.partition(".")
         rows = self.run.read("expected").query("file == @file and to == @to")
         rows = rows.assign(late=(rows.expected - rows.promised).dt.days).query("late > 0").sort_values("late", ascending=False)
         short = lambda d: f"{d.day} {d:%b}"
@@ -139,7 +139,7 @@ class Page:
         if not len(q):
             return ""
         more = f" {len(q) - ASK} more are in there too." if len(q) > ASK else ""
-        return "<h2>Questions for you</h2>" + "".join(f"<p>{escape(x)}</p>" for x in q.question.head(ASK)) + f"<p class=quiet>{escape('Nothing waits for your answer. You can write it in questions.csv, behind the question, and the next run will use it.' + more)}</p>"
+        return "<h2>Questions for you</h2>" + "".join(f"<p>{escape(x)}</p>" for x in q.question.head(ASK)) + f"<p class=quiet>{escape(('The run went on without your answer. ' if self.waiting() else 'Nothing waits for your answer. ') + 'You can write it in questions.csv, behind the question, and the next run will use it.' + more)}</p>"
 
     def directions(self, story):
         """What became of each line of directions.csv: those that could not be followed in sight, and the others behind a fold."""
@@ -223,7 +223,12 @@ class Page:
         return ("<p>Nobody checked these lines, because the Story checker did not finish.</p>" if getattr(self, "unchecked", False) else "") + (first or f"<p>{escape(self.nothing())}</p>")
 
     def upto(self):
-        return f"Made from the files up to {date(self.run.today)}." if self.run.about("today") else "The files could not be read, so there is nothing to tell this time."
+        wait = f" {self.waiting()} newer files are in the folder, but they wait for your answer to a question below." if self.waiting() else ""
+        return f"Made from the files up to {date(self.run.today)}.{wait}" if self.run.about("today") else "The files could not be read, so there is nothing to tell this time."
+
+    def waiting(self):
+        """How many files are not used, because one of them looks wrong and the others belong with it."""
+        return int(self.run.read("guarded").what.str.contains("waits", regex=False).sum())
 
     def problems(self):
         return [*self.run.read("problems").what, *(f"{start(named(n))} is not on the dashboard, because the Dashboard checker does not agree with it: {why}." for n, why in getattr(self, "off", [])),

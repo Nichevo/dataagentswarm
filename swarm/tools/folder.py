@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 EACH_STEP = "every single number"               # the other thing that can count, in place of the total of four weeks
+YES, NO = {"yes", "y", "yep", "yeah", "ok", "okay", "fine", "right", "correct"}, {"no", "n", "nope", "wrong"}
 WORTH, PART = 1.5, .5                           # seconds. Less work than this is not worth it to call for help, and each part should have at least this much
 LARGE = 200_000                                 # rows. A larger table of yours is only kept in the quick format, which other programs cannot open
 # What each table in the folder holds. @ is a date and # a number. The first word of each group is the agent that writes it.
@@ -225,9 +226,13 @@ class Folder:
             pd.concat([old, pd.DataFrame([dict(about=about, question=question)])]).to_csv(file, index=False)
 
     def answer(self, question):
-        """What a person said about this question, in small letters, or nothing."""
+        """What a person said about this question, in small letters, or nothing. “Yes, that is right.” is yes, and “No!” is no."""
         said = self.read("answers")
-        return next((a.strip().lower() for a in said.answer[said.question == question] if a.strip()), "")
+        text = next((a.strip().lower() for a in said.answer[said.question == question] if a.strip()), "")
+        word = re.match(r"[a-z]*", text).group()
+        rest = text[len(word):]
+        plain = word in YES | NO and (not rest or rest[0] in ",.!;:" or rest[0] == " " and word in ("yes", "no"))
+        return ("yes" if word in YES else "no") if plain else text
 
     def questions(self):
         files = sorted((self.folder / "questions").glob("*.csv"))

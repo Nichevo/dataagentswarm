@@ -28,11 +28,17 @@ NOTHING = -10                                   # so much less than usual, as a 
 
 def work(run):
     keep = Path(run.about("keep")) / "last-good"
-    new, old = {n: run.table(n) for n in run.names()}, {}
-    if (keep / "tables.csv").exists():
-        good = Run(keep)
-        old, then = {n: good.table(n) for n in good.names()}, good.today
-    said, held = [], {}
+    new, old, said, held = {n: run.table(n) for n in run.names()}, {}, [], {}
+    try:
+        if (keep / "tables.csv").exists():
+            good = Run(keep)
+            old, then = {n: good.table(n) for n in good.names()}, good.today
+    except Exception:                           # for instance after a new version of a library
+        old = {}
+        run.write("notes", [("The files of the last run could not be read again, so the new ones were not put next to them this time.",)], "Guard")
+    if old and new and not set(old) & set(new):
+        old = {}                                # another folder, or other files altogether. Waiting for the old ones would show a page about files that are gone
+        run.write("notes", [("None of the files of the last run are in the folder, so these were taken for a new start.",)], "Guard")
     for name in old:
         try:
             for what in [same_headings(new[name], old[name]), *same_names(new[name], old[name])] if name in new else []:
@@ -46,7 +52,7 @@ def work(run):
             held[name] = question
         elif why and name not in new:           # a person says that it is gone for good
             continue
-    if any(old[n].columns("when") for n in held):       # files with dates belong together, so if one waits, they all do
+    if any(old[n].columns("when") for n in held if n in new):                   # files with dates belong together, so if one of them looks wrong, they all wait. One that is gone holds nobody up
         held |= {n: "" for n in old if old[n].columns("when") and n not in held}
         run.note("today", f"{then:%Y-%m-%d}")
         new = {n: t for n, t in new.items() if n in old or not t.columns("when")}

@@ -29,6 +29,8 @@ def main():
         folder = run(asked.files, asked.keep)
     except NotApart as error:
         sys.exit(str(error))
+    except KeyboardInterrupt:
+        sys.exit("Stopped. The page of the last run that ended is still there.")
     print(f"Done. Open {folder.parent.parent / 'page.html'}")
 
 

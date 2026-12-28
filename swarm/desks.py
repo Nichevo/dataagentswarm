@@ -13,6 +13,7 @@ import gc
 import importlib
 import multiprocessing as mp
 import shutil
+import signal
 import threading
 import time
 import traceback
@@ -61,6 +62,7 @@ def desk(pipe, folder, spare):
     """What runs in another process: take a job, do it, say how it went."""
     threading.Thread(target=lambda: (mp.parent_process().join(), os._exit(0)), daemon=True).start()     # if the Runner stops, nobody will ask for the answer
     warnings.filterwarnings("ignore")           # those are for whoever writes the libraries
+    signal.signal(signal.SIGINT, signal.SIG_IGN)                # Ctrl+C is for the Runner, which then stops everybody
     import swarm
     if spare:                                   # the last version of the shared tools that did well
         swarm.__path__.insert(0, spare)

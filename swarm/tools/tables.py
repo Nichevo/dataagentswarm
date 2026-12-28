@@ -103,7 +103,8 @@ class Run(Folder):                              # `whole` is the run that this i
         """The newest run that knew fewer days than this one, with everything that it wrote down. None if there is none, or if its tables are gone."""
         if "before" not in self.kept:
             earlier = [r for r in self.earlier_runs() if r.about("today") and pd.Timestamp(r.about("today")) < self.today and (r.folder / "tried").exists()]
-            self.kept["before"] = earlier[0] if earlier else None
+            ended = [r for r in earlier if (r.folder / "page.html").exists()]                   # a run that was stopped halfway has little to compare with
+            self.kept["before"] = (ended or earlier or [None])[0]
         return self.kept["before"]
 
     def table(self, name):

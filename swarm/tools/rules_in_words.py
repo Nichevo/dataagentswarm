@@ -9,7 +9,7 @@ GOES_INTO = "what goes into what"
 
 
 def column(source):
-    file, _, name = source.rpartition(".")
+    file, _, name = source.partition(".")
     return f"“{name}” in the file {file}"
 
 
@@ -35,7 +35,7 @@ def level(x, step):
     values = np.unique(x.value[known])
     if len(values) == 1:
         return says(values[0])
-    by = x.by.removeprefix("each ").rpartition(".")[2]
+    by = x.by.removeprefix("each ").partition(".")[2] or x.by.removeprefix("each ")
     if not len(values):
         return "a number that the plan does not show"
     return f"a number of pieces for each {by}" if x.unit == "pieces" else f"{says(values[0], True)} to {says(values[-1])}, for each {by}"

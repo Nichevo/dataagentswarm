@@ -20,7 +20,7 @@ python -m swarm FILES KEEP
 
 - The first line only has to be done once. It reads [environment.yml](environment.yml) and downloads about 100 MB on Windows or a Mac, and 150 MB on Linux. The small ready-made model (22 MB) is already in this repository.
 - `FILES` is the folder with your CSV and Excel files, such as `C:\data\files`. Folders inside it count too. The files are only read, and never changed.
-- `KEEP` is a private folder for everything that the swarm makes and remembers, such as `C:\data\swarm`. It is made if it is not there. This code is public, so the swarm refuses to start if one of the two folders is inside this one.
+- `KEEP` is a private folder for everything that the swarm makes and remembers, such as `C:\data\swarm`. It is made if it is not there, and it cannot be the folder with your files itself. This code is public, so the swarm refuses to start if one of the two folders is inside this one. Use a private folder of its own for each set of files: if it finds other files than last time, it begins again.
 
 Then open `page.html` in your private folder. Nothing leaves your PC. If you put newer files in the folder, start it again in the same way.
 
@@ -92,7 +92,7 @@ Tap a line to see both plans week by week, or save the lines for Excel. The swar
 | | |
 | --- | --- |
 | `page.html`, `pages` | The first page, and the pages that it leads to. They work without the internet. The dashboard holds every number for every store and item, so only give it to people who may see all of that |
-| `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like. Nothing waits for it |
+| `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like, such as “yes”, “no” or “Yes, we stopped that export”. The run never waits for it |
 | `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
 | `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `dates` (`day first`, or `month first` if you write 5 January as 01/05), `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
@@ -109,7 +109,11 @@ Nearly every file has a few things in it that are not right. One of them should 
 - **A date that cannot be right**, such as 31/02/2026, or 2027 on a single line while all others end last week, counts as empty, and you get a question. So does a number that is a thousand times as large as nearly all others.
 - **5-Jan without a year**, as Excel often saves it, gets the year that fits best, and you get a question. For more than eleven months nobody can tell, so then it only asks.
 - **Lines that are there twice** count once, empty lines do not count, and a word between numbers, such as “TBC”, is an empty cell.
-- **A whole file that looks wrong** waits for your answer, and until then the last good one is used.
+- **A whole file that looks wrong** waits for your answer, and until then the last good one is used. The other files with dates wait with it, because they belong together, and the top of the page says so.
+- **A file that is not there this time** does not hold the others up. The one of last time is used until you say that it is gone for good.
+- **A copy of a file**, or an older export of it in a folder such as `old`, is left out if every line of it is in the newer one.
+- **A zip file**, or another kind that the swarm cannot open, gets a question. It is never passed over without a word.
+- **Names stay as they are**, also with a comma, a quote or other signs in them.
 
 ### Give it directions
 
@@ -197,6 +201,7 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
 | Does it read files as other systems write them? | The same shops were written in 67 layouts, such as an Excel report with a column for each week, a pivot table, orders in two files, or a “-” or NULL in every cell without a number. On four new sets of shops all 67 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
 | Does it read every date right? | The files of made-up shops were written with 96 kinds of dates: many ways to write a day, two ways in one column, days and months changed over by Excel, no year, and places in a warehouse such as 04-11-02 that only look like dates. The version before read 58 of them right. Now all 96 are, also on new shops |
+| Does everyday use trip it up? | Fifteen things that happen when somebody simply uses it, such as a name with a comma in it, a copy of a file in the folder, a file that is missing one week, or “Yes, that is right” as an answer. Before this review 12 of them went wrong, most of them without a word on the page. Now none does |
 | Does a small mistake do harm? | One at a time, 122 small mistakes were put in good files, such as a date in the wrong year, a line that is there twice, a loose quote or empty lines at the bottom. The rest of the numbers has to stay as it was. In the version before, 24 of them did harm, and now none does. Of 96 more in the files of eight other kinds of businesses it was 17, and now none |
 | How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
 | What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
@@ -224,6 +229,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [test_layouts.py](tests/test_layouts.py) | The same shops in 67 layouts, as planning systems and Excel write them |
 | [test_dates.py](tests/test_dates.py) | The same files with 96 kinds of dates: is every date the day that it was? |
 | [test_small_mistakes.py](tests/test_small_mistakes.py) | One small mistake at a time in good files: does everything else stay as it was? |
+| [test_everyday.py](tests/test_everyday.py) | What happens when somebody simply uses it: a name with a comma in it, a copy of a file, a file that is not there one week, an answer in a whole sentence |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |

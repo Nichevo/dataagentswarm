@@ -253,8 +253,16 @@ def settings(keep, usual, said):
         if lines and not any(row[0].strip().lower() in usual for row in lines):
             raise OSError("this is another kind of file now")
         write(seen, lines)
+        mine = True
     except OSError:
         said.append("settings.csv could not be read. Is it open in another program? This run used the settings of the one before.")
-        lines = cells(seen)
+        lines, mine = cells(seen), False
     found = {row[0].strip().lower(): ",".join(row[1:]).strip() for row in lines}
+    new = [(name, value) for name, value in usual.items() if name not in found]
+    if new and lines and mine:                  # a newer version of the swarm knows more settings. They are added, so that a person can find them
+        try:
+            write(file, [*lines, *new])
+            write(seen, [*lines, *new])
+        except OSError:                         # it is open in another program, so the next run tries again
+            file.with_name(file.name + ".part").unlink(missing_ok=True)
     return {name: found.get(name, value) for name, value in usual.items()}

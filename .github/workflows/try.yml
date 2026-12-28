@@ -52,6 +52,10 @@ jobs:
         run: |
           brains tests/test_dates.py --seeds 941
           brains tests/test_small_mistakes.py --seeds 951
+      - name: Everyday use, week after week
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: brains tests/test_everyday.py
       - name: Files that are open in Excel
         if: ${{ !cancelled() }}
         timeout-minutes: 10

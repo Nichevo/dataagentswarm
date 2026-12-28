@@ -25,6 +25,9 @@ def apart(files, keep):
             raise NotApart(f"{what} in the folder of the code, {code}. That folder is public. Please choose a folder outside it.")
     if not files.is_dir():
         raise NotApart(f"There is no folder {files}.")
+    if files == keep:
+        raise NotApart(f"The folder with your files and the private folder are the same one, {files}. Then the swarm would read its own notes as if they were your files. "
+                       f"Please give it a folder of its own, such as {files / 'swarm'}.")
 
 
 def mark_of(folder):
