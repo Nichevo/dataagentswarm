@@ -20,6 +20,7 @@ from ..tools.layouts import figure, plain, with_year
 from ..tools.periods import in_heading
 
 STAMP = r"[ _-]*((19|20)\d\d([-_. ]?W?\d\d?([-_. ]?\d\d?)?)?|[0-3]?\d([-_. ]?)[01]?\d\5((19|20)\d\d|\d\d)|\(\d+\))$"     # a date or (2) at the end of the name of a file
+TASTE = 200                                     # lines of a file that are looked for in another one, before all of them are
 ORDERS = 50                                     # different ones, at least, before two files are taken for orders and their lines
 FEW = 1.2                                       # dates for one order, on average, at most
 
@@ -27,6 +28,9 @@ FEW = 1.2                                       # dates for one order, on averag
 def work(run):
     opened = run.read("opened")
     found, did = {n: with_year(load(run.folder / "text", n)[0], n) for n in opened.file}, dict(zip(opened.file, opened.did))
+    for copy, of in nothing_new(found).items():
+        del found[copy]
+        did[of] = "; ".join(filter(None, [did[of], f"{copy} has no line that is not in here, so it was left out"]))
     tables = together(found)
     known = dict(zip(tables, run.share("things", tables, lambda name: things_in(tables[name][0]))))
 
@@ -80,6 +84,22 @@ def things_in(raw):
 
 
 # Parts of one table
+
+def nothing_new(found):
+    """Files with dates of which every line is also in another file with the same headings: a copy, or an older export that is still in the folder. As {name: the file that has it all}."""
+    out, names = {}, sorted(found, key=lambda n: -len(found[n]))
+    values = lambda t, c: set(pd.unique(t[c].astype(str)))
+    for k, small in enumerate(names):
+        b = found[small]
+        if not len(b) or not any(read_column(b[c].head(TASTE))[0] == "when" for c in b):
+            continue
+        for large in [n for n in names[:k] if n not in out and set(found[n]) == set(b)]:
+            a = found[large][list(b)]
+            if all(values(b, c) <= values(a, c) for c in b) and len(pd.concat([a, b]).astype(str).drop_duplicates()) == len(a.astype(str).drop_duplicates()):
+                out[small] = large
+                break
+    return out
+
 
 def together(found):
     """One table for files that are parts of the same one, as {name: (table, names of its files)}. A date at the end of the name of a file is no part of the name."""

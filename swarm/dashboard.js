@@ -174,7 +174,7 @@ async function dashboard(root, boards, focus) {
     const head = ([k, text]) => make('th', {'aria-sort': sort !== k ? 'none' : at.up ? 'ascending' : 'descending'}, make('button', {type: 'button', onclick: () => { at.up = sort === k ? !at.up : k === 'name'; at.sort = k; show(); }}, text));
     const save = () => {
       const quote = v => v == null ? '' : typeof v === 'number' ? +v.toPrecision(6) : `"${v.replaceAll('"', '""')}"`, text = [columns.map(([, h]) => quote(h)), ...rows.map(r => columns.map(([k]) => quote(r[k])))].map(r => r.join(',')).join('\r\n');
-      const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/csv'})), download: `${b.name} by ${way.name}.csv`.replace(/[^\w ().-]/g, '')});
+      const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + text.replaceAll('\u00a0', ' ')], {type: 'text/csv'})), download: `${b.name} by ${way.name}.csv`.replace(/[^\w ().-]/g, '')});
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     return make('div', {className: 'box'},

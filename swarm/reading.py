@@ -106,7 +106,9 @@ def short(run):
     many = f"{len(all_)} files were read" if len(all_) != 1 else "One file was read"
     if none:
         sorry = f", and {len(none)} could not be"
-    return f"{many}{sorry}. " + (f"Nothing came out of {a_list(not_used)}." if not_used else "All of them are used."), bool(none or not_used)
+    wait = sum("last good one" in g for f in all_ for g in f["guard"])
+    held = f" For {wait} of them the one of last time is used, until you answer a question." if wait else ""
+    return f"{many}{sorry}. " + (f"Nothing came out of {a_list(not_used)}." if not_used else "All of them are used.") + held, bool(none or not_used or wait)
 
 
 def page(run, table):
@@ -127,7 +129,7 @@ def page(run, table):
             body.append(table(["Column", "Taken for", "The last one"], [[c, what + ("" if sure == "yes" else ". Not sure"), last] for c, what, last, sure in f["columns"]], (0, 1, 2)))
         if f["out"]:
             body.append(f"<p class=quiet>Not looked at: {escape('; '.join(f'{c} ({why})' for c, why in f['out']))}.</p>")
-        flag = "" if f["use"] and not f["questions"] else " <b class=flag>Please look</b>" if f["questions"] or not f["use"] else ""
+        flag = " <b class=flag>Please look</b>" if f["questions"] or not f["use"] or any("last good one" in g for g in f["guard"]) else ""
         out.append(f"<details{' open' if flag else ''}><summary>{escape(f['name'])}{flag}<br><span class=quiet>{escape(f['says'])}</span></summary><div class=more>{''.join(body)}</div></details>")
     if all_:
         out.append("<p class=quiet>If a column was taken for something else than it is, add a line to memory.csv: the kind is “column”, about is the file and the column, as in “sales.units”, and yours is one of these words: "

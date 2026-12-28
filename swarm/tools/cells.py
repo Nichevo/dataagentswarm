@@ -45,7 +45,7 @@ def as_text(values):
 def labels(column):
     """The same column with every value as text, held as codes that go by the order of the names."""
     place, names = different(column)
-    names, back = np.unique(names.astype(str), return_inverse=True)
+    names, back = np.unique(np.char.replace(names.astype(str), ", ", ",\u00a0"), return_inverse=True)          # “S1, 1001” is how two names are written together, so one name gets a space there that never breaks
     place = np.append(back, -1)[place]
     if len(names) and names[0] == "":                           # an empty cell is no name
         place, names = place - 1, names[1:]

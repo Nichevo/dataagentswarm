@@ -10,6 +10,7 @@ from .cells import different, labels, tidy
 from .dates import DAY
 from .words import a_list, amount, date
 
+EVEN = .95                                      # share of the lines that are there more than once, which are there just as often as each other, if it is a copy
 SLIPS = .02                                     # share of the lines that may be there twice by mistake. More than that, and it is a file with many lines for each thing and date
 LINES = 100                                     # in a file, before a few of them can be odd
 FEW, RARE = 3, .002                             # lines at an end that may be far from all others, or this share of them
@@ -32,9 +33,13 @@ def one_line_each(rows, key):
 
 
 def copies(t):
-    """A part of the file that is in there twice. If only sales that look the same by chance were in there twice, some others would be the same but for the number."""
+    """A part of the file that is in there twice. If only sales that look the same by chance were in there twice, some others would be the same but for the number.
+    And some would be there three times, such as three pallets of the same item on one day, where a copy has every line just as often."""
     twice = t.rows.duplicated() if t.columns("when") else pd.Series(False, t.rows.index)
     if not twice.any():
+        return
+    often = t.rows[t.rows.duplicated(keep=False)].value_counts(dropna=False).value_counts(normalize=True)
+    if often.iloc[0] < EVEN:
         return
     once = t.rows[~twice]
     for c in t.columns("number"):

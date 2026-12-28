@@ -63,9 +63,10 @@ def one_round(folder, rng):
 
         def change(lines):
             for r in lines:
-                if rng.random() < .15 and (name == NAME or key(r) not in typed):          # two different things in two files is asking for trouble
-                    r["yours"] = rng.choice(["no", "in: something else", ""])
-                    typed[key(r)] = r["yours"]
+                if rng.random() < .15 and (name == NAME or key(r) not in typed and key(r) not in gone):       # two different things in two files is asking for trouble
+                    was, r["yours"] = r["yours"], rng.choice(["no", "in: something else", ""])
+                    if r["yours"] != was:       # a cell that stays as it was is not typed in, and says nothing about what is in the other file
+                        typed[key(r)] = r["yours"]
             if name == NAME and len(lines) > 1 and rng.random() < .2:
                 out = lines.pop(rng.integers(len(lines)))
                 gone.add(key(out)), typed.pop(key(out), None), learned.discard(key(out))

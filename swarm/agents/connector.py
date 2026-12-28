@@ -49,7 +49,7 @@ def work(run):
             run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
     no = {(b.about, b.says) for b in run.read("beliefs").itertuples() if b.kind == "link" and b.yours == "no"} | {(about, says) for kind, about, says in run.taken_out() if kind == "link"}
     rows = [r for r in rows if (r[1], f"{r[0]}: {r[2]}") not in no]                                   # a person said that this one is wrong
-    called = {r[2] for r in rows if r[0] == "forecast of" and figure(r[2].rpartition(".")[2]) == "forecast"}                                              # and what is called a forecast fills no stock
+    called = {r[2] for r in rows if r[0] == "forecast of" and figure(r[2].partition(".")[2]) == "forecast"}                                              # and what is called a forecast fills no stock
     rows = [r for r in rows if not (r[0] == "in and out" and r[2] in called)]
     balance = [(r[1], r[2]) for r in rows if r[0] == "in and out"]
     rows = [r for r in rows if not (r[0] == "forecast of" and any((level, r[1]) in balance and (level, r[2]) in balance for level, _ in balance))]          # who leaves is not a forecast of who comes

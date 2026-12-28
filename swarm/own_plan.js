@@ -72,7 +72,7 @@ if (document.getElementById('theirs') && document.getElementById('own-lines')) {
   $('save').onclick = () => {
     const rows = [['what', 'item', 'place', 'your plan', 'instead', 'because of'], ...D.lines.filter(fits).map(l => [l[0], l[1], l[2], l[3], l[4], D.why[l[5]]])];
     const cell = x => /[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x;
-    const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], {type: 'text/csv'})), download: 'next to your own plan.csv'});
+    const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n').replaceAll('\u00a0', ' ')], {type: 'text/csv'})), download: 'next to your own plan.csv'});
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   addEventListener('resize', () => { const plot = document.querySelector('.own .in .chart'); if (plot) chart(plot, D.lines[at.open]); });

@@ -16,6 +16,7 @@ BEFORE = [["Opener"], ["Date reader"], ["Arranger"], ["Linker"], ["Reader"], ["G
           ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
 AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
+EACH_STEP = "every single number"               # as in tools/folder.py. The Runner uses none of the shared tools
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
 SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks",
@@ -35,7 +36,7 @@ def run(files, keep, now=None, tell=print, at_once=None):
     safety.apart(files, keep)
     keep.mkdir(parents=True, exist_ok=True)
     began, said = time.perf_counter(), []       # what is said about the files that a person had open
-    set_ = yours.settings(keep, SETTINGS, said)
+    set_ = checked(yours.settings(keep, SETTINGS, said), said)
     folder, asked = begin(files, keep, now, set_, said)
     off, limit = {a.strip().lower() for a in set_["switched off"].split(",")}, 60 * number(set_["time limit in minutes"], 60)
     spare, warning = safety.good_tools(keep)
@@ -74,6 +75,19 @@ def run(files, keep, now=None, tell=print, at_once=None):
     except OSError as error:                    # the next page says so too
         tell(f"Not everything could be copied to {set_['copy to']}: {type(error).__name__}.")
     return folder
+
+
+def checked(set_, said):
+    """A setting that cannot be right is not used, and the page says so."""
+    fine = {"days ahead": lambda v: number(v, 0) >= 1, "time limit in minutes": lambda v: number(v, 0) > 0, "agents at once": lambda v: not v or number(v, -1) >= 0,
+            "what counts": lambda v: v.lower() in (SETTINGS["what counts"], EACH_STEP), "dates": lambda v: v.lower() in ("day first", "month first")}
+    for name, ok in fine.items():
+        if not ok(set_[name]):
+            said.append(f"In settings.csv, “{name}” says something that cannot be used, so this run took the usual one{f': {SETTINGS[name]}' if SETTINGS[name] else ''}.")
+            set_[name] = SETTINGS[name]
+    if any(a.strip() and a.strip().lower() not in map(str.lower, AGENTS) for a in set_["switched off"].split(",")):
+        said.append("In settings.csv, “switched off” names an agent that the swarm does not have. The names are in the README, under “How it is put together”.")
+    return set_
 
 
 def begin(files, keep, now, set_, said):

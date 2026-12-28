@@ -138,7 +138,7 @@ def first_out(own, c):
 
 def waiting(own, c):
     """The rows that are not there yet, with the days between the promised and the expected date."""
-    file, _, to = c.number.rpartition(".")
+    file, _, to = c.number.partition(".")
     rows = own.run.read("expected")
     rows = rows[(rows.file == file) & (rows.to == to) & rows.promised.notna()]
     due = next(k for k in own.columns[file] if own.kind[file, k] == "ahead")
@@ -161,7 +161,7 @@ def latest(own, c):
 
 def given_up(own, c):
     """Rows that will probably never get their last date: they still have none, and say what the line says or have waited for a long time."""
-    file, _, to = c.number.rpartition(".")
+    file, _, to = c.number.partition(".")
     rows = own.run.read("given_up").query("file == @file and to == @to")
     first = min((k for k in own.columns[file] if own.kind[file, k] == "when"), key=lambda k: own.day(file, k).mean())
     began, there = own.day(file, first), own.day(file, to)

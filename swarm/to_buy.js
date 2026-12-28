@@ -57,7 +57,7 @@ if (document.getElementById('tobuy')) {
   $('sort').onchange = e => { at.sort = e.target.value; show(); };
   $('save').onclick = () => {
     const rows = [['what', 'item', 'from', 'to', 'by', 'weeks', 'at least', 'likely', 'at most', LAST.toLowerCase()], ...D.lines.filter(l => l[0] === at.kind).map(l => [l[0], l[1], l[2], l[3], l[4], at.weeks, ...[5, 6, 7].map(k => Math.round(l[k][at.weeks - 1])), Math.round(usual(l))])];
-    const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(x => /[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x).join(',')).join('\r\n')], {type: 'text/csv'})), download: `to ${at.kind}.csv`});
+    const a = make('a', {href: URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(x => /[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x).join(',')).join('\r\n').replaceAll('\u00a0', ' ')], {type: 'text/csv'})), download: `to ${at.kind}.csv`});
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   addEventListener('resize', () => { const plot = document.querySelector('.in .chart'); if (plot) chart(plot, D.lines[at.open]); });

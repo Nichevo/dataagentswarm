@@ -28,7 +28,9 @@ BROKEN = .02                                    # share of the lines that may ha
 SIGNS = {",": "commas", ";": "semicolons", "\t": "tabs", "|": "upright lines"}
 LONG = 5                                        # lines in one cell. More than that is no remark, but a quote that was never closed
 TEXT, EXCEL = (".csv", ".tsv", ".txt"), (".xlsx", ".xlsm", ".xlsb", ".xls")
+PACKED, OTHER = (".zip", ".gz", ".7z", ".rar"), (".dat", ".ods", ".numbers", ".json", ".xml", ".parquet", ".dbf", ".mdb", ".accdb", ".sav", ".sas7bdat", "")       # what may well hold a table too
 HEAVY = 20_000_000                              # bytes in all files together. Then this takes so long that others should help
+FEW = 5                                         # files that are passed over, and that are named
 DEEP, MANY = 4, 5000                            # folders inside each other, and files. Whoever points at a whole disk does not wait for hours
 
 
@@ -38,8 +40,12 @@ class TooHard(Exception):
 
 def work(run):
     files, rows, first = tables_in(Path(run.about("files")), Path(run.about("keep"))), [], []
+    passed = files.pop("", [])
     if not files:
         run.ask("Opener", "", "There are no CSV or Excel files in the folder. Is it the right one?")
+    for file in passed:
+        packed = file.suffix.lower() in PACKED
+        run.ask("Opener", "", f"{file.name} was not opened, because the swarm only reads CSV, text and Excel files. Can you {'take the files out of it' if packed else 'save it as one of those'}?")
     for mine, some, question in (found for one in run.share("files", files, lambda name: open_one(run, name, files[name]), sum(f.stat().st_size for f in files.values()) > HEAVY) for found in one):
         if some:
             rows.append((mine, *some[0]))
@@ -56,7 +62,7 @@ def open_one(run, name, file):
     try:
         some = patiently(open_excel if file.suffix.lower() in EXCEL else open_text, file)
         for sheet, (raw, did, lines) in some.items():
-            mine = f"{name} {sheet}".strip() if len(some) > 1 else name
+            mine = plain_name(f"{name} {sheet}") if len(some) > 1 else name
             raw, empty = emptied(raw)
             save(run.folder / "text", mine, raw)
             out.append((mine, ((len(raw), raw.shape[1], "; ".join(did + empty), file.name + (f", sheet {sheet}" if len(some) > 1 else "")), lines), ""))
@@ -72,7 +78,7 @@ def open_one(run, name, file):
 
 def tables_in(top, keep):
     """The files that could hold a table, by name. If two of them have the same name, the folders that they are in become a part of it."""
-    found, folders = [], [(top, 0)]
+    found, other, folders = [], [], [(top, 0)]
     while folders and len(found) < MANY:
         folder, deep = folders.pop(0)
         for f in sorted(folder.iterdir(), key=lambda f: f.name):
@@ -82,12 +88,14 @@ def tables_in(top, keep):
                 folders += [(f, deep + 1)] if deep < DEEP else []
             elif f.suffix.lower() in TEXT + EXCEL:
                 found.append(f)
+            elif f.suffix.lower() in PACKED + OTHER:
+                other.append(f)
     often = Counter(f.stem for f in found)
     names = {}
     for f in found[:MANY]:
-        name = f.stem if often[f.stem] == 1 else " ".join([f.stem, "-".join(f.relative_to(top).parts[:-1])]).strip()
+        name = plain_name(f.stem if often[f.stem] == 1 else " ".join([f.stem, "-".join(f.relative_to(top).parts[:-1])]))
         names[name if name not in names else f"{name} {f.suffix[1:]}"] = f
-    return dict(sorted(names.items()))
+    return dict(sorted(names.items())) | ({"": other[:FEW]} if other else {})              # under no name: files that are passed over, and that a person should know about
 
 
 # One file
@@ -126,8 +134,13 @@ def swallowed(raw, file):
 
 
 def one_line(head):
-    """A heading without spaces around it, also if it stands on two lines."""
-    return " ".join(str(head).split())
+    """A heading without spaces around it, also if it stands on two lines. The swarm writes “store|item” for two columns, so a heading cannot hold that line itself."""
+    return " ".join(str(head).replace("|", "/").split())
+
+
+def plain_name(name):
+    """The name of a table. The swarm writes “sales.units” for a column of a file, so the name of the file cannot hold a dot itself."""
+    return " ".join(name.replace("|", "/").replace(".", "_").split())
 
 
 def cut(lines, sign):

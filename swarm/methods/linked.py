@@ -32,7 +32,9 @@ def forecast_of(seen, other, answer):
     if x is None:                                               # nobody made a forecast of it that fits, so it goes on as usual
         y = seen.run.wide(other, seen.y.index).fillna(0)
         return simple(y, seen.dates, seen.step)
-    if len(whole.things) > len(other.things) or whole.things != other.things:
+    if not other.things:                                        # all of it together, such as everybody who came in next to the beds of each ward
+        x = x.sum(axis=1).to_frame(seen.run.wide(other, seen.y.index).columns[0])
+    elif len(whole.things) > len(other.things) or whole.things != other.things:
         x = x.T.groupby(level=[whole.things.index(c) for c in other.things]).sum().T
     return steps_of(seen, x) if len(x.index) != len(seen.dates) or (x.index != seen.dates).any() else x
 
