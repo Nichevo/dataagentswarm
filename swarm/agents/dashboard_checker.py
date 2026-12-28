@@ -20,14 +20,14 @@ EACH = 8                                        # names of each kind: the larges
 
 
 def work(run):
-    own, out = Own(run), []
-    for b in run.read("boards").itertuples():
+    own, boards = Own(run), run.read("boards")
+
+    def one(file):
         try:
-            wrong = check(own, json.loads((run.folder / b.file).read_text(encoding="utf-8")))
+            return check(own, json.loads((run.folder / file).read_text(encoding="utf-8")))
         except Exception as error:
-            wrong = f"it could not be worked out again ({type(error).__name__})"
-        out.append((b.number, "no" if wrong else "yes", wrong))
-    run.write("boards_checked", out)
+            return f"it could not be worked out again ({type(error).__name__})"
+    run.write("boards_checked", [(number, "no" if wrong else "yes", wrong) for number, wrong in zip(boards.number, run.share("boards", boards.file, one))])
 
 
 def check(own, board):

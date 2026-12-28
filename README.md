@@ -151,7 +151,7 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | Learning | Examiner, Tracker, Memory |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
-The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. What several agents need is in [swarm/tools](swarm/tools), and the forecast methods are in [swarm/methods](swarm/methods). To change the swarm, change one agent, or add one and put its name in the Runner.
+The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. As many work at the same time as your PC has cores, less one, as long as there is enough memory. What several agents need is in [swarm/tools](swarm/tools), and the forecast methods are in [swarm/methods](swarm/methods). To change the swarm, change one agent, or add one and put its name in the Runner.
 
 ## The idea
 
@@ -159,6 +159,7 @@ The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. Wh
 - **They build their own understanding.** They guess how files fit together, test the guess, and keep it only if it holds up. When something surprises them, they look for the reason in the other files.
 - **They remember, and mark themselves.** What they learned is in one small table. Every new file puts each line to the test. You can correct or delete any line, but you never have to.
 - **Any agent can fail.** Then the others work with what there is, and the page says what is missing.
+- **Small jobs.** An agent only holds what it needs for the job at hand, so more of them fit in your PC. A job that turns out to take long is cut in parts. Agents with nothing to do each take one, and the result is exactly the same as if one agent had done it all.
 - **They ask, and carry on.** What is too hard becomes a question for you, and the rest of the run goes on.
 - **Few libraries.** Only numpy and pandas are needed. If another one is missing or does not start, the agents go around it.
 - **They average.** Different methods make different mistakes. So the average of a pattern, a model that learned from all of your numbers, and a [ready-made model](swarm/methods/ready.py) that has seen thousands of other series is tried too, and the forecast that counts averages several runs.
@@ -198,7 +199,8 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Does it notice a damaged file? | 264 of 270 were stopped or put right. Of 144 normal weeks, 6 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing in a short list |
 | When does what is on its way arrive? | On 99,000 real parcels in Brazil, the range that should hold 80% of the arrivals held 88%. The likely day was 5.4 days off, and the day promised to the customer 12.4. How many come in one week is still too sure of itself: that range held 8 times out of 19 |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2.7 minutes the first time and 1.3 minutes after that. That is on a PC with 4 cores, and the largest agent took 2.2 GB of memory. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 6.6 minutes, then 5.2, and 4.2 GB |
+| How long does it take? | For 500 items in 20 stores with three years of days, 2.2 minutes the first time and 1.1 minutes after that, with 2.9 GB of memory for all agents together. That is on a PC with 4 cores. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 4.8 minutes, then 4.6, and 3.5 GB. With 16 cores that should be about 2.5 minutes and 12 GB. That is worked out from how long each job took, and not measured |
+| Do more agents say the same? | Yes. Three made-up companies gave exactly the same tables with one agent as with three that did parts of each other's jobs, also when every helper stopped with an error or crashed. So did two larger ones with 15 agents at the same time |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
 
@@ -206,6 +208,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | --- | --- |
 | [made_up.py](tests/made_up.py) | Makes up the files of eight kinds of businesses |
 | [test_faults.py](tests/test_faults.py) | Breaks one agent or one shared function at a time |
+| [test_helpers.py](tests/test_helpers.py) | Agents that do parts of each other's jobs: is the result the same, and what if a helper fails? |
 | [test_layouts.py](tests/test_layouts.py) | The same shops in 61 layouts, as planning systems and Excel write them |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |

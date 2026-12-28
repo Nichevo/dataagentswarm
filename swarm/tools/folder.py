@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 EACH_STEP = "every single number"               # the other thing that can count, in place of the total of four weeks
+WORTH, PART = 1.5, .5                           # seconds. Less work than this is not worth it to call for help, and each part should have at least this much
 LARGE = 200_000                                 # rows. A larger table of yours is only kept in the quick format, which other programs cannot open
 # What each table in the folder holds. @ is a date and # a number. The first word of each group is the agent that writes it.
 HOLDS = {
@@ -116,9 +117,59 @@ HOLDS = {
 }
 
 
+class Cut(BaseException):
+    """Stops a job, because others should do a part of it first, or because a helper has done its part. It is no error, so nobody may catch it with those."""
+
+
+def alone(what, things, work, heavy=False):
+    """The same as `Folder.share`, for when there is nobody to help."""
+    return [work(x) for x in things]
+
+
 class Folder:
+    whole = job = None                          # `job` says how a desk wants the job done: how many could help, and which part is for this one, see `share`
+
     def __init__(self, folder):
         self.folder, self.kept = Path(folder), {}
+
+    def share(self, what, things, work, heavy=False):
+        """[work(x) for x in things]. If this turns out to take long and there are cores with nothing to do, others help: each of them does this same job until it gets here, and then only its part of
+        the things that are left. So everything until here has to go the same way each time, and `work` may only return something. A part that a helper could not finish is done here after all.
+        Work that is `heavy` is shared right away, even if there is enough to do for everybody, because otherwise they all wait for it at the end."""
+        job, things = (self.whole or self).job, list(things)
+        if job is None or job.inside or len(things) < 2:
+            return alone(what, things, work)
+        many, helps = job.cut.get(what, 0), job.mine is not None and job.mine[0] == what
+        file = lambda part: job.folder / f"{slug(what)}-{part}.quick"
+        job.inside = True                       # what is shared inside of this is not shared any further
+        done, began = pd.read_pickle(file("begun")) if many and file("begun").exists() else [], time.perf_counter()
+        if not many:
+            may = job.mine is None and job.hands > 1 and (heavy or job.idle)
+            for k, x in enumerate(things):
+                left = (time.perf_counter() - began) / max(k, 1) * (len(things) - k)
+                if may and len(things) - k > 1 and (heavy or left > WORTH):
+                    if done:
+                        self.leave(done, file("begun"))
+                    raise Cut(what, min(len(things) - k, job.hands, len(things) if heavy else max(int(left / PART), 2)))
+                done.append(work(x))
+        rest = things[len(done):]
+        part = lambda k: alone(what, rest[k::many], work)
+        if helps:
+            self.leave(part(job.mine[1]), file(job.mine[1]))
+            raise Cut
+        parts = [pd.read_pickle(file(k)) if file(k).exists() else part(k) for k in range(many)]
+        job.inside = False
+        return done + [parts[k % many][k // many] for k in range(len(rest))]
+
+    def leave(self, said, file):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with at_once(file) as out:
+            pd.to_pickle(said, out)
+
+    def helps(self):
+        """Does this agent only do a part of a job of somebody else? Then it leaves nothing in the folder but that part."""
+        job = (self.whole or self).job
+        return job is not None and job.mine is not None
 
     # Plain tables
 
@@ -151,6 +202,8 @@ class Folder:
 
     def write(self, name, rows, part=""):
         """Leaves a table for the others. Agents that work side by side each write a part of their own."""
+        if self.helps():
+            return
         plain = [c.strip("#@") for c in HOLDS[name].split()]
         rows = pd.DataFrame(rows, columns=None if isinstance(rows, pd.DataFrame) else plain).reindex(columns=plain)
         file = self.folder / name / f"{part}.csv" if part else self.folder / f"{name}.csv"
@@ -160,6 +213,8 @@ class Folder:
 
     def ask(self, agent, about, question):
         """A question for a person. Each agent has a file of its own, so that two of them never write in the same one."""
+        if self.helps():
+            return
         file = self.folder / "questions" / f"{agent}.csv"
         file.parent.mkdir(exist_ok=True)
         old = pd.read_csv(file, dtype=str, keep_default_na=False) if file.exists() else pd.DataFrame(columns=["about", "question"])

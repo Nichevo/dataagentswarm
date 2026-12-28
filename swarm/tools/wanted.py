@@ -35,11 +35,27 @@ def wanted(y, empty):
     """What would have gone out if there had always been enough: the usual amount around that time, if that is more. What was sold before it ran out was wanted, so it never becomes less."""
     if empty is None or not empty.to_numpy().any():
         return y
-    empty, open_ = empty.reindex(index=y.index, columns=y.columns, fill_value=False), y.where(~empty)
-    usual = lambda x: x.rolling(AROUND, center=True, min_periods=1).median().ffill().bfill()
+    empty, out = empty.reindex(index=y.index, columns=y.columns, fill_value=False).to_numpy(bool), y.to_numpy(float, copy=True)
     daily = len(y) > 1 and (y.index[-1] - y.index[0]).days / (len(y) - 1) < 2
-    usual = pd.concat([usual(x) for _, x in open_.groupby(y.index.dayofweek)]).sort_index() if daily else usual(open_)
-    return pd.DataFrame(np.where(empty, np.fmax(y, usual), y), y.index, y.columns)
+    for some in [y.index.dayofweek == k for k in range(7)] if daily else [np.ones(len(y), bool)]:       # a Monday next to other Mondays
+        was, gone = out[some], empty[some]
+        was[gone] = np.fmax(was[gone], usual(np.where(gone, np.nan, was), gone))
+        out[some] = was
+    return pd.DataFrame(out, y.index, y.columns)
+
+
+def usual(x, gone):
+    """The median of the steps around each one that is `gone`. If there is nothing in any of those, it is the last one before that, or else the first one after."""
+    step, thing = np.nonzero(gone)
+    near = step[:, None] + np.arange(AROUND) - AROUND // 2
+    near = np.sort(np.where((near >= 0) & (near < len(x)), x[np.clip(near, 0, len(x) - 1), thing[:, None]], np.nan), axis=1)
+    many = (~np.isnan(near)).sum(axis=1)
+    middle = lambda k: np.take_along_axis(near, k[:, None], axis=1)[:, 0]
+    out, far = (middle(np.maximum(many - 1, 0) // 2) + middle(many // 2)) / 2, many == 0
+    if far.any():
+        things, at = np.unique(thing[far], return_inverse=True)
+        out[far] = pd.DataFrame(x[:, things]).ffill().bfill().to_numpy()[step[far], at]
+    return out
 
 
 def went_short(run, n, y):

@@ -38,6 +38,13 @@ class Column:
     in_list: bool = False                       # the file has no dates, so it is a list of things
     once: bool = False                          # thousands of references, a new one on every row
 
+    @property
+    def codes(self):
+        """The different codes in it."""
+        if self.__dict__.get("of") is not self.values:          # they can be written in another way by now
+            self.of, self.those = self.values, set(self.values.values())
+        return self.those
+
 
 @dataclass
 class Group:
@@ -111,7 +118,7 @@ def share(a, b):
 
 def same(a, b):
     """True, False, or None if a person should say."""
-    x, y = set(a.values.values()), set(b.values.values())
+    x, y = a.codes, b.codes
     fits, both = share(x, y)
     if not (a.small or b.small):
         amount = any(c.digits and not c.key for c in (a, b)) and both < .5 * len(x | y)
@@ -216,9 +223,16 @@ class Linker:
 
     def __init__(self, files, run):
         self.files, self.said, self.changed, found, self.dates = files, [], set(), {}, {}
+
+        def look(column):
+            file, n = column
+            raw = files[file]
+            return codes_in(raw, n, file), len(seen := sorted(names_in(raw[n]))) > 1 and read_dates(pd.Series(seen[:TASTE], dtype=object)) is not None
+        columns = [(file, n) for file, raw in files.items() for n in raw]
+        looks = dict(zip(columns, run.share("columns", columns, look)))
         for file, raw in files.items():
-            found[file] = [c for name in raw if (c := codes_in(raw, name, file)) is not None]
-            self.dates[file] = [n for n in raw if len(seen := sorted(names_in(raw[n]))) > 1 and read_dates(pd.Series(seen[:TASTE], dtype=object)) is not None]
+            found[file] = [c for n in raw if (c := looks[file, n][0]) is not None]
+            self.dates[file] = [n for n in raw if looks[file, n][1]]
             labels = [c.name for c in found[file] if not (c.digits if self.dates[file] else c.small) and len(c.values) < len(raw) / 2]
             for c in found[file]:
                 c.once = bool(self.dates[file]) and len(c.values) > max(MANY, .9 * len(raw))

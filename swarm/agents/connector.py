@@ -29,17 +29,24 @@ LEARN = .7                                      # share of the history to learn 
 
 def work(run):
     run_ = Connector(run)
-    rows, failed = [], []
     looks = [(run_.in_and_out, n) for n in run.numbers("amount", "level") if not n.events] + [(run_.goes_into, name) for name in run.names() if run.table(name).shape == "links"]
     looks += [(run_.plan_for, n) for n in run.numbers("ahead")] + [(run_.forecast_of, n) for n in run.numbers("amount", "level") if not n.events]
     looks += [(run_.moves, n) for n in run.numbers("amount", "level", "ahead") if not n.events]
-    for look, about in looks:
+
+    def one(k):
+        look, about = looks[k]
         try:
-            rows += look(about)
+            return look(about), None
         except Exception as error:              # one look that fails is no reason to give up the others
-            failed.append(error)
+            return [], error
+    found = run.share("looks", range(len(looks)), one)
+    rows, failed = [r for some, _ in found for r in some], [error for _, error in found if error]
     if failed and not rows:
         raise failed[0]
+    for (look, link), (some, error) in zip(looks, found):
+        if look == run_.goes_into and not some and not error and link not in {*run.read("reading").file, *run.read("rules")["list"].dropna()}:       # the Mapper or the Rule learner may know
+            read = a_list([c.replace("_", " ") for c in run.table(link).rows], 5)
+            run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
     no = {(b.about, b.says) for b in run.read("beliefs").itertuples() if b.kind == "link" and b.yours == "no"} | {(about, says) for kind, about, says in run.taken_out() if kind == "link"}
     rows = [r for r in rows if (r[1], f"{r[0]}: {r[2]}") not in no]                                   # a person said that this one is wrong
     called = {r[2] for r in rows if r[0] == "forecast of" and figure(r[2].rpartition(".")[2]) == "forecast"}                                              # and what is called a forecast fills no stock
@@ -88,7 +95,12 @@ class Connector:
         have = self.some(level)
         grid, step = have.index, self.run.step(level)
         others = [n for n in self.run.flows(level, step) if (n.table, n.column) != (level.table, level.column)]
-        best = 0, [], None
+        best, seen = (0, [], None), {}
+
+        def put(n, late):                                               # on the dates and for the things of this number
+            if (n, late) not in seen:
+                seen[n, late] = self.run.wide(n, grid, late).reindex(columns=have.columns).fillna(0).to_numpy()
+            return seen[n, late]
         # Dates may mark the start or the end of a step. The first half may lack things that started before the files did.
         for skip, late, ahead in product((0, len(grid) // 2), (False, True), (False, True)):
             if skip and best[0] > SURE:
@@ -98,7 +110,7 @@ class Connector:
             use[-1] = use[:skip] = False
             if use.any(axis=1).sum() < 12 or not others:                # too few steps to be sure of anything
                 continue
-            y, x = change.to_numpy()[use], np.stack([self.run.wide(n, grid, late).reindex(columns=have.columns).fillna(0).to_numpy()[use] for n in others], axis=1)
+            y, x = change.to_numpy()[use], np.stack([put(n, late)[use] for n in others], axis=1)
             cut, keep = int(LEARN * len(y)), [i for i in range(len(others)) if x[:, i].any()]
             if not y[cut:].any():                                       # it never changes, so nothing can explain why it does
                 continue
@@ -134,9 +146,6 @@ class Connector:
         if found:
             _, target, source, share = min(found, key=lambda f: f[0])
             return [self.row("goes into", target, source, 1, 1 - share, f"{link}|{source.things[0]}")]
-        if link not in {*run.read("reading").file, *run.read("rules")["list"].dropna()}:     # the Mapper or the Rule learner may know
-            read = a_list([c.replace("_", " ") for c in t.rows], 5)
-            run.ask("Connector", link, f"What is {link} for? {f'It was read as a list of {read}, and the' if read else 'The'} numbers in the other files do not follow it, so it is not used.")
         return []
 
     def plan_for(self, plan):

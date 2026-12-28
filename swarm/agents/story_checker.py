@@ -20,10 +20,10 @@ SAME = .03
 
 
 def work(run):
-    own, out = Own(run), []
-    claims = run.read("claims")
-    for line in run.read("story").itertuples():
-        wrong = []
+    own, claims, story = Own(run), run.read("claims"), run.read("story")
+
+    def one(k):
+        line, wrong = story.iloc[k], []
         for k, c in enumerate(claims[claims.line == line.line].itertuples()):
             try:
                 if c.words not in line.text and line.kind != "count":
@@ -35,8 +35,8 @@ def work(run):
             if said:
                 wrong.append((k, said))
         fine = "no" if any(k == 0 for k, _ in wrong) or wrong and not line.instead else "first part" if wrong else "yes" if len(claims[claims.line == line.line]) else "nothing to work out"
-        out.append((line.line, fine, "; ".join(why for _, why in wrong)))
-    run.write("checked", out)
+        return line.line, fine, "; ".join(why for _, why in wrong)
+    run.write("checked", run.share("lines", range(len(story)), one))
 
 
 # The questions. Each answer is what is wrong, or nothing

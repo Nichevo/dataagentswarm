@@ -1,5 +1,6 @@
 """When does something have to come, and how much? Puts the rule of a planning system together from the usual blocks, and keeps the simplest that writes the same plan again."""
 from dataclasses import dataclass, replace
+from math import floor
 
 import numpy as np
 import pandas as pd
@@ -10,6 +11,7 @@ from .plans import Rule, Setting, place_of
 EVEN = .01                                      # a simpler rule may get this much less right
 LEARN = .6                                      # share of the plan to learn from. The rest is for checking
 RARE = 1 / 3                                    # something comes less often than this for each week without: count both kinds of weeks for half
+MANY = 1500                                     # cells to look at for one number
 UNITS = ("pieces", "ahead", "average")          # a number of pieces, weeks of coming demand, or weeks of average demand
 
 
@@ -25,10 +27,11 @@ def cover(value, demand, after):
 
 def roundest(low, high):
     """The roundest number above `low` and not above `high`. People like to set round numbers."""
+    low, high = float(low), float(high)
     for step in (100, 50, 10, 5, 1, .5, .25, .1, .05):
-        x = np.floor(high / step + 1e-9) * step
+        x = floor(high / step + 1e-9) * step
         if x > low + 1e-9:
-            middle = np.round((low + high) / 2 / step) * step
+            middle = round((low + high) / 2 / step) * step
             return middle if low < middle <= high else x
     return (low + high) / 2
 
@@ -37,8 +40,9 @@ def best_point(low, high):
     """The number that is above `low` and not above `high` for as many cells as possible, and the share of cells it is right for."""
     if not len(high):
         return np.nan
-    some = np.random.default_rng(0).permutation(len(high))[:1500]
-    low, high = low[some], high[some]
+    if len(high) > MANY:
+        some = np.random.default_rng(0).permutation(len(high))[:MANY]
+        low, high = low[some], high[some]
     at = np.unique(high[np.isfinite(high)])
     if not len(at):
         return np.nan

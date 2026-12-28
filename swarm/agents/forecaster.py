@@ -116,4 +116,4 @@ def by_a_model(seen, which):
     said = seen.run.tried(str(seen.n), which, seen.quick)
     if said is not None:
         return said
-    return together.answer(seen) if which == TOGETHER else ready.ahead(pattern.begun(seen.y), seen.dates, together.what_is_known(seen)[0] if which == TOLD else (), seen.run.each_step)
+    return together.answer(seen) if which == TOGETHER else ready.ahead(pattern.begun(seen.y), seen.dates, together.what_is_known(seen)[0] if which == TOLD else (), seen.run.each_step, seen.now.share)

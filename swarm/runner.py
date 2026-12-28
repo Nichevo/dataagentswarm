@@ -184,7 +184,7 @@ def report(folder, team, off, warnings):
     """Writes down how every job went, in plain words and without any name or value out of your files. You can read it, and then decide to pass it on."""
     jobs, bad = team.record, [j for j in team.record if j.how != "done"]
     with open(folder / "jobs.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("agent", "job", "how", "seconds", "memory"), *((j.agent, j.do, j.how, f"{j.took:.2f}", f"{j.memory:.0f}") for j in jobs)])
+        csv.writer(f).writerows([("agent", "job", "how", "seconds", "memory", "parts"), *((j.agent, j.do, j.how, f"{j.took:.2f}", f"{j.memory:.0f}", j.parts) for j in jobs)])
     lines = [f"The {j.agent} could not finish a job: {j.how}{f' ({j.said})' if j.said else ''}." for j in bad] + [f"The {a} was switched off." for a in AGENTS if a.lower() in off] + warnings
     lines += [row["what"] for file in sorted((folder / "notes").glob("*.csv")) for row in rows(file)] if (folder / "notes").is_dir() else []
     lines += [f"At most {desks.AT_ONCE} agents worked at the same time, because psutil cannot be used here, and nobody else can see how much memory is left. To get it, type: conda install -c conda-forge psutil"] if desks.psutil is None else []

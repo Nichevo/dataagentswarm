@@ -112,16 +112,17 @@ def to_buy(run):
     p = p[p.what.isin(["buy", "make"])].sort_values("middle", ascending=False)
     if not len(p) or not len(weeks):
         return None
-    key = ["what", "item", "from", "to"]
+    first, p, key = weeks.week.min(), p.head(LINES), ["what", "item", "from", "to"]
+    weeks = weeks[weeks["item"].isin(p["item"])]
     each, lines, whole = dict(list(weeks.sort_values("week").groupby(key, sort=False))), [], lambda x: [round(float(v)) if v >= 10 else round(float(v), 1) for v in x]
-    for r in p.head(LINES).to_dict("records"):
+    for r in p.to_dict("records"):
         if (w := each.get(tuple(r[k] for k in key))) is not None:
             lines.append([r["what"], r["item"], r["from"], r["to"], r["by"], whole(w.low), whole(w.middle), whole(w.high), float(f"{r['before']:.5g}"), round(float(r["fast"]), 3), whole(w.ago) if w.ago.notna().all() else None])
     wanted, coming, day = {(l[1], l[3]) for l in lines}, {}, lambda t: f"{t:%Y-%m-%d}"
     for r in comes.sort_values("middle").to_dict("records"):
         if (r["item"], r["to"]) in wanted:
             coming.setdefault(f"{r['item']}|{r['to']}", []).append([float(f"{r['pieces']:.5g}"), r["from"], r["by"], *(day(r[k]) for k in ("low", "middle", "high"))])
-    return dict(begin=day(weeks.week.min()), lines=lines, coming=coming) if lines else None
+    return dict(begin=day(first), lines=lines, coming=coming) if lines else None
 
 
 def tried(run):

@@ -28,14 +28,15 @@ LINES = 200                                     # changes in lists that are writ
 
 
 def work(run):
-    before, out = run.before(), []
+    before = run.before()
     told = before.read("changes") if before else run.read("changes")
-    for number in run.read("numbers").itertuples():
-        n = run.number(number.number)
-        if number.kind == "amount" and number.step <= 7:
-            out += jumped(run, n, told[(told.what == "jumped") & (told.number == number.number)])
-        if before and (change := expected(run, before, number.number)):
-            out.append(change)
+    numbers = run.read("numbers")
+
+    def one(k):
+        number = numbers.iloc[k]
+        out = jumped(run, run.number(number.number), told[(told.what == "jumped") & (told.number == number.number)]) if number.kind == "amount" and number.step <= 7 else []
+        return out + ([change] if before and (change := expected(run, before, number.number)) else [])
+    out = [change for some in run.share("numbers", range(len(numbers)), one) for change in some]
     if before:
         out += [("file", f, "", "", "", "new", 0, run.today, "") for f in set(run.names()) - set(before.names())] + [("file", f, "", "", "", "gone", 0, run.today, "") for f in set(before.names()) - set(run.names())]
         for name in sorted(set(run.names()) & set(before.names())):

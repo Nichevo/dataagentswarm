@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from ..tools.cells import names_in, read_column, read_dates, tidy, whole
-from ..tools.folder import load, save
+from ..tools.folder import alone, load, save
 from ..tools.layouts import figure, plain, with_year
 from ..tools.periods import in_heading
 
@@ -28,23 +28,26 @@ def work(run):
     opened = run.read("opened")
     found, did = {n: with_year(load(run.folder / "text", n)[0], n) for n in opened.file}, dict(zip(opened.file, opened.did))
     tables = together(found)
-    known = {name: things_in(raw) for name, (raw, _) in tables.items()}
-    said, new = {}, {}
-    for name, (raw, parts) in tables.items():
-        said[name] = [what for p in parts for what in did[p].split("; ") if what] + ([f"put together from {len(parts)} files"] if len(parts) > 1 else [])
-        raw, double = once(raw)
-        said[name] += double
+    known = dict(zip(tables, run.share("things", tables, lambda name: things_in(tables[name][0]))))
+
+    def arrange(name):
+        raw, double = once(tables[name][0])
         try:
             raw, how = plain(raw, [things for other, sets in known.items() if other != name for things in sets], name)
-            said[name] += how
+            return raw, double + how, True
         except Exception:
-            run.ask("Arranger", name, f"The layout of {name} is too much for the swarm. Can you have a look at it?")
+            return raw, double, False
+    said, new = {}, {}
+    for (name, (_, parts)), (raw, how, fine) in zip(tables.items(), run.share("layouts", tables, arrange)):
+        said[name] = [what for p in parts for what in did[p].split("; ") if what] + ([f"put together from {len(parts)} files"] if len(parts) > 1 else []) + how
         new[name] = raw
+        if not fine:
+            run.ask("Arranger", name, f"The layout of {name} is too much for the swarm. Can you have a look at it?")
     out, parts = {}, {name: parts for name, (_, parts) in tables.items()}
     for name, (raw, some) in together(new).items():                                             # a wide table for each year only fits together now
         out[name], parts[name] = raw, [p for s in some for p in parts[s]]
         said[name] = [what for s in some for what in said[s]] + ([f"put together from {len(some)} files"] if len(some) > 1 else [])
-    for heads, lines, a, b in orders(out):
+    for heads, lines, a, b in orders(out, run.share):
         out[lines], taken = with_heads(out[lines], out[heads], a, b)
         said[lines].append(f"{', '.join(taken)} came from {heads}")
         parts[lines] += parts[heads]
@@ -161,11 +164,16 @@ def parts_of_one(a, b):
 
 # Orders and their lines
 
-def orders(tables):
+def orders(tables, share=alone):
     """Pairs of files, one with a line for each order and one with a line for each item of it, and the columns that have the number of the order. No other file knows those numbers,
     otherwise they could be items or stores."""
-    when = {n: [c for c in raw if read_column(raw[c])[0] == "when"] for n, raw in tables.items()}
-    codes = {(n, c): {tidy(v) for v in names} for n, raw in tables.items() for c in raw if c not in when[n] and len(names := names_in(raw[c])) >= ORDERS}
+    def look(column):
+        n, c = column
+        kind = read_column(tables[n][c])[0]
+        return kind, {tidy(v) for v in names} if kind != "when" and len(names := names_in(tables[n][c])) >= ORDERS else None
+    columns = [(n, c) for n, raw in tables.items() for c in raw]
+    seen = dict(zip(columns, share("columns", columns, look)))
+    when, codes = {n: [c for c in raw if seen[n, c][0] == "when"] for n, raw in tables.items()}, {column: names for column, (_, names) in seen.items() if names is not None}
     out = []
     for heads, lines in [(a, b) for a in tables for b in tables if a != b and when[a]]:
         if any(lines in pair[:2] or heads == pair[1] for pair in out) or (pair := orders_in(heads, lines, tables, when[lines], codes)) is None:

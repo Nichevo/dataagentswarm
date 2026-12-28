@@ -25,11 +25,11 @@ VARIES = .1                                     # a way of shipping has to expla
 
 
 def work(run):
-    tried, begin = [], run.today + DAY
+    ways, begin = [], run.today + DAY
     for t in map(run.table, run.names()):
         if t.shape == "events" and len(t.stages()) > 1 and len(t.rows) >= LEAST:
-            for item, place in families(run, t):
-                tried += try_all(run, t, item, place, begin)
+            ways += [(t.name, *way) for way in families(run, t)]
+    tried = [found for some in run.share("ways", ways, lambda way: try_all(run, run.table(way[0]), *way[1:], begin)) for found in some]
     if not tried:
         return
     reading, off, weekly_off, _ = min(tried, key=lambda x: x[2] + x[3])
