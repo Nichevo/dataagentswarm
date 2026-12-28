@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..tools.cells import labels, tidy
 from ..tools.dates import DAY
 from ..tools.tables import Run
 
@@ -19,6 +20,7 @@ MISSING = .1                                    # a file waits if this share of 
 PAST = .02                                      # or if this share of the past is different from last time
 JUMP = 3                                        # or if everything in it, or in one place, is this many times as much or as little as usual
 LIST = .1                                       # a list waits if this share of its lines is gone, or says something else in one column
+LEFT = 4                                        # times the usual time without anything new, before nobody expects something new
 RECENT = 4                                      # corrections in the last few weeks are normal
 USUAL, YEAR = 8, 56                             # weeks that say what is usual, and weeks in which everything that comes back every year has happened once
 NOTHING = -10                                   # so much less than usual, as a logarithm, that there is nothing left
@@ -32,10 +34,13 @@ def work(run):
         old, then = {n: good.table(n) for n in good.names()}, good.today
     said, held = [], {}
     for name in old:
-        what = same_headings(new[name], old[name]) if name in new else ""
-        if what:
-            said.append((name, what, "put right"))
-        why = compare(new.get(name), old[name], run.today, then) if name in new else "it is not there, and last time it was"
+        try:
+            for what in [same_headings(new[name], old[name]), *same_names(new[name], old[name])] if name in new else []:
+                said += [(name, what, "put right")] if what else []
+            why = compare(new.get(name), old[name], run.today, then) if name in new else "it is not there, and last time it was"
+        except Exception:                       # one strange file is no reason not to look at the others
+            why = ""
+            said.append((name, "it could not be put next to the one of last time", "used all the same"))
         question = f"Something is odd about {name}: {why}. Is that right? Until you say so, the swarm uses the one of last time."
         if why and run.answer(question) not in ("yes", "y", "fine", "ok"):
             held[name] = question
@@ -84,6 +89,20 @@ def same_headings(t, old):
     return " and ".join(f"what was called “{c}” is now called “{x}”" for x, c in became.items())
 
 
+def same_names(t, old):
+    """The names of stores, items and so on as they were written last time, if only the capitals, the spaces or the zeros in front are others now. What was learned about them holds on."""
+    said = []
+    for c in [c for c in t.columns("thing") if c in old.columns("thing")]:
+        now, was = t.rows[c].cat.categories, {tidy(v): v for v in old.rows[c].cat.categories}
+        again = {v: was[tidy(v)] for v in now.difference(old.rows[c].cat.categories) if tidy(v) in was}
+        again = {v: name for v, name in again.items() if name not in now}
+        if again and len(set(again.values())) == len(again):
+            t.rows[c] = labels(t.rows[c].cat.rename_categories(again))
+            v = min(again)
+            said.append(f"“{v}” in “{c}” is written as “{again[v]}”, as it was last time" + (f", and so are {len(again) - 1} more" if len(again) > 1 else ""))
+    return said
+
+
 def compare(t, old, today, then):
     """What is wrong with the new file, or nothing."""
     lost = [c for c in old.rows if c not in t.rows]
@@ -107,6 +126,8 @@ def compare(t, old, today, then):
 
 
 def a_list(t, old):
+    if not len(old.rows.columns) or not len(old.rows):
+        return ""                               # a text with notes
     once = old.rows.drop_duplicates()
     key = next((k for n in (1, 2) for k in [list(once)[:n]] if not once.duplicated(k).any()), list(once))
     text = lambda x: x.rows[list(old.rows)].astype(object).where(x.rows[list(old.rows)].notna(), "").astype(str).drop_duplicates(key).set_index(key)
@@ -148,7 +169,8 @@ class Dated:
         else:                                                   # how much longer than last time nothing new came, against the longest time that nothing came before
             longer = ((self.today - self.newest) - (self.then - self.last)).days
             late = longer >= .9 * usual if len(gaps) and gaps.min() > .85 * usual else longer > usual
-        return "the other files are new, and this one is still the one of last time" if late else ""
+        forgotten = (self.then - self.last).days > LEFT * max(usual, 7)                         # nobody has added anything for a long time, so it is an old copy or something that ended
+        return "the other files are new, and this one is still the one of last time" if late and (self.looks_ahead or not forgotten) else ""
 
     def who_is_gone(self):
         """Names that were always there, and now are not."""
@@ -231,8 +253,8 @@ class Dated:
             size, moved = was.abs().sum(), (now - was).abs()
             if size and moved.sum() / size > PAST:
                 return "the past is not the same as last time: " + (f"“{n}” moved by {100 * moved.sum() / size:.0f}%" if n else f"{100 * moved.sum() / size:.0f}% of the lines are other ones")
-            for k in [k for k in keys if n and self.t.rows[k].nunique() <= 60]:                         # or only that of one thing or place, all of the time
-                part = moved.groupby(level=k).sum() / was.abs().groupby(level=k).sum().clip(lower=1e-9)
+            for k in [k for k in keys if n and self.t.rows[k].nunique() <= 60]:                         # or only that of one thing or place, all of the time. A new name on a few lines is no reason to wait
+                part = (moved.groupby(level=k).sum() / was.abs().groupby(level=k).sum().replace(0, np.nan)).dropna()
                 for who in part.index[part > 5 * PAST]:
                     if (moved.xs(who, level=k).groupby(level=0).sum() > 1e-9 * size).mean() > .5:
                         return f"the past of {who} is not the same as last time: “{n}” moved by {100 * part[who]:.0f}%"

@@ -12,7 +12,7 @@ from difflib import get_close_matches
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import FORMATS, read_numbers, tidy
+from ..tools.cells import read_dates, read_numbers, tidy
 from ..tools.folder import load, save
 from ..tools.tables import Table
 from ..tools.words import a_list, date, named, one_of, place, plural, start
@@ -23,7 +23,6 @@ WORDS = {word: do for do, others in SAYS.items() for word in (do, *others.split(
 ALL = {"", "all", "everything", "everybody"}
 LESS, MORE = "less|lower|down|fewer", "more|higher|up"
 MONTHS = ["%b %Y", "%B %Y", "%b-%y", "%Y-%m"]
-DAYS = [f for f in FORMATS if f not in MONTHS] + ["%d %B %Y"]
 
 
 class Unclear(Exception):
@@ -149,11 +148,11 @@ class Ears:
             return pd.NaT
         if re.fullmatch(r"(19|20)\d\d", text):
             return pd.Timestamp(int(text), 12, 31) if last else pd.Timestamp(int(text), 1, 1)
-        for form in (*DAYS, *MONTHS):
-            found = pd.to_datetime(re.sub(r"[T ]\d{1,2}:\d{2}.*$", "", text), format=form, errors="coerce")
-            if pd.notna(found):
-                return found + pd.offsets.MonthEnd(0) if last and form in MONTHS else found
-        raise Unclear(f"“{text}” is not a date that it can read. Write it like 31 Dec 2026, Dec 2026 or 2026-12-31.")
+        days = read_dates(pd.Series([text]))
+        if days is None or days.isna()[0]:
+            raise Unclear(f"“{text}” is not a date that it can read. Write it like 31/12/2026, 31 Dec 2026 or Dec 2026.")
+        a_month = any(pd.notna(pd.to_datetime(text, format=form, errors="coerce")) for form in MONTHS)
+        return days[0] + pd.offsets.MonthEnd(0) if last and a_month else days[0]
 
     def value(self, do, text, level):
         if do == "expect a change":

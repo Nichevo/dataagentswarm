@@ -21,23 +21,24 @@ and a file is one of
     facts     one row for each thing, such as the family it belongs to
 """
 import re
-from functools import cache
-from itertools import combinations
 
 import numpy as np
 import pandas as pd
 
-from ..tools.cells import labels, names_in, read_column, read_numbers, same_things, whole
+from ..tools.cells import labels, names_in, read_column, same_things, whole
+from ..tools.codes import Look, codes_between, find_codes
 from ..tools.dates import DAY, next_date, step_of
 from ..tools.folder import alone, load
 from ..tools.lasting import is_state
 from ..tools.layouts import FIGURES, figure
+from ..tools.rows import copies, drop_totals, lone_dates, one_line_each, one_spelling, onto_steps, put_together, too_large, words
 from ..tools.spells import as_days, is_spells, named_days
 from ..tools.tables import Number, Table, pivot
 
 CLOSED = 3                                      # days in a row that a business may be shut
 NEARLY = .8                                     # share of a column in a list that has to be numbers
 NOT_NOW = r"safety|\bmin|\bmax|target|minimum|maximum|reorder"               # a stock that somebody wants to have, and not what is there
+REMARK = .98                                    # share of the lines that have the same in a column of remarks, most of all nothing
 RARE = 12                                       # different labels for special days, at most
 MONTHLY = 20                                    # days in a step
 MANY = 1_000_000                                # numbers. Of a longer table, only a part of the things is looked at
@@ -46,11 +47,11 @@ MANY = 1_000_000                                # numbers. Of a longer table, on
 def work(run):
     raws = {name: load(run.folder / "text", name)[0] for name in run.files()}
     try:
-        tables, today = read(raws, pd.Timestamp(run.about("clock")), run.ahead, run.share)
+        tables, today = read(raws, pd.Timestamp(run.about("clock")), run.ahead, run.share, run.answer)
     except Exception:                           # one of the files makes it impossible, so it is left out
         for name in list(raws):
             try:
-                tables, today = read({n: r for n, r in raws.items() if n != name}, pd.Timestamp(run.about("clock")), run.ahead)
+                tables, today = read({n: r for n, r in raws.items() if n != name}, pd.Timestamp(run.about("clock")), run.ahead, answer=run.answer)
             except Exception:
                 continue
             run.ask("Reader", name, f"{name} does not go together with the other files. Is it what you expect? Everything else went on without it.")
@@ -59,6 +60,8 @@ def work(run):
             raise
     yours = [b for b in run.read("beliefs").itertuples() if b.kind == "column" and b.yours not in ("", "no")]
     for t in tables:
+        for question in t.asks:
+            run.ask("Reader", t.name, question)
         for b in yours:
             if (column := b.about.removeprefix(f"{t.name}.")) in t.kind and b.about.startswith(f"{t.name}."):
                 t.kind[column] = b.yours
@@ -69,16 +72,18 @@ def work(run):
     run.note("today", f"{today:%Y-%m-%d}")
 
 
-def read(raws, clock, ahead, share=alone):
+def read(raws, clock, ahead, share=alone, answer=lambda question: ""):
     """All files as tables, and the last day that they know about. Nothing that really happened can be later than the clock of the PC."""
     tables, names = [], {name: {c: names_in(raw[c]) for c in raw} for name, raw in raws.items()}
     held = [(name, c) for name, raw in raws.items() for c in raw]
     held = dict(zip(held, share("columns", held, lambda x: read_column(raws[x[0]][x[1]]))))
     for name, raw in raws.items():
-        columns = {c: held[name, c] for c in raw}
+        columns = {c: ("label", labels(raw[c])) if k == "number" and v.isna().any() and codes_between(names, name, c) else (k, v) for c, (k, v) in ((c, held[name, c]) for c in raw)}
         if all(k != "when" for k, _ in columns.values()):       # in a list, a few words between the numbers are most likely mistakes. The List checker looks at them
-            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") and not codes_elsewhere(names, name, c) else (k, v) for c, (k, v) in columns.items()}
+            columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") and not codes_between(names, name, c) else (k, v) for c, (k, v) in columns.items()}
         tables.append(Table(name, pd.DataFrame({c: v for c, (_, v) in columns.items()}), {c: {"label": "thing"}.get(k, k) for c, (k, _) in columns.items()}))
+        words(tables[-1], raw)
+        copies(tables[-1])
     for t in tables:                            # a name that is different on every row is a thing if another file uses it too
         for c in t.columns("note"):
             others = [names_in(o.rows[d]) for o in tables if o is not t for d in o.columns("thing", "note")]
@@ -95,13 +100,19 @@ def read(raws, clock, ahead, share=alone):
         only_the_date(t)
         for c in t.columns("thing", "named"):
             t.rows[c] = labels(t.rows[c])
+        one_spelling(t)
     for t in tables:
-        spell_out(t, known([o for o in tables if o is not t]))
+        others = known([o for o in tables if o is not t])
+        spell_out(t, others)
+        remarks(t, others)
         drop_totals(t)
-        give_shape(t)
+        give_shape(t, answer)
     for t in [t for t in tables if t.shape == "events"]:        # a list of items may say when each of them began
         if any(t.rows[c].is_unique and any(same_things(names_in(t.rows[c]), names_in(s.rows[d])) for s in tables if s.shape == "series" for d in s.columns("thing")) for c in t.columns("thing")):
             t.shape = "facts"
+    for t in [t for t in tables if t.shape == "events"]:
+        first, *later = t.stages()
+        lone_dates(t, [first] + [c for c in later if filled_later(t, c)], answer)
     spells = [t for t in tables if t.shape == "events" and is_spells(t)]
     tables = [t for t in tables if t not in spells]
     today = find_today(tables, clock)
@@ -119,75 +130,19 @@ def read(raws, clock, ahead, share=alone):
 
 # Things
 
-def codes_elsewhere(names, name, c):
-    """Are the few words between the numbers in this column codes, such as M04 between 1001 and 1002? Then a column of another file holds them too, next to the same numbers."""
-    mine = names[name][c]
-    words = set(pd.Series(sorted(mine), dtype=object)[lambda x: read_numbers(x).isna()])
-    return any(len(words & other) > len(words) / 2 and same_things(mine, other) for file, columns in names.items() if file != name for other in columns.values())
-
-
-class Look:
-    """What is in the columns of a table, worked out once."""
-
-    def __init__(self, rows):
-        self.names, self.whole, self.many = (cache(lambda c, what=what: what(rows[c])) for what in (names_in, whole, pd.Series.nunique))
-
-
-def find_codes(t, look, known, others, lists, last):
-    """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
-    rows, when = t.rows, t.columns("when")
-    numbers = sorted((c for c in t.columns("number") if look.whole(c)), key=look.many)
-    for c in numbers:
-        values = look.names(c)
-        every = values in known or values in lists and not rows[c].is_unique            # a list that runs from 1 can also be numbered by row, so there it has to be all of them
-        if len(values) >= 5 and (every or any(len(values & things) >= .8 * len(values) for things in known)) and not (when and is_amount(t, c, every)):
-            t.kind[c] = "thing"
-    for c in t.columns("thing") if when else []:
-        if rows[c].is_unique and not any(same_things(look.names(c), other) for other in others):
-            t.kind[c] = "ignore"                # next to a date, a label that never comes back is a reference
-    if len(when) == 1:
-        key, few = when + t.columns("thing"), [c for c in numbers if t.kind[c] == "number" and look.many(c) <= len(rows) / 5]
-        for many in range(1, 4) if few and rows.duplicated(key).any() else []:
-            fits = [list(cs) for cs in combinations(few[:8], many) if not rows.duplicated(key + list(cs)).any()]
-            back = {tuple(cs): len(rows[key[1:] + cs].drop_duplicates()) for cs in fits}      # codes come back on every date. With an amount among them, they do not
-            if fits and min(back.values()) <= len(rows) / 5:
-                t.kind.update({c: "thing" for c in min(back, key=back.get)})
-                break
-    events = len(when) > 1 or len(when) == 1 and rows.duplicated(when + t.columns("thing")).any()
-    for c in t.columns("number"):
-        if look.whole(c) and look.many(c) == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
-            counts = when or rows[c].min() <= 1                                 # row and order numbers never repeat. In a list of things, a code may not either
-            t.kind[c] = "thing" if not counts else "ignore" if last else t.kind[c]                  # stores can also run from 1, so first see if another file has them
-
-
-def is_amount(t, c, every):
-    """Is this an amount, although its values are codes of something too? If stores have the numbers 1 to 60, a week with 5 sales looks like store 5. `every` says that it has every code of a list.
-
-    In a file with one line for each date and thing, an amount is another one nearly every time, and most codes are not. Small amounts come up more often than large ones, while a code has no reason to.
-    And only by chance does an amount have exactly the codes of a list, from the first to the last.
-    """
-    others, value = [o for o in t.columns("when")[:1] + t.columns("thing") if o != c], t.rows[c]
-    often = value.value_counts()
-    small = len(often) >= 8 and often.index.to_series().corr(often, method="spearman") < -.8
-    if t.rows.duplicated(others).any():
-        return small and not every
-    same = t.rows.sort_values(others[0]).groupby(others[1:], observed=True)[c] if others[1:] else t.rows.sort_values(others[0])[[c]].groupby(lambda _: 0)[c]
-    another = float((same.diff().fillna(0) != 0).mean())
-    return another >= .5 and not every or small and another >= .05
-
-
 def only_the_date(t):
     """In a file with one row for each date, a label can only be about the date. It is ignored if it is only another way to write the date, and it is a name if most dates have none."""
     when = t.columns("when")
-    if len(when) != 1 or not t.rows[when[0]].is_unique or len(t.rows) < 30:
+    rows = t.rows[t.rows[when[0]].notna()] if when else t.rows
+    if len(when) != 1 or not rows[when[0]].is_unique or len(rows) < 30:
         return
     for c in t.columns("thing", "number"):
-        there = t.rows[t.rows[c].notna()]
+        there = rows[rows[c].notna()]
         seen, values = there[when[0]].dt, there[c].astype(str).to_numpy()
         parts = seen.dayofweek, seen.month, seen.year, seen.day, seen.quarter, seen.isocalendar().week.astype(int), seen.dayofyear
         if any(len(set(values)) == part.nunique() == len(set(zip(values, part))) for part in parts):
             t.kind[c] = "ignore"
-        elif t.kind[c] == "thing" and len(there) < len(t.rows) / 2:
+        elif t.kind[c] == "thing" and len(there) < len(rows) / 2:
             t.kind[c] = "named"
 
 
@@ -201,28 +156,21 @@ def spell_out(t, known):
         others, label = [o for o in t.columns("thing") if o != c], t.rows[c].astype(object).fillna("").astype(str)
         often = label.value_counts(normalize=True)
         elsewhere = max(map(len, often.index)) > 1 and any(same_things(names_in(t.rows[c]), other) for other in known)               # single letters are the same by accident
-        if not 2 <= len(often) <= RARE or often.iloc[0] < .8 or not others or elsewhere or t.rows.duplicated(when + others).any():
+        if not 2 <= len(often) <= RARE or often.iloc[0] < .8 or not others or elsewhere or not one_line_each(t.rows, when + others):
             continue
         if (t.rows[others].assign(label=label).groupby(others, observed=True).label.nunique() > 1).mean() >= .5:         # otherwise it belongs to the thing, and not to the day
             t.rows = t.rows.drop(columns=c).assign(**{f"{c}: {name}": (label == name).astype(float) for name in often.index[1:]})
             t.kind = {k: v for k, v in t.kind.items() if k != c} | {f"{c}: {name}": "special" for name in often.index[1:]}
 
 
-def drop_totals(t):
-    """A row that equals the sum of the others is a total, and not a thing."""
-    when, things, numbers = t.columns("when"), t.columns("thing"), t.columns("number")
-    for c in things if len(when) == 1 and numbers else []:
-        others = when + [o for o in things if o != c]
-        rows = t.rows if len(t.rows) < MANY else t.rows[t.rows[when[0]] >= np.sort(t.rows[when[0]].unique())[-30:][0]]
-        one = rows.groupby(others + [c], observed=True, sort=False)[numbers[0]].sum().reset_index(name="(value)")
-        all_ = one.groupby(others, observed=True, sort=False)["(value)"].transform("sum")
-        one, all_ = one[all_ > 0], all_[all_ > 0]
-        twice = one[c][(2 * one["(value)"] - all_).abs() <= .01 * all_].value_counts() / max(len(one[others].drop_duplicates()), 1)
-        if one[c].nunique() > 2 and len(total := twice[twice > .95].index):
-            many = int(t.rows[c].isin(total).sum())
-            t.left_out[f"{c}: {', '.join(map(str, total[:3]))}"] = f"{many:,} {'line is' if many == 1 else 'lines are'} the sum of the others"
-            t.rows = t.rows[~t.rows[c].isin(total)].reset_index(drop=True)
-            t.rows[c] = labels(t.rows[c])
+def remarks(t, known):
+    """A label that nearly every line has, or that nearly no line has, is a remark if the lines can be told apart without it. As a thing, it would cut the numbers of a few things in two."""
+    when, things = t.columns("when"), t.columns("thing")
+    for c in things if len(when) == 1 else []:
+        most, others = t.rows[c].value_counts(normalize=True, dropna=False).iloc[0], [o for o in things if o != c and t.kind[o] == "thing"]
+        if REMARK <= most < 1 and others and not any(same_things(names_in(t.rows[c]), other) for other in known) and one_line_each(t.rows, when + others):
+            t.kind[c] = "ignore"
+            t.left_out[c] = "a remark on a few lines"
 
 
 def why_not(t, c):
@@ -235,16 +183,23 @@ def why_not(t, c):
     return "it says nothing that the date does not say" if t.columns("when") else "it says nothing that the other columns do not say"
 
 
-def give_shape(t):
+def give_shape(t, answer):
     when, things = t.columns("when"), t.columns("thing")
     if not when:
         t.shape = "facts" if any(t.rows[c].is_unique for c in things) else "links"
-    elif len(when) == 1 and t.columns("number") and not t.rows.duplicated(when + things).any():
-        t.shape, t.step = "series", step_of(np.sort(t.rows[when[0]].dropna().unique()))
+    elif len(when) == 1 and t.columns("number") and one_line_each(t.rows, when + things):
+        t.shape = "series"
+        t.step = step_of(np.sort(t.rows[when[0]].dropna().unique()))
+        onto_steps(t)
+        lone_dates(t, when, answer)
+        t.step = step_of(np.sort(t.rows[when[0]].dropna().unique()))
+        put_together(t, answer)
         if t.step > MONTHLY and t.rows[when[0]].dropna().dt.is_month_end.all():              # 31 January stands for January, and not for the days after it
             t.rows[when[0]] = t.rows[when[0]].dt.to_period("M").dt.start_time
     else:
         t.shape = "events"
+    if when:
+        too_large(t, answer)
 
 
 # Dates
