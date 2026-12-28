@@ -38,6 +38,10 @@ jobs:
           brains -m swarm "$RUNNER_TEMP/my files/shops" "$RUNNER_TEMP/my files/swarm"
           test -f "$RUNNER_TEMP/my files/swarm/pages/how-read.html"
           cat "$RUNNER_TEMP/my files/swarm/runs/"*/report.txt
+      - name: Agents that do parts of each other's jobs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: brains tests/test_helpers.py --companies shops
       - name: Files in many layouts
         if: ${{ !cancelled() }}
         timeout-minutes: 10

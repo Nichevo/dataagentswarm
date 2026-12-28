@@ -17,6 +17,8 @@ from .dates import DAY, ends, place_in
 from .folder import Folder, load, save, slug
 
 GONE = 4                                        # steps without a reading, before a level is taken to be nothing
+ROOM = 16_000_000                               # numbers in the large tables that an agent keeps: 128 MB
+DAYS = 5                                        # earlier days that it keeps the tables of
 WEEKLY = 7                                      # days in a step, for rows with a date each, such as orders
 
 
@@ -58,8 +60,15 @@ class Number:
         return f"{self.table}.{self.column or 'count'}" + (f" by {self.when}" if self.events else "")
 
 
-class Run(Folder):
-    whole = None                                # the run that this is an earlier day of
+class Run(Folder):                              # `whole` is the run that this is an earlier day of
+    def keep(self, key, work):
+        """A large table that is made once, for as long as there is room for it. The one that nobody asked for the longest time goes first. All earlier days share that room."""
+        kept, key = (self.whole or self).__dict__.setdefault("large", {}), (self.whole and self.today, *key)
+        out = kept.pop(key) if key in kept else work()
+        kept[key] = out                                         # now it is the newest
+        while len(kept) > 1 and sum(t.size for t in kept.values()) > ROOM:
+            del kept[next(iter(kept))]
+        return out
 
     def at(self, day):
         """The same run as it would have looked at the end of an earlier day. Nothing after that day is there, except what was known in advance, and that no further ahead than it is today."""
@@ -68,6 +77,8 @@ class Run(Folder):
             self.family("", "")                                 # now it knows which columns are about the same things
             past = copy.copy(self)
             past.kept, past.whole, past.day = {"families": self.kept["families"]}, self, day
+            for old in [key for key in self.kept if key[0] == "day"][:1 - DAYS]:
+                del self.kept[old]
             self.kept["day", day] = past
         return self.kept["day", day]
 
@@ -214,27 +225,24 @@ class Run(Folder):
 
     def wide(self, n, grid=None, late=False, average=False):
         """Dates x things, added up or averaged, and nothing where the file says nothing. On a grid, each date belongs to the step it falls in, or with `late` to the next one."""
-        asked = n, average
-        if grid is None and asked in self.kept:
-            return self.kept[asked]
+        return pivot(self.table(n.table), n, grid, late, average) if grid is not None else self.keep((n, average), lambda: self.made_wide(n, average))
+
+    def made_wide(self, n, average):
         t = self.table(n.table)
-        if grid is None and self.whole is not None and t.shape == "series":                 # that is quicker than making it again
-            out = self.whole.wide(n, average=average)
-            out = out[:t.rows[n.when].max()] if t.kind.get(n.column) == "ahead" else out[ends(out.index, t.step) <= self.today]
-            out = out.loc[:, out.notna().any().to_numpy()]
-        else:
-            out = pivot(t, n, grid, late, average)
-        if grid is None:
-            self.kept[asked] = out
-        return out
+        if self.whole is None or t.shape != "series":
+            return pivot(t, n, None, False, average)
+        out = self.whole.wide(n, average=average)               # that is quicker than making it again
+        out = out[:t.rows[n.when].max()] if t.kind.get(n.column) == "ahead" else out[ends(out.index, t.step) <= self.today]
+        return out.loc[:, out.notna().any().to_numpy()]
 
     def history(self, n):
         """What really happened until today, in complete steps. Where the file says nothing, an amount is 0, and a level stays what it was, unless nothing comes any more."""
-        if (n, "history") not in self.kept:
-            y = self.wide(n, self.weeks(n)) if n.events else self.wide(n)
-            y = y if n.events else y[y.notna().any(axis=1).to_numpy() & (ends(y.index, self.step(n)) <= self.today)]
-            self.kept[n, "history"] = y.ffill().where(y.ffill(limit=GONE).notna() | y.bfill().notna()).fillna(0) if self.is_level(n) else y.fillna(0)
-        return self.kept[n, "history"]
+        return self.keep((n, "history"), lambda: self.made_history(n))
+
+    def made_history(self, n):
+        y = self.wide(n, self.weeks(n)) if n.events else self.wide(n)
+        y = y if n.events else y[y.notna().any(axis=1).to_numpy() & (ends(y.index, self.step(n)) <= self.today)]
+        return y.ffill().where(y.ffill(limit=GONE).notna() | y.bfill().notna()).fillna(0) if self.is_level(n) else y.fillna(0)
 
     def weeks(self, n):
         """The weeks for rows that have a date each. The last one ends today."""
@@ -262,19 +270,29 @@ class Run(Folder):
 
 
 def until(t, day, today):
-    """What a file would have held at the end of an earlier day."""
+    """What a file would have held at the end of an earlier day. Rows that are in the order of their dates are only looked at, and not copied."""
     if t.shape not in ("series", "events") or not t.columns("when"):                    # lists, and dates that are all known in advance
         return t
     rows, when = t.rows, t.columns("when")
     if t.shape == "events":
-        rows = rows[(rows[t.stages()[0]] <= day).to_numpy()]
-        return replace(t, rows=rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when}))
+        began = t.stages()[0]
+        rows = first_rows(rows, began, day)
+        return replace(t, rows=rows.assign(**{c: rows[c].where(rows[c] <= day) for c in when if c != began}))
     dates = np.sort(rows[when[0]].dropna().unique())
-    done = rows[when[0]].map(dict(zip(dates, ends(dates, t.step) <= day))).fillna(False).to_numpy(bool)
+    done = dates[ends(dates, t.step) <= day]
+    done = done[-1] if len(done) else dates[0] - DAY
     if not t.columns("ahead", "named"):
-        return replace(t, rows=rows[done])
-    rows = rows.assign(**{c: rows[c].where(done) for c in t.columns("amount", "level")})
-    return replace(t, rows=rows[(rows[when[0]] <= day + (rows[when[0]].max() - today)).to_numpy()])
+        return replace(t, rows=first_rows(rows, when[0], done))
+    some = first_rows(rows, when[0], day + (rows[when[0]].max() - today))
+    past = (some[when[0]] <= done).to_numpy()
+    return replace(t, rows=some.assign(**{c: some[c].where(past) for c in t.columns("amount", "level")}))
+
+
+def first_rows(rows, when, day):
+    """The rows until a day, and that day too."""
+    if rows[when].is_monotonic_increasing:
+        return rows.iloc[:rows[when].searchsorted(day, "right")]
+    return rows[(rows[when] <= day).to_numpy()]
 
 
 def pivot(t, n, grid=None, late=False, average=False):

@@ -21,6 +21,7 @@ and a file is one of
     facts     one row for each thing, such as the family it belongs to
 """
 import re
+from functools import cache
 from itertools import combinations
 
 import numpy as np
@@ -28,7 +29,7 @@ import pandas as pd
 
 from ..tools.cells import labels, names_in, read_column, read_numbers, same_things, whole
 from ..tools.dates import DAY, next_date, step_of
-from ..tools.folder import load
+from ..tools.folder import alone, load
 from ..tools.lasting import is_state
 from ..tools.layouts import FIGURES, figure
 from ..tools.spells import as_days, is_spells, named_days
@@ -45,7 +46,7 @@ MANY = 1_000_000                                # numbers. Of a longer table, on
 def work(run):
     raws = {name: load(run.folder / "text", name)[0] for name in run.files()}
     try:
-        tables, today = read(raws, pd.Timestamp(run.about("clock")), run.ahead)
+        tables, today = read(raws, pd.Timestamp(run.about("clock")), run.ahead, run.share)
     except Exception:                           # one of the files makes it impossible, so it is left out
         for name in list(raws):
             try:
@@ -68,11 +69,13 @@ def work(run):
     run.note("today", f"{today:%Y-%m-%d}")
 
 
-def read(raws, clock, ahead):
+def read(raws, clock, ahead, share=alone):
     """All files as tables, and the last day that they know about. Nothing that really happened can be later than the clock of the PC."""
     tables, names = [], {name: {c: names_in(raw[c]) for c in raw} for name, raw in raws.items()}
+    held = [(name, c) for name, raw in raws.items() for c in raw]
+    held = dict(zip(held, share("columns", held, lambda x: read_column(raws[x[0]][x[1]]))))
     for name, raw in raws.items():
-        columns = {c: read_column(raw[c]) for c in raw}
+        columns = {c: held[name, c] for c in raw}
         if all(k != "when" for k, _ in columns.values()):       # in a list, a few words between the numbers are most likely mistakes. The List checker looks at them
             columns = {c: read_column(raw[c], NEARLY) if k in ("label", "note") and not codes_elsewhere(names, name, c) else (k, v) for c, (k, v) in columns.items()}
         tables.append(Table(name, pd.DataFrame({c: v for c, (_, v) in columns.items()}), {c: {"label": "thing"}.get(k, k) for c, (k, _) in columns.items()}))
@@ -82,11 +85,12 @@ def read(raws, clock, ahead):
             alone = len(tables) == 1 and not t.columns("when")
             t.kind[c] = "thing" if alone or any(same_things(names_in(t.rows[c]), other) for other in others) else "ignore"
     known = lambda some: [names_in(t.rows[c]) for t in some for c in t.columns("thing")]
+    looks = [Look(t.rows) for t in tables]
     for turn in range(4):                       # again, as codes found in one file help to find them in another
-        held = [(t, names_in(t.rows[c])) for t in tables for c in t.columns("thing")]
-        lists = [(t, names_in(t.rows[c])) for t in tables if turn == 2 and not t.columns("when") for c in t.columns("number") if whole(t.rows[c]) and t.rows[c].is_unique]
-        for t in tables:
-            find_codes(t, [names for _, names in held], [names for o, names in held if o is not t], [names for o, names in lists if o is not t], turn == 3)
+        held = [(t, look.names(c)) for t, look in zip(tables, looks) for c in t.columns("thing")]
+        lists = [(t, look.names(c)) for t, look in zip(tables, looks) if turn == 2 and not t.columns("when") for c in t.columns("number") if look.whole(c) and t.rows[c].is_unique]
+        for t, look in zip(tables, looks):
+            find_codes(t, look, [names for _, names in held], [names for o, names in held if o is not t], [names for o, names in lists if o is not t], turn == 3)
     for t in tables:
         only_the_date(t)
         for c in t.columns("thing", "named"):
@@ -122,20 +126,27 @@ def codes_elsewhere(names, name, c):
     return any(len(words & other) > len(words) / 2 and same_things(mine, other) for file, columns in names.items() if file != name for other in columns.values())
 
 
-def find_codes(t, known, others, lists, last):
+class Look:
+    """What is in the columns of a table, worked out once."""
+
+    def __init__(self, rows):
+        self.names, self.whole, self.many = (cache(lambda c, what=what: what(rows[c])) for what in (names_in, whole, pd.Series.nunique))
+
+
+def find_codes(t, look, known, others, lists, last):
     """Which whole numbers are codes for things? Those another file uses as things, or those that name the rows of each date."""
     rows, when = t.rows, t.columns("when")
-    numbers = sorted((c for c in t.columns("number") if whole(rows[c])), key=lambda c: rows[c].nunique())
+    numbers = sorted((c for c in t.columns("number") if look.whole(c)), key=look.many)
     for c in numbers:
-        values = names_in(rows[c])
+        values = look.names(c)
         every = values in known or values in lists and not rows[c].is_unique            # a list that runs from 1 can also be numbered by row, so there it has to be all of them
         if len(values) >= 5 and (every or any(len(values & things) >= .8 * len(values) for things in known)) and not (when and is_amount(t, c, every)):
             t.kind[c] = "thing"
     for c in t.columns("thing") if when else []:
-        if rows[c].is_unique and not any(same_things(names_in(rows[c]), other) for other in others):
+        if rows[c].is_unique and not any(same_things(look.names(c), other) for other in others):
             t.kind[c] = "ignore"                # next to a date, a label that never comes back is a reference
     if len(when) == 1:
-        key, few = when + t.columns("thing"), [c for c in numbers if t.kind[c] == "number" and rows[c].nunique() <= len(rows) / 5]
+        key, few = when + t.columns("thing"), [c for c in numbers if t.kind[c] == "number" and look.many(c) <= len(rows) / 5]
         for many in range(1, 4) if few and rows.duplicated(key).any() else []:
             fits = [list(cs) for cs in combinations(few[:8], many) if not rows.duplicated(key + list(cs)).any()]
             back = {tuple(cs): len(rows[key[1:] + cs].drop_duplicates()) for cs in fits}      # codes come back on every date. With an amount among them, they do not
@@ -144,7 +155,7 @@ def find_codes(t, known, others, lists, last):
                 break
     events = len(when) > 1 or len(when) == 1 and rows.duplicated(when + t.columns("thing")).any()
     for c in t.columns("number"):
-        if whole(rows[c]) and rows[c].nunique() == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
+        if look.whole(c) and look.many(c) == len(rows) and (events or rows[c].max() - rows[c].min() < 2 * len(rows)):
             counts = when or rows[c].min() <= 1                                 # row and order numbers never repeat. In a list of things, a code may not either
             t.kind[c] = "thing" if not counts else "ignore" if last else t.kind[c]                  # stores can also run from 1, so first see if another file has them
 

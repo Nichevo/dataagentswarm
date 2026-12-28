@@ -598,6 +598,24 @@ So three brains are enough for one run here, and a core stays free for you.
 
 **With 16 cores.** Then 15 brains could work at the same time, and a full-size run would take about 46 seconds instead of 62. We worked that out from the records of real runs, and did not measure it on such a PC. It is not five times as quick, because some jobs have to wait for others: a story can only be written when the forecasts are there. The other cores bring more if you have several sets of files, because each set can have a run of its own at the same time.
 
+**Smaller agents in version 1.** Version 1 does much more than the test version that is measured above, and that made its agents heavy. One of them could take 4 GB, so a PC ran out of memory long before it ran out of cores. Two things changed that:
+
+- **An agent only holds what it needs** for the job at hand, and lets go of the rest.
+- **A long job is cut in parts.** If a job turns out to take more than a second or two, agents with nothing to do each take a part. The one that asked then puts the parts together. If a helper fails, it does that part itself.
+
+What comes out is exactly the same, number for number. A first run now takes this long:
+
+| Your files | Cores | Before | Now | Memory for all agents, before | Now |
+| --- | --- | --- | --- | --- | --- |
+| 20 stores, 500 items | 4 | 2.6 minutes | 2.2 minutes | 6.2 GB | 2.9 GB |
+|  | 8 | 1.7 minutes | 1.6 minutes | 12 GB | 6 GB |
+|  | 16 | 1.5 minutes | 1.3 minutes | More than 16 GB | 10 GB |
+| 20 stores, 1,000 items, and two plans of their own | 4 | 5.7 minutes | 4.8 minutes | 7.5 GB | 3.5 GB |
+|  | 8 | 4.4 minutes | 2.8 minutes | Not tried | 7 GB |
+|  | 16 | 4.1 minutes | 2.5 minutes | Not tried | 12 GB |
+
+The test PC has 4 cores, so only those times were measured. The times for 8 and 16 cores are worked out from how long each job took. The memory was measured with 7 and with 15 agents that took turns.
+
 **Over time.** After each run the swarm also writes a page about itself. It shows how long each run took and why some took longer, what held the last one up, which brains had a problem, and what your rules cost. There is an example in [experiments/running](../experiments/running), `python diary.py`: 14 weekly runs of made-up shops, in which we slowed things down and broke things on purpose. In 12 staged cases it named the right reason every time.
 
 ## What the tests showed

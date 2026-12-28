@@ -42,11 +42,12 @@ def draw(x, codes, rows, many, rng):
                 took, share = finished(x, like, step)
                 when = np.where(new, 1 - share * (1 - luck), luck)
                 if step == reached:                                                         # it has already taken a while, so only those that took longer still count
-                    longer = took[None] > so_far[:, None]
-                    n = longer.sum(axis=1)
+                    each, same = np.unique(so_far, return_inverse=True)                     # many of them left on the same day
+                    longer = took[None] > each[:, None]
+                    n = longer.sum(axis=1)[same]
                     place = near(when, n, rng)
                     order = np.argsort(~longer, axis=1, kind="stable")                      # those that count, still in the order of time
-                    days = took[np.take_along_axis(order, place, axis=1)] - so_far[:, None]
+                    days = took[order[same[:, None], place]] - so_far[:, None]
                     beyond = n == 0
                     if beyond.any():                                                        # longer than any before: nobody knows, so a part of the usual time
                         days[beyond] = 1 + rng.exponential(max(np.median(took) * .15, 1), (beyond.sum(), many))

@@ -32,7 +32,7 @@ def work(run):
     lines, steps = [], []
     for name, plan in chain.plans.items():
         theirs, many = plan.sheet.x[plan.start], ahead(plan, run.today)
-        last = ends(plan.sheet.dates, plan.sheet.step)
+        last, names = ends(plan.sheet.dates, plan.sheet.step), called(chain, name)
         total, more, size = theirs[:, :many].sum(axis=1), moved(better[name], many), batches(name, plan)
         use, off = worth(more, total, size), np.zeros(len(theirs))
         own, until = theirs - chain.usual[name], plan.until()
@@ -43,7 +43,7 @@ def work(run):
             by_hand[rows] &= by_hand[rows].sum() <= max(RARE * len(rows), 1)    # if many do not, it is the rule that is wrong
         for r in np.flatnonzero(use | by_hand):
             instead, new = (total[r] + more[r], theirs[r] + better[name][r]) if use[r] else (total[r] - off[r], chain.usual[name][r])
-            lines.append([plan.file, *called(chain, name, r), size[r], plan.sheet.dates[0], last[many - 1], total[r], max(instead, 0), why(name, r, more[r]) if use[r] else BY_HAND, off[r] if by_hand[r] else 0])
+            lines.append([plan.file, *names[r], size[r], plan.sheet.dates[0], last[many - 1], total[r], max(instead, 0), why(name, r, more[r]) if use[r] else BY_HAND, off[r] if by_hand[r] else 0])
             steps.append((plan.sheet.dates[:many], theirs[r, :many], np.maximum(new[:many], 0)))
     usual = pd.DataFrame(lines).groupby(1)[7].mean() if lines else {}
     order = sorted(range(len(lines)), key=lambda k: -abs(lines[k][8] - lines[k][7]) / max(usual[lines[k][1]], 1e-9))[:LINES]                   # the largest first, and pieces are not compared with kilos
@@ -105,9 +105,9 @@ def worth(more, total, size):
     return (np.abs(more) >= np.maximum(size, 1) - .5) & (np.abs(more) >= WORTH * np.maximum(total, 1e-9))
 
 
-def called(chain, name, row):
-    """What happens to it, the item, and the place."""
+def called(chain, name):
+    """For each row of a plan what happens to it, the item, and the place."""
     plan = chain.plans[name]
     if name == "places":
-        return "send", str(plan.item[row]), str(plan.sheet.rows.iloc[row, plan.place])
-    return "make" if plan.recipe[row].any() else "buy", str(plan.names[row]), ""
+        return [("send", str(item), str(place)) for item, place in zip(plan.item, plan.sheet.rows.iloc[:, plan.place])]
+    return [("make" if made else "buy", str(item), "") for made, item in zip(plan.recipe.any(axis=1), plan.names)]

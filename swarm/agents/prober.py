@@ -20,8 +20,10 @@ PATTERN = "pattern of "
 
 
 def work(run):
-    out = []
-    for r in run.read("chosen").itertuples():
+    chosen = run.read("chosen")
+
+    def one(k):
+        r, out = chosen.iloc[k], []
         n, (base, *takes) = run.number(r.number), r.method.split(", with ")
         group = base[len(PATTERN):].removeprefix("each ") if base.startswith(PATTERN) and base != PATTERN + "each one" else "each one" if base.startswith(PATTERN) else "everything"
         could, ahead = extras(run, n), run.forecast(r.number)
@@ -29,7 +31,8 @@ def work(run):
         for name in takes:
             if could[name] is not None and not isinstance(could[name], tuple) and ahead is not None and not run.is_level(n):
                 out += probe(run, look(run, n), ahead, group, takes, name, could[name])
-    run.write("could", out)
+        return out
+    run.write("could", [row for some in run.share("numbers", range(len(chosen)), one) for row in some])
 
 
 def probe(run, seen, ahead, group, takes, name, driver):

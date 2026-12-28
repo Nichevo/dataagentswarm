@@ -22,17 +22,16 @@ MANY = 200                                      # groups
 def work(run):
     waits, groups, ahead, gone = [], [], [], []
     had = {b.about: b.yours or b.says for b in run.read("beliefs").itertuples() if b.kind == "time" and b.yours != "no"}           # the way that had the job in earlier runs
-    for name in run.names():
+    for name, to in [(t.name, to) for t in map(run.table, run.names()) if t.shape == "events" for to in t.stages()[1:]]:
         t = run.table(name)
-        for to in t.stages()[1:] if t.shape == "events" else ():
-            took = (t.rows[to] - t.rows[t.stages()[0]]).dt.days
-            if took.notna().sum() < LEAST:
-                continue
-            waits.append(choose(run, t, to, took, had.get(f"{name}.{to}")))
-            groups += by_group(run, t, to, took)
-            never = given_up(run, t, to)
-            ahead += still_open(run, t, to, waits[-1][3], never)
-            gone += [(name, to, row, *why) for row, why in never.items()]
+        took = (t.rows[to] - t.rows[t.stages()[0]]).dt.days
+        if took.notna().sum() < LEAST:
+            continue
+        waits.append(choose(run, t, to, took, had.get(f"{name}.{to}")))
+        groups += by_group(run, t, to, took)
+        never = given_up(run, t, to)
+        ahead += still_open(run, t, to, waits[-1][3], never)
+        gone += [(name, to, row, *why) for row, why in never.items()]
     run.write("waits", waits)
     run.write("waits_by_group", groups)
     run.write("expected", ahead)
@@ -41,16 +40,20 @@ def work(run):
 
 def choose(run, t, to, took, had):
     every, marks = ways(run, t.name, to), {}
-    for back in EARLIER:
+
+    def earlier(back):
         day = run.today - pd.Timedelta(days=MONTH * back)
         past = run.at(day).table(t.name).rows
         if past[to].notna().sum() < LEAST:
-            break
+            return None
         real = (t.rows.loc[past.index, to] - day).dt.days.to_numpy(float)
-        for way, ask in every.items():
-            off = (np.maximum(ask(day), 1) - real)[past[to].isna().to_numpy()]
-            if len(off := off[~np.isnan(off)]):
-                marks.setdefault(way, []).append((np.abs(off).mean(), off.mean()))
+        off = {way: (np.maximum(ask(day), 1) - real)[past[to].isna().to_numpy()] for way, ask in every.items()}
+        return {way: (np.abs(x).mean(), x.mean()) for way, x in ((way, x[~np.isnan(x)]) for way, x in off.items()) if len(x)}
+    for found in run.share(f"{t.name} {to}", EARLIER, earlier):
+        if found is None:
+            break
+        for way, mark in found.items():
+            marks.setdefault(way, []).append(mark)
     way = pick(marks, had) if marks else next(iter(every))
     due = t.columns("ahead")
     late = float((t.rows[to] > t.rows[due[0]])[t.rows[to].notna()].tail(500).mean()) if due and to == t.stages()[-1] else np.nan

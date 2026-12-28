@@ -145,7 +145,10 @@ def read_column(raw, share=MOST):
 
 def tidy(value):
     """A code without what people do not see: capitals, spaces around it and zeros in front."""
-    value = re.sub(r"\s+", " ", str(value)).strip().casefold()
+    value = str(value)
+    if value.isascii() and value.isalnum():                     # most codes have nothing else in them, and this is a lot quicker
+        return value.lstrip("0") or "0" if value.isdigit() else value.lower()
+    value = re.sub(r"\s+", " ", value).strip().casefold()
     value = value[:-2] if re.fullmatch(r"\d+\.0", value) else value
     return value.lstrip("0") or "0" if value.isdigit() else value
 

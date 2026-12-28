@@ -201,14 +201,14 @@ def year_and_part(raw):
 
 def figures_apart(raw, known=()):
     """Key figures below each other become columns next to each other. Either their names say what they are, or they add up as the lines of a plan do."""
-    kinds = {c: read_column(raw[c])[0] for c in raw}
-    numbers = sorted((c for c, k in kinds.items() if k == "number"), key=lambda c: -raw[c].nunique())
-    for c in [c for c, k in kinds.items() if k == "label" and 2 <= raw[c].nunique() <= 25]:
+    numbers = None
+    for c in [c for c in raw if 2 <= raw[c].nunique() <= 25 and read_column(raw[c])[0] == "label"]:
         names = names_in(raw[c])
         sorts = [figure(n) for n in names]
         said = len(set(sorts) - {None}) >= 2 and np.mean([s is None for s in sorts]) <= .3
         if not said and (not 3 <= len(names) <= LINES or any(same_things(names, things) for things in known)):
             continue
+        numbers = numbers or sorted((c for c in raw if read_column(raw[c])[0] == "number"), key=lambda c: -raw[c].nunique())
         for many in range(1, len(numbers) + 1):
             values = numbers[:many]
             key = [k for k in raw if k not in values and k != c]

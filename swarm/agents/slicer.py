@@ -27,10 +27,12 @@ NEW = 1.15                                      # on new days a method is a bit 
 
 
 def work(run):
-    for k, number in enumerate(run.read("numbers").number, 1):
+    def one(number):
         ahead = run.forecast(number)
-        if ahead is not None and len(ahead):
-            run.write("slices", slices(run, run.number(number), ahead), f"{k:03d}")
+        return slices(run, run.number(number), ahead) if ahead is not None and len(ahead) else None
+    for k, rows in enumerate(run.share("numbers", run.read("numbers").number, one), 1):
+        if rows is not None:
+            run.write("slices", rows, f"{k:03d}")
 
 
 def slices(run, n, ahead):

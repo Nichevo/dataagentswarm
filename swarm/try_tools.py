@@ -5,11 +5,13 @@ Every answer below is known, because the files are made here. Exit code 0 means 
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
 from .tools import cells, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, understand, wanted, words
+from .tools.folder import Cut
 from .tools.network import Map
 from .tools.tables import Number, Run, Table
 
@@ -71,6 +73,27 @@ def plan():
     return Table("plan", cells_of(rows.astype(number), "item", "place"), dict(week="when", item="thing", place="thing") | dict.fromkeys(number, "ahead"), "series", 7.)
 
 
+def in_parts(run, folder):
+    """Seven things to do in three parts. The second part never comes, so that has to be done after all."""
+    job, did = SimpleNamespace(hands=3, idle=True, mine=None, cut={}, folder=folder, inside=False), []
+    def share(**now):
+        vars(job).update(now, inside=False)
+        return run.share("squares", range(7), lambda x: did.append(x) or x * x, heavy=True)
+    run.job = job
+    try:
+        share()
+    except Cut as cut:
+        job.cut = {cut.args[0]: cut.args[1]}
+    for part in (0, 2):
+        try:
+            share(mine=("squares", part))
+        except Cut:
+            pass
+    right = share(mine=None) == [x * x for x in range(7)]
+    run.job = None
+    return right and did == [0, 3, 6, 2, 5, 1, 4]
+
+
 def check():
     same = lambda a, b: np.allclose(np.asarray(a, float), np.asarray(b, float), atol=1e-6)
     with tempfile.TemporaryDirectory() as folder:
@@ -84,6 +107,7 @@ def check():
         yield "what a run writes, it reads", list(run.read("tables").file) == ["sales", "list", "orders"]
         yield "who belongs to a group", list(run.belongs(n, "family", "x", y.columns)) == [True, True, False]
         yield "how long something takes", same(run.table("orders").rows.pipe(lambda r: (r.came - r.ordered).dt.days), 10) and lasting.USUAL in lasting.ways(run, "orders", "came")
+        yield "a job in parts", in_parts(run, Path(folder) / "pieces")
     with tempfile.TemporaryDirectory() as folder:
         m = Map(network(Path(folder)))
         at = lambda x: [float(x[m.at([i], [p])[0]]) for i, p in (("F", "T"), ("F", "P"), ("R", "P"))]

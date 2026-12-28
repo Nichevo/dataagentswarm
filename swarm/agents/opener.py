@@ -25,6 +25,7 @@ FIRST = 6                                       # lines that are kept to show wh
 BROKEN = .02                                    # share of the lines that may have another length. They are left out
 SIGNS = {",": "commas", ";": "semicolons", "\t": "tabs", "|": "upright lines"}
 TEXT, EXCEL = (".csv", ".tsv", ".txt"), (".xlsx", ".xlsm", ".xlsb", ".xls")
+HEAVY = 20_000_000                              # bytes in all files together. Then this takes so long that others should help
 DEEP, MANY = 4, 5000                            # folders inside each other, and files. Whoever points at a whole disk does not wait for hours
 
 
@@ -36,24 +37,33 @@ def work(run):
     files, rows, first = tables_in(Path(run.about("files")), Path(run.about("keep"))), [], []
     if not files:
         run.ask("Opener", "", "There are no CSV or Excel files in the folder. Is it the right one?")
-    for name, file in files.items():
-        try:
-            some = patiently(open_excel if file.suffix.lower() in EXCEL else open_text, file)
-            for sheet, (raw, did, lines) in some.items():
-                mine = f"{name} {sheet}".strip() if len(some) > 1 else name
-                save(run.folder / "text", mine, raw)
-                rows.append((mine, len(raw), raw.shape[1], "; ".join(did), file.name + (f", sheet {sheet}" if len(some) > 1 else "")))
-                first += [(mine, k, line) for k, line in enumerate(lines, 1)]
-                for what in [d for d in did if "left out" in d]:
-                    run.ask("Opener", mine, f"In {file.name}, {what}. Is that all right?")
-        except TooHard as question:
-            run.ask("Opener", name, str(question))
-        except PermissionError:
-            run.ask("Opener", name, f"{file.name} was open in another program and could not be read, so this run went on without it. Can you close it before the next one?")
-        except Exception:
-            run.ask("Opener", name, f"Something in {file.name} is too much for the swarm. Can you have a look at it?")
+    for mine, some, question in (found for one in run.share("files", files, lambda name: open_one(run, name, files[name]), sum(f.stat().st_size for f in files.values()) > HEAVY) for found in one):
+        if some:
+            rows.append((mine, *some[0]))
+            first += [(mine, k, line) for k, line in enumerate(some[1], 1)]
+        if question:
+            run.ask("Opener", mine, question)
     run.write("opened", rows)
     run.write("first", first)
+
+
+def open_one(run, name, file):
+    """Puts the tables in one file in the folder. For each of them its name, what there is to say about it with its first lines, and a question for the person if there is one."""
+    out = []
+    try:
+        some = patiently(open_excel if file.suffix.lower() in EXCEL else open_text, file)
+        for sheet, (raw, did, lines) in some.items():
+            mine = f"{name} {sheet}".strip() if len(some) > 1 else name
+            save(run.folder / "text", mine, raw)
+            out.append((mine, ((len(raw), raw.shape[1], "; ".join(did), file.name + (f", sheet {sheet}" if len(some) > 1 else "")), lines), ""))
+            out += [(mine, None, f"In {file.name}, {what}. Is that all right?") for what in did if "left out" in what]
+    except TooHard as question:
+        out.append((name, None, str(question)))
+    except PermissionError:
+        out.append((name, None, f"{file.name} was open in another program and could not be read, so this run went on without it. Can you close it before the next one?"))
+    except Exception:
+        out.append((name, None, f"Something in {file.name} is too much for the swarm. Can you have a look at it?"))
+    return out
 
 
 def tables_in(top, keep):

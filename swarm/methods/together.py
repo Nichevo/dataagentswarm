@@ -7,6 +7,7 @@ That is how the best teams in forecasting competitions work. It needs a library 
 import numpy as np
 import pandas as pd
 
+from ..tools.folder import alone
 from .effects import on_named_days
 from .learn import learn
 from .pattern import AS_GOOD_AS_CLOSED, begun
@@ -23,6 +24,7 @@ KINDS = {"the middle": dict(objective="quantile", alpha=.55), "the average": dic
 MIDDLE = dict(objective="quantile", alpha=.5)
 MODEL = dict(learning_rate=.08, num_leaves=31, min_data_in_leaf=100, feature_fraction=.6, bagging_fraction=.7, bagging_freq=1, lambda_l2=1., max_bin=127, num_threads=1, seed=0, deterministic=True, force_row_wise=True, verbose=-1)
 ROUNDS = 150
+HEAVY = 1_000_000                               # numbers to learn from. Then this takes so long that others should help
 RUNS = 3                                        # for the forecast that counts. Trying things out on earlier days takes one
 
 
@@ -125,7 +127,7 @@ def answer(seen):
     y = seen.y
     influences, open_ = what_is_known(seen)
     learn_from = begun(y).where(np.repeat(open_[:len(y), None] == 1, y.shape[1], axis=1))
-    return ahead(learn_from, seen.dates, [seen.group(name) for name in list(seen.now.groups(seen.n))[:GROUPS]], influences, seen.run.each_step, RUNS if seen.run.today == seen.now.today else 1).mul(open_[len(y):], axis=0)
+    return ahead(learn_from, seen.dates, [seen.group(name) for name in list(seen.now.groups(seen.n))[:GROUPS]], influences, seen.run.each_step, RUNS if seen.run.today == seen.now.today else 1, seen.now.share).mul(open_[len(y):], axis=0)
 
 
 def what_is_known(seen):
@@ -143,14 +145,33 @@ def what_is_known(seen):
     return influences, open_
 
 
-def ahead(y, dates, groups=(), influences=(), only_middle=False, runs=1):
+def ahead(y, dates, groups=(), influences=(), only_middle=False, runs=1, share=alone):
     """What comes next for every thing, as dates x things. y is dates x things, with NaN before a thing began. Halfway between the middle and the average of what could happen, or only the middle.
-    With several runs, each one learns from other examples, and what they say is averaged."""
-    seen = Seen(y, dates, groups, influences)
-    return pd.DataFrame(sum(one_run(seen, len(dates), only_middle, run) for run in range(runs)) / runs, dates, y.columns)
+    With several runs, each one learns from other examples, and what they say is averaged. `share` lets others help, see tools/folder.py."""
+    seen, out = Seen(y, dates, groups, influences), np.zeros((len(dates), y.shape[1]))
+    awake, kinds, last = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week), [MIDDLE] if only_middle else list(KINDS.values()), {}
+    now = np.full(len(awake), seen.steps - 1)
+
+    def one_model(which):
+        run, kind = which
+        if run not in last:                                     # both kinds learn from the same examples
+            last.clear()
+            last[run] = examples(seen, len(dates), run)
+        x, came, size = last[run]
+        if not len(awake) or len(x) <= 10 * MODEL["min_data_in_leaf"]:
+            return None
+        says = learn(x, came, size, {**MODEL, **kind, "seed": run}, ROUNDS)
+        return np.stack([np.maximum(says(seen.look(now, awake, np.full(len(awake), k + 1))[0]), 0) for k in range(len(dates))])
+    said = share("models", [(run, kind) for kind in kinds for run in range(runs)], one_model, y.size > HEAVY)
+    for run in range(runs):
+        mine = said[run::runs]
+        if mine[0] is not None:
+            out[:, awake] += np.mean(mine, axis=0) * seen.size(now, awake)
+    return pd.DataFrame(out / runs, dates, y.columns)
 
 
-def one_run(seen, many, only_middle, run):
+def examples(seen, many, run):
+    """What could be seen in some earlier steps, what came after it, and how large that thing is, which is also how much the example counts."""
     y, rng = seen.y, np.random.default_rng(run)
     want = min(EXAMPLES, EACH * seen.things if seen.things >= THINGS else AGAIN * y.size)
     draw = lambda size, low, high: rng.integers(low, high, size)
@@ -161,12 +182,4 @@ def one_run(seen, many, only_middle, run):
     fine = np.flatnonzero((t - seen.last[t, i] < 52 * seen.week) & ~np.isnan(seen.y[t + h, i]))[:want]        # what has been asleep for a year is expected to sleep on
     t, i, h = t[fine], i[fine], h[fine]
     x, size = seen.look(t, i, h)
-    came = np.maximum(seen.y[t + h, i], 0) / size
-    awake = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week)
-    out = np.zeros((many, seen.things))
-    if len(awake) and len(fine) > 10 * MODEL["min_data_in_leaf"]:
-        models = [learn(x, came, size, {**MODEL, **kind, "seed": run}, ROUNDS) for kind in ([MIDDLE] if only_middle else KINDS.values())]
-        for k in range(many):
-            x, size = seen.look(np.full(len(awake), seen.steps - 1), awake, np.full(len(awake), k + 1))
-            out[k, awake] = np.mean([np.maximum(says(x), 0) for says in models], axis=0) * size
-    return out
+    return x, np.maximum(seen.y[t + h, i], 0) / size, size

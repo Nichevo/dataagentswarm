@@ -18,11 +18,10 @@ WEEKS, LEAST, FEWEST = 26, 78, 8                # weeks that are played, weeks t
 def work(run):
     if not len(run.read("reading")):
         return
-    now, out = Map(run), []
+    now = Map(run)
     longest = min(WEEKS, max(BACK - now.first - LEAST, FEWEST))
-    for weeks in sorted({longest, max(longest // 2, FEWEST)}, reverse=True):
-        if BACK - now.first - weeks < LEAST // 3:
-            continue
+
+    def rehearse(weeks):
         past = Map(run.at(run.today - pd.Timedelta(weeks=weeks)))
         f = play(past, weeks)
         legs = pd.MultiIndex.from_arrays([past.items[f.links.to], past.places[f.links.source], past.places[f.links.to]])
@@ -35,5 +34,5 @@ def work(run):
         worth = np.nan_to_num(now.costs("price")[now.at(legs.get_level_values(0), legs.get_level_values(1))], nan=0)[far]
         worth = worth if worth.any() else np.ones(len(real))
         off = lambda x: float((np.abs(x - real) * worth).sum() / max((real * worth).sum(), 1e-9))
-        out.append((past.run.today, weeks, off(middle), off(before), float(((real >= low) & (real <= high)).mean()), len(real)))
-    run.write("rehearsed", out)
+        return past.run.today, weeks, off(middle), off(before), float(((real >= low) & (real <= high)).mean()), len(real)
+    run.write("rehearsed", run.share("weeks", [w for w in sorted({longest, max(longest // 2, FEWEST)}, reverse=True) if BACK - now.first - w >= LEAST // 3], rehearse, heavy=True))
