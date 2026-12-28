@@ -128,6 +128,8 @@ def check():
     yield "days in weeks", list(dates.in_weeks(days, days.index[-1], "sum")) == [7, 6, 7] and dates.in_weeks(days, days.index[-1], "mean").index[0] == DAYS[0] + pd.Timedelta(days=3)
     yield "codes that look like huge numbers", cells.to_numbers(pd.Series(["3e2147483648abc", "3e2147483648", "9.5e-05"])).notna().tolist() == [False, False, True]
     yield "numbers and dates in text", cells.read_column(pd.Series(["1,5", "2,25", "3,0", "4,75"] * 5))[0] == "number" and cells.read_column(pd.Series(["2024-01-31", "2024-02-01"] * 9))[0] == "when"
+    empty = cells.emptied(pd.DataFrame({"when": ["2024-01-31", "2024-02-01", "NULL"], "item": ["a", "-", "b"], "units": ["5", "-", "1,200.00"]}).astype("category"))[0]
+    yield "empty cells", list(empty.when)[2] == "" and list(empty["item"])[1] == "-" and list(empty.units) == ["5", "0", "1,200.00"]
     yield "numbers and months in other ways", list(cells.read_column(pd.Series(["1.234,5", "12-", "3,25"] * 6))[1][:3]) == [1234.5, -12, 3.25] and \
         list(cells.read_column(pd.Series(["01.2024", "02.2024"] * 9))[1][:2]) == [pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1)]
     months = pd.DataFrame({"a": [31., 29.]}, index=pd.to_datetime(["2024-01-01", "2024-02-01"]))

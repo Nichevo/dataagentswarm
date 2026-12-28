@@ -37,8 +37,9 @@ def work(run):
     if "made" in r:
         made = by_week(run, r, "made", begin)
         used = made.merge(run.read("recipes"), left_on="item", right_on="into")
-        later = min((1, 0), key=lambda k: missing(stock, [*all_, made.assign(week=made.week + k), pd.DataFrame(dict(item=used.part, place=used.place, week=used.week, value=-used.value * used.much))]).abs().sum().sum())
-        all_ += [made.assign(week=made.week + later), pd.DataFrame(dict(item=used.part, place=used.place, week=used.week, value=-used.value * used.much))]
+        gone = pd.DataFrame(dict(item=used.part, place=used.place, week=used.week, value=-used.value * used.much))
+        later = min((1, 0), key=lambda k: missing(stock, [*all_, made.assign(week=made.week + k), gone]).abs().sum().sum())
+        all_ += [made.assign(week=made.week + later), gone]
     gap = missing(stock, all_)
     took = (t[dates[-1]] - t[dates[0]]).dt.days
     first = int((t[dates[0]].min() - begin).days + min(took.max(), 2 * took.quantile(.9))) // 7 + 2                         # what was ordered before the file begins is not in it

@@ -14,7 +14,7 @@ import pandas as pd
 
 from ..tools.dates import DAY
 from ..tools.sums import recipe as learned
-from ..tools.network import BACK, HERE, LONGEST, Map, complete_from, index_of, moves_of, on, recipe_of, weekly
+from ..tools.network import BACK, HERE, LONGEST, Map, add, add_rows, complete_from, in_order, index_of, moves_of, on, recipe_of, weekly
 
 ADDS_UP = .08                                   # how far off it may be, as a share of what came in
 SAME = .15                                      # the same for what is made and what is used in files without places, because part of it is still on its way
@@ -86,7 +86,7 @@ def with_ends(run, start, pieces, levels, amounts, seen, recipes, begin):
     """The same, if it is known where the things came from and went to. First everything over the whole time, because that is quick, and then the best of those from week to week."""
     moves = {n: moves_of(run, start | dict(pieces=(start["moves"][0], n)), begin) for n in pieces}
     s, stages = next(iter(moves.values()))
-    cells = pd.MultiIndex.from_tuples(sorted(set().union(*(i[x.any(axis=1)] for x, *_, i in seen.values()), *(zip(s["item"], s[c]) for c in ("from", "to")))), names=["item", "place"])
+    cells = in_order([i[x.any(axis=1)] for x, *_, i in seen.values()] + [pd.MultiIndex.from_arrays([s["item"], s[c]]) for c in ("from", "to")])
     full = {n: on(cells, i, x) for n, (x, _, _, i) in seen.items()}                        # by (number, as a level or not)
     into = {n: by_week(x, "arrived", "to", cells, begin) for n, (x, _) in moves.items()}
     out = {n: {k: by_week(x, k, "from", cells, begin) for k in stages[:-1]} if "from" in start else {"": None} for n, (x, _) in moves.items()}
@@ -112,7 +112,8 @@ def with_ends(run, start, pieces, levels, amounts, seen, recipes, begin):
                     through = (came + plus)[here].sum()
                     if through > 0:
                         lost = came[~here].sum() / max(came.sum(), 1e-9)                   # it came to where there is no stock
-                        tried.append((np.abs(base + plus - used)[here].sum() / through, .05 * lost + PART * ((sold is not None) + (made is not None) + (k > 0) + bool(stage)), len(tried), stock, n, lag, stage, sold, made, later, k))
+                        more = (sold is not None) + (made is not None) + (k > 0) + bool(stage)
+                        tried.append((np.abs(base + plus - used)[here].sum() / through, .05 * lost + PART * more, len(tried), stock, n, lag, stage, sold, made, later, k))
     if not tried:
         return []
     good, most = [], min(x[0] + x[1] for x in tried) + PART * 3
@@ -123,7 +124,7 @@ def with_ends(run, start, pieces, levels, amounts, seen, recipes, begin):
         d = flow - np.diff(x[here][:, first:], axis=1) - (week(full[sold, False]) if sold else 0) - (week(out[n][stage]) if stage else 0)
         if k:
             used = np.zeros_like(x)
-            np.add.at(used, uses[k][1], full[made, False][uses[k][0]] * uses[k][2][:, None].astype(np.float32))
+            add_rows(used, uses[k][1], full[made, False][uses[k][0]] * uses[k][2][:, None].astype(np.float32))
             d = d - week(used)
         name = lambda n: (n.table, n.column)
         good.append((start | dict(pieces=(start["moves"][0], n), stock=name(stock), lag=("", str(lag))) | (dict(leaves=("", stage)) if stage else {}) | (dict(sold=name(sold)) if sold else {}) |
@@ -177,7 +178,7 @@ def by_week(s, stage, end, cells, begin):
     """Pieces that went to or came from each cell in each week."""
     out, week = np.zeros((len(cells), BACK), np.float32), (s[stage] - begin).dt.days // 7 + BACK
     use = ((week >= 0) & (week < BACK)).to_numpy()
-    np.add.at(out, (cells.get_indexer(pd.MultiIndex.from_arrays([s["item"][use], s[end][use]])), week[use].astype(int)), s.pieces[use].astype(np.float32))
+    add(out, cells.get_indexer(pd.MultiIndex.from_arrays([s["item"][use], s[end][use]])), week[use].astype(int), s.pieces[use])
     return out
 
 

@@ -614,7 +614,7 @@ What comes out is exactly the same, number for number. A first run now takes thi
 |  | 8 | 4.4 minutes | 2.8 minutes | Not tried | 7 GB |
 |  | 16 | 4.1 minutes | 2.5 minutes | Not tried | 12 GB |
 
-The test PC has 4 cores, so only those times were measured. The times for 8 and 16 cores are worked out from how long each job took. The memory was measured with 7 and with 15 agents that took turns.
+The test PC has 4 cores, so only those times were measured. The times for 8 and 16 cores are worked out from how long each job took. The memory was measured with 7 and with 15 agents that took turns. After that, the slowest sums were written again, with the same results. On 4 cores the large files now take 4.1 minutes the first time and 3.7 minutes after that, and the shops 1.9 and 1.
 
 **Over time.** After each run the swarm also writes a page about itself. It shows how long each run took and why some took longer, what held the last one up, which brains had a problem, and what your rules cost. There is an example in [experiments/running](../experiments/running), `python diary.py`: 14 weekly runs of made-up shops, in which we slowed things down and broke things on purpose. In 12 staged cases it named the right reason every time.
 

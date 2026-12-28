@@ -29,7 +29,7 @@ from swarm.runner import AGENTS                         # noqa: E402
 FAULTS = {"an error": "raise ValueError('broken')", "a crash": "import os; os._exit(3)", "hangs": "while True: pass"}
 SHARED = [*sorted((HERE / "swarm" / "tools").glob("*.py")), *sorted((HERE / "swarm" / "methods").glob("*.py"))]
 CHAIN = {"mapper", "map_checker", "shipper", "rehearser", "planner", "splitter", "stock_watcher", "adviser", "network", "playing", "trips", "costs", "supply"}                 # these have nothing to do in a clinic
-THEIRS = {"rule_learner", "comparer", "theirs", "plans", "balance", "rules", "limits", "parts", "understand", "chain", "rules_in_words", "causes"}                             # and these need the plan of a planning system
+THEIRS = {"rule_learner", "comparer", "theirs", "plans", "balance", "rules", "lines", "limits", "parts", "understand", "chain", "rules_in_words", "causes"}                             # and these need the plan of a planning system
 MINUTES = 1.                                            # for one run
 DIRECTED = "admissions"                                 # a person expects more of this number, so there is something to do for the Listener and the Adjuster
 

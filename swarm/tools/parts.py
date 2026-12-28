@@ -7,8 +7,9 @@ import pandas as pd
 from .balance import SURE, before, find_balance, find_start
 from .chain import Parts
 from .limits import Again, find_limits, pick
+from .lines import roundest
 from .plans import NEAR, Setting, longer, sheet, some
-from .rules import facts_about, learn_rule, roundest
+from .rules import facts_about, learn_rule
 
 
 def learn_parts(tables, places=None):

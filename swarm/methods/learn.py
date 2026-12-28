@@ -16,14 +16,15 @@ def can_learn():
     return bool(find("lightgbm") or find("sklearn.ensemble"))
 
 
-def with_lightgbm(x, y, weight, setting, rounds, labels):
+def with_lightgbm(x, y, weight, setting, rounds, labels, kept):
     lightgbm = find("lightgbm")
-    examples = lightgbm.Dataset(x, y, weight=weight, categorical_feature=labels or "auto", params=dict(max_bin=setting["max_bin"], verbose=-1, num_threads=1), free_raw_data=False)
-    model = lightgbm.train(setting, examples, rounds)
+    if "sorted" not in kept:
+        kept["sorted"] = lightgbm.Dataset(x, y, weight=weight, categorical_feature=labels or "auto", params=dict(max_bin=setting["max_bin"], verbose=-1, num_threads=1), free_raw_data=False)
+    model = lightgbm.train(setting, kept["sorted"], rounds)
     return lambda ask: model.predict(ask, num_threads=1)
 
 
-def with_sklearn(x, y, weight, setting, rounds, labels):
+def with_sklearn(x, y, weight, setting, rounds, labels, _):
     """The same settings, as far as scikit-learn knows them."""
     from sklearn.ensemble import HistGradientBoostingRegressor
     from threadpoolctl import threadpool_limits
@@ -41,13 +42,14 @@ def with_sklearn(x, y, weight, setting, rounds, labels):
     return predict
 
 
-def learn(x, y, weight, setting, rounds, labels=()):
-    """Learns from the examples, and returns a function that says what comes out. `labels` are columns with a code in place of a number. If one library fails while it works, the other one gets its turn."""
+def learn(x, y, weight, setting, rounds, labels=(), kept=None):
+    """Learns from the examples, and returns a function that says what comes out. `labels` are columns with a code in place of a number. `kept` is an empty dictionary that goes with these examples, so
+    that they are only sorted once for several models. If one library fails while it works, the other one gets its turn."""
     failed = None
     for name, way in (("lightgbm", with_lightgbm), ("sklearn.ensemble", with_sklearn)):
         if find(name):
             try:
-                return way(x, y, weight, setting, rounds, list(labels))
+                return way(x, y, weight, setting, rounds, list(labels), {} if kept is None else kept)
             except MemoryError:
                 raise
             except Exception as error:

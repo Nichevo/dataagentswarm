@@ -38,7 +38,8 @@ def work(run):
         return out + ([change] if before and (change := expected(run, before, number.number)) else [])
     out = [change for some in run.share("numbers", range(len(numbers)), one) for change in some]
     if before:
-        out += [("file", f, "", "", "", "new", 0, run.today, "") for f in set(run.names()) - set(before.names())] + [("file", f, "", "", "", "gone", 0, run.today, "") for f in set(before.names()) - set(run.names())]
+        out += [("file", f, "", "", "", "new", 0, run.today, "") for f in sorted(set(run.names()) - set(before.names()))]
+        out += [("file", f, "", "", "", "gone", 0, run.today, "") for f in sorted(set(before.names()) - set(run.names()))]
         for name in sorted(set(run.names()) & set(before.names())):
             if run.table(name).shape in ("facts", "links"):
                 out += lists(run, name, before.table(name).rows, run.table(name).rows)[:LINES]
@@ -65,7 +66,8 @@ def lists(run, name, was, now):
     if key is None:
         return []
     was, now, words = was.set_index(key), now.set_index(key), lambda i: ", ".join(i) if isinstance(i, tuple) else i
-    out = [("list", name, "", words(i), "", "new line", 0, run.today, "") for i in now.index.difference(was.index)] + [("list", name, "", words(i), "", "line is gone", 0, run.today, "") for i in was.index.difference(now.index)]
+    out = [("list", name, "", words(i), "", "new line", 0, run.today, "") for i in now.index.difference(was.index)]
+    out += [("list", name, "", words(i), "", "line is gone", 0, run.today, "") for i in was.index.difference(now.index)]
     both, columns = was.index.intersection(now.index), was.columns.intersection(now.columns)
     x, y = was.loc[both, columns], now.loc[both, columns]
     return out + [("list", name, columns[c], words(both[i]), x.iat[i, c], y.iat[i, c], 0, run.today, "") for i, c in zip(*np.nonzero((x != y).to_numpy()))]

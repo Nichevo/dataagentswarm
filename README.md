@@ -185,7 +185,7 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does it read files as other systems write them? | The same shops were written in 61 layouts, such as an Excel report with a column for each week, a pivot table, or orders in two files. On five new sets of shops all 61 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
+| Does it read files as other systems write them? | The same shops were written in 67 layouts, such as an Excel report with a column for each week, a pivot table, orders in two files, or a “-” or NULL in every cell without a number. On four new sets of shops all 67 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
 | How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
 | What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
 | Does every run end with a page? | Yes. Each of the 35 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
@@ -199,7 +199,7 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Does it notice a damaged file? | 264 of 270 were stopped or put right. Of 144 normal weeks, 6 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing in a short list |
 | When does what is on its way arrive? | On 99,000 real parcels in Brazil, the range that should hold 80% of the arrivals held 88%. The likely day was 5.4 days off, and the day promised to the customer 12.4. How many come in one week is still too sure of itself: that range held 8 times out of 19 |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
-| How long does it take? | For 500 items in 20 stores with three years of days, 2.2 minutes the first time and 1.1 minutes after that, with 2.9 GB of memory for all agents together. That is on a PC with 4 cores. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 4.8 minutes, then 4.6, and 3.5 GB. With 16 cores that should be about 2.5 minutes and 12 GB. That is worked out from how long each job took, and not measured |
+| How long does it take? | For 500 items in 20 stores with three years of days, 1.9 minutes the first time and 1 minute after that, with 2.9 GB of memory for all agents together. That is on a PC with 4 cores. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 4.1 minutes, then 3.7, and 3.5 GB. With 16 cores that should be about 2.5 minutes at most, and 12 GB. That is worked out from how long each job took, and not measured |
 | Do more agents say the same? | Yes. Three made-up companies gave exactly the same tables with one agent as with three that did parts of each other's jobs, also when every helper stopped with an error or crashed. So did two larger ones with 15 agents at the same time |
 
 The tests are in [tests](tests), and each one says at the top how to start it:
@@ -209,7 +209,7 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [made_up.py](tests/made_up.py) | Makes up the files of eight kinds of businesses |
 | [test_faults.py](tests/test_faults.py) | Breaks one agent or one shared function at a time |
 | [test_helpers.py](tests/test_helpers.py) | Agents that do parts of each other's jobs: is the result the same, and what if a helper fails? |
-| [test_layouts.py](tests/test_layouts.py) | The same shops in 61 layouts, as planning systems and Excel write them |
+| [test_layouts.py](tests/test_layouts.py) | The same shops in 67 layouts, as planning systems and Excel write them |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |

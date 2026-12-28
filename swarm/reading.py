@@ -6,7 +6,7 @@ from html import escape
 
 import pandas as pd
 
-from .tools.words import a_list, date, percent, start
+from .tools.words import a_list, date, start
 
 FACTS, NAMES, WIDE = 400, 3, 150                # files at most, names of files in one line, and letters of a line
 KINDS = {"when": "the date", "thing": "who, what or where", "amount": "an amount: it adds up over time", "level": "a level: how much there is at one moment", "ahead": "known in advance, such as a plan",

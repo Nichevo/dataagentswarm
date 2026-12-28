@@ -74,14 +74,13 @@ def events(run, t, found):
     ways = {"": pd.Series("", t.rows.index)} | {c: t.rows[c].astype(object) for c in t.columns("thing") if t.rows[c].nunique() <= MOST}
     ways |= {fact: t.rows[c].astype(object).map(facts) for (c, fact), facts in run.context(t.name).items() if len(set(facts.values())) <= MOST}
     numbers = ["", *[c for c in t.columns("fixed") if pd.api.types.is_numeric_dtype(t.rows[c])]]
-    about = lambda c: min(dates[1:], key=lambda r: (t.rows[r] - t.rows[c]).abs().median())             # the step that a promise is about: the one that comes closest to it
     for until in [c for c in dates[1:] if t.rows[c].isna().any()]:
         for years in YEARS:
             day = run.today - DAY * round(years * 365.25 / 7) * 7
             if day < t.rows[first].min() + SPAN * DAY:
                 continue
             is_open = (t.rows[first] <= day) & ~(t.rows[until] <= day)
-            for what, mine in [("open", is_open)] + [("late", is_open & (t.rows[c] < day)) for c in due if about(c) == until]:
+            for what, mine in [("open", is_open)] + [("late", is_open & (t.rows[c] < day)) for c in due if t.promised(c) == until]:
                 for by, group in ways.items():
                     for c in numbers:
                         total = mine.groupby(group.to_numpy()).sum() if not c else t.rows[c].where(mine, 0).groupby(group.to_numpy()).sum()

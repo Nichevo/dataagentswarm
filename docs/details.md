@@ -99,7 +99,7 @@ This is part of what they worked out about the library, with the real names put 
 ### What else the tests showed
 
 - **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%. A simple average missed by 17.7%.
-- **The layout does not matter.** The same shops were written in 61 ways, such as months across the top, a pivot table, a file for each year, orders in two files, other date styles and Excel. On five new sets of shops all 61 were read right.
+- **The layout does not matter.** The same shops were written in 67 ways, such as months across the top, a pivot table, a file for each year, orders in two files, a “-” for every zero, other date styles and Excel. On four new sets of shops all 67 were read right.
 - **A file can be missing.** With any one file taken away, 96% of the answers stayed exactly the same and no false connection appeared.
 - **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 300 of their 332 strongest surprises were still at the right time. By luck it would be 1 in 5.
 - **They find groups by themselves.** The list of product families was taken away in ten made-up chains of shops. They found the three families exactly in four, and nearly in three more. In the other three they put two families together, and those two really did rise and fall together, never more than 7% apart.

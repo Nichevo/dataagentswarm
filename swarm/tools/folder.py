@@ -4,6 +4,7 @@
     run.read("counts")                      an empty table with the right columns if nobody wrote it
     run.ask("Reader", "sales", "Is ...?")   a question for a person
 """
+import os
 import re
 import time
 import zlib
@@ -265,7 +266,7 @@ class Folder:
 @contextmanager
 def at_once(file):
     """Nobody ever opens half a file: it is written next to its place, and only put there when it is complete."""
-    part = file.with_name(file.name + ".part")
+    part = file.with_name(f"{file.name}.{os.getpid()}.part")            # two agents can be busy with the same file
     yield part
     for _ in range(100):
         try:
