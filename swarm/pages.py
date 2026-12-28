@@ -14,8 +14,9 @@ from .tools.words import amount, one_of, period, plural, start
 MOST, MANY = 100, 40                            # names that can get a page each if a person asks for it, and if the swarm chooses
 WEEKS = 4                                       # for the table on the first page
 FIRST, READ, SURE = "dashboard.html", "how-read.html", "how-sure.html"
-SUPPLY = {"network": "network.html", "tobuy": "to-buy.html"}
-WHAT = {"network": "Who makes what, who sends what to whom, how long that takes, and what happens if it changes.", "tobuy": "How much of each thing for the next weeks, how sure that is, and by when to decide."}
+SUPPLY = {"network": "network.html", "tobuy": "to-buy.html", "theirs": "your-own-plan.html"}
+WHAT = {"network": "Who makes what, who sends what to whom, how long that takes, and what happens if it changes.", "tobuy": "How much of each thing for the next weeks, how sure that is, and by when to decide.",
+        "theirs": "Only the lines of your own plan that would be different, with the reason, and how your planning system works."}
 
 
 def work(run):

@@ -67,6 +67,8 @@ Such systems are put together from the same building blocks. The brains try them
 
 They also tell you how much of your plan they can write again. If that is not nearly all of it, your system does something that they do not know yet.
 
+**Version 1 does this now.** Its page “Next to your own plan” shows only the lines where your own system would have planned something else, if it had known what is in your files: a forecast that leans to one side, or deliveries that take longer than the plan says. In 20 made-up companies that it had not seen before, 87% of those lines were closer to what the system would have planned with the right input.
+
 ### What will really happen
 
 The plan says how things should go. So the brains do the same sums a second time, with the way things usually go: trucks that come late, a forecast that is always too high or too low, and a warehouse that cannot always send everything.

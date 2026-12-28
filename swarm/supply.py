@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import theirs
 from .tools.words import a_list, date, percent, start
 
 NETWORK_SCRIPT, BUY_SCRIPT, SUPPLY_STYLE = (Path(__file__).with_name(name).read_text(encoding="utf-8") for name in ("network.js", "to_buy.js", "network.css"))
@@ -130,7 +131,7 @@ def tried(run):
         return "Nobody knows yet how good this plan is. The files do not go back far enough to try it on earlier weeks.", True
     r = back.iloc[0]
     said = f"On {date(r.day)}, with everything after it hidden, the same plan was {percent(r.off)} off over {r.weeks:.0f} weeks. Ordering the same again was {percent(r.repeat_off)} off."
-    return (f"Do not follow this plan yet. {said}", True) if r.off >= r.repeat_off else (f"{said} {percent(r.holds)} of what really was needed was inside the range.", False)
+    return (f"Do not follow this plan of the swarm yet. {said}", True) if r.off >= r.repeat_off else (f"{said} {percent(r.holds)} of what really was needed was inside the range.", False)
 
 
 def buy_body(run, data):
@@ -160,4 +161,5 @@ def trust(run):
     return "".join(f"<p>{escape(x)}</p>" for x in out)
 
 
-PARTS = {"network": ("The network", network, network_body, NETWORK_SCRIPT), "tobuy": ("What to buy and make", to_buy, buy_body, BUY_SCRIPT)}
+PARTS = {"network": ("The network", network, network_body, NETWORK_SCRIPT), "tobuy": ("What to buy and make", to_buy, buy_body, BUY_SCRIPT),
+         "theirs": ("Next to your own plan", theirs.data, theirs.body, theirs.SCRIPT)}

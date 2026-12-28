@@ -12,11 +12,14 @@ import re
 import numpy as np
 import pandas as pd
 
+from .balance import find_balance
 from .cells import different, names_in, read_column, read_dates, read_numbers, same_things, whole
 from .periods import PART, from_parts, in_heading
+from .plans import Sheet
 
 WIDE = 4                                        # headings that are dates, before it is a wide table
 CLOSE = .02                                     # a total may be this far from the sum
+LINES = 15                                      # of a plan, for one thing, at most
 TOTAL = r"(?i)\b(?:grand |sub ?)?totals?\b"
 PARTS = r"\b(?:month|mth|week|wk|period|per|quarter|qtr|calendar|kw|cw)"        # headings of a column that goes with a year
 DAY = r"day|dd|day of (?:the )?month|day_of_month"
@@ -39,7 +42,7 @@ def figure(name):
 def plain(raw, known, name):
     did = []
     for step in filled_down, unfolded, year_and_part, figures_apart:
-        raw, how = step(raw, known) if step is unfolded else step(raw)
+        raw, how = step(raw, known) if step in (unfolded, figures_apart) else step(raw)
         did += how
     return raw, did
 
@@ -196,14 +199,15 @@ def year_and_part(raw):
     return out, [f"{', '.join(map(str, use[:-1]))} and {use[-1]} together are a date"]
 
 
-def figures_apart(raw):
-    """Key figures below each other become columns next to each other."""
+def figures_apart(raw, known=()):
+    """Key figures below each other become columns next to each other. Either their names say what they are, or they add up as the lines of a plan do."""
     kinds = {c: read_column(raw[c])[0] for c in raw}
     numbers = sorted((c for c, k in kinds.items() if k == "number"), key=lambda c: -raw[c].nunique())
     for c in [c for c, k in kinds.items() if k == "label" and 2 <= raw[c].nunique() <= 25]:
         names = names_in(raw[c])
         sorts = [figure(n) for n in names]
-        if len(set(sorts) - {None}) < 2 or np.mean([s is None for s in sorts]) > .3:
+        said = len(set(sorts) - {None}) >= 2 and np.mean([s is None for s in sorts]) <= .3
+        if not said and (not 3 <= len(names) <= LINES or any(same_things(names, things) for things in known)):
             continue
         for many in range(1, len(numbers) + 1):
             values = numbers[:many]
@@ -214,6 +218,22 @@ def figures_apart(raw):
             if raw.duplicated(key).mean() < .2:
                 break                           # each thing has a key figure of its own, so that is no key figure
             rows = raw.assign(**{v: read_column(raw[v])[1] for v in values}).set_index([*key, c])[values].unstack(c)
+            if not said and not (many == 1 and adds_up(rows)):
+                break
             rows.columns = [str(f) if many == 1 else f"{f} {v}" for v, f in rows.columns]
             return rows.reset_index(), [f"{c} holds the names of {len(names)} key figures, so each of them got a column"]
     return raw, []
+
+
+def adds_up(rows):
+    """Is one of these columns always what it was before, plus some of the others, minus some? That is a plan, whatever its lines are called."""
+    keys = rows.index.names
+    when = [k for k in keys if read_dates(pd.Series(rows.index.get_level_values(k).unique().astype(str))) is not None]
+    if len(when) != 1 or len(keys) < 2 or rows.isna().to_numpy().mean() > .02:
+        return False
+    wide = rows.droplevel(0, axis=1).fillna(0).unstack(when[0]).dropna()
+    days = read_dates(pd.Series(wide.columns.get_level_values(1).astype(str))).to_numpy()
+    if not 4 <= len(np.unique(days)) <= 400 or not len(wide):
+        return False
+    x = {str(c): wide[c].to_numpy(float)[:, np.argsort(days[wide.columns.get_level_values(0) == c])] for c in rows.columns.get_level_values(1)}
+    return find_balance(Sheet(wide.index.to_frame(index=False), pd.DatetimeIndex(np.unique(days)), x), most=4000) is not None

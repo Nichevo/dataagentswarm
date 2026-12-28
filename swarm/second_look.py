@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 READ = .95                                      # of a column has to be readable, or what the Reader made of it is used
+KNOWS = .1                                      # share of the things that a list has to know, to say which group they are in
 
 
 class Own:
@@ -100,22 +101,17 @@ class Own:
             if column in names:
                 use &= (names[column] == value).to_numpy()
                 continue
+            best, mine, some = KNOWS, None, {c: x.iloc[::len(x) // 5000 + 1] for c, x in names.items()}
             for other in [f for f, shape in self.shape.items() if shape == "facts" and column in self.columns[f]]:        # a list that says which family each item is in
                 facts = self.name(other, column)
                 for key in [k for k in self.columns[other] if self.kind[other, k] == "thing" and k != column]:
-                    mine = set(self.name(other, key)[(facts == value).to_numpy()])
-                    for c in names:
-                        if len(mine) and names[c].isin(set(self.name(other, key))).mean() > .5:
-                            use &= names[c].isin(mine).to_numpy()
-                            break
-                    else:
-                        continue
-                    break
-                else:
-                    continue
-                break
-            else:
+                    known = self.name(other, key)
+                    share, c = max(((x.isin(set(known)).mean(), c) for c, x in some.items()), default=(0, ""))
+                    if share > best:                    # the list that knows the most of them
+                        best, mine = share, names[c].isin(set(known[(facts == value).to_numpy()])).to_numpy()
+            if mine is None:
                 raise LookupError(column)
+            use &= mine
         return use
 
     def real(self, number, by="", group=""):
