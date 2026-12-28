@@ -54,14 +54,37 @@ def index_of(run, number, things, item, place):
 def on(cells, index, values):
     """Values for some cells, put in the rows of all of them. Those with the same cell are added up."""
     out, at = np.zeros((len(cells), *values.shape[1:]), values.dtype), cells.get_indexer(index)
-    np.add.at(out, at[at >= 0], values[at >= 0])
+    add_rows(out, at[at >= 0], values[at >= 0])
     return out
+
+
+def add(out, row, column, values):
+    """Adds each value in its row and column. As np.add.at, which is many times quicker with one number for the place than with two."""
+    assert out.flags.c_contiguous                                                          # otherwise it would be added to a copy
+    at = np.asarray(row) * out.shape[1] + np.asarray(column)
+    np.add.at(out.reshape(-1), at.ravel(), np.broadcast_to(np.asarray(values, out.dtype), at.shape).ravel())
+
+
+def add_rows(out, rows, values):
+    """Adds each row of values in one of the rows."""
+    add(out, np.repeat(rows, out.shape[1]), np.tile(np.arange(out.shape[1]), len(rows)), values.ravel())
+
+
+def names_of(column):
+    """A column as plain text, and ? for nothing. Each different name is only looked at once."""
+    names = column.astype("category").cat
+    return np.append(names.categories.astype(str), "?").astype(object)[names.codes]
+
+
+def in_order(some):
+    """Every item in every place that is in one of these lists, once and in the order of the names."""
+    return some[0].append(list(some[1:])).unique().sort_values().set_names(["item", "place"])
 
 
 def moves_of(run, r, begin):
     """Everything that went from one place to another: item, from, to, by, pieces, freight, and the week and day of each stage."""
     t = run.table(r["moves"][0])
-    text = lambda what, otherwise: t.rows[r[what][1]].astype(object).fillna("?").astype(str).to_numpy(object) if what in r else np.full(len(t.rows), otherwise, object)
+    text = lambda what, otherwise: names_of(t.rows[r[what][1]]) if what in r else np.full(len(t.rows), otherwise, object)
     stages = t.stages()
     s = pd.DataFrame({"item": text("item column", ""), "from": text("from", PLANT if "made apart" in r else OUTSIDE), "to": text("to", HERE), "by": text("by", ""),
                       "pieces": to_numbers(t.rows[r["pieces"][1]]).fillna(0).to_numpy(float),
@@ -110,7 +133,7 @@ class Map:
         s = self.shipments
         parts = recipe.merge(makes.to_frame(index=False), left_on="into", right_on="item")
         some = [i[x.any(axis=1)] for x, i in got.values()] + [pd.MultiIndex.from_arrays([s["item"], s[c]]) for c in ("from", "to")] + [pd.MultiIndex.from_arrays([parts.part, parts.place])]
-        self.cells = pd.MultiIndex.from_tuples(sorted(set().union(*some)), names=["item", "place"])
+        self.cells = in_order(some)
         put = lambda *what: sum((on(self.cells, got[k][1], got[k][0]) for k in what if k in got), np.zeros((len(self.cells), BACK), np.float32))
         self.stock, self.sells, self.made = put("stock"), put("sold"), put("made", "made apart")
         self.parts = pd.DataFrame(dict(into=self.at(parts["into"], parts.place), part=self.at(parts.part, parts.place), much=parts.much))
@@ -119,9 +142,9 @@ class Map:
         week = (s.left - self.begin).dt.days // 7 + BACK
         inside = (week >= 0) & s.left.notna()
         leaves = np.zeros_like(self.stock)
-        np.add.at(leaves, (s.from_cell[inside], week[inside].astype(int)), s.pieces[inside].astype(np.float32))
+        add(leaves, s.from_cell[inside], week[inside].astype(int), s.pieces[inside])
         self.asked = self.sells + leaves
-        np.add.at(self.asked, self.parts.part.to_numpy(), self.made[self.parts["into"].to_numpy()] * self.parts.much.to_numpy(np.float32)[:, None])
+        add_rows(self.asked, self.parts.part.to_numpy(), self.made[self.parts["into"].to_numpy()] * self.parts.much.to_numpy(np.float32)[:, None])
         self.items, self.places = self.cells.get_level_values(0).to_numpy(object), self.cells.get_level_values(1).to_numpy(object)
         self.names = sorted(set(self.places))
         self.place = pd.Index(self.names).get_indexer(self.places)
@@ -201,8 +224,8 @@ class Map:
         first = ((s.ordered - self.begin).dt.days // 7 + BACK).to_numpy()
         last = np.where(s.arrived.isna(), BACK, (s.arrived - self.begin).dt.days // 7 + self.lag + BACK).astype(int)
         way = np.zeros((len(self.cells), BACK + 2), np.float32)
-        np.add.at(way, (s.to_cell, np.clip(first, 0, BACK + 1)), s.pieces)
-        np.add.at(way, (s.to_cell, np.clip(last, 0, BACK + 1)), -s.pieces)
+        add(way, s.to_cell, np.clip(first, 0, BACK + 1), s.pieces)
+        add(way, s.to_cell, np.clip(last, 0, BACK + 1), -s.pieces)
         ordered = self.made > 0
         ordered[s.to_cell[first >= 0], first[first >= 0]] = True
         ordered[:, :min(self.first + 1, BACK)] = False
@@ -223,7 +246,7 @@ class Map:
                 best, keeps, window = loose, middle, k
         keeps = np.nan_to_num(keeps)
         new = self.made.copy()
-        np.add.at(new, (s.to_cell[first >= 0], first[first >= 0]), s.pieces[first >= 0].astype(np.float32))
+        add(new, s.to_cell[first >= 0], first[first >= 0], s.pieces[first >= 0])
         return keeps, window, self.triggers(keeps, window, total, position - new, new > 0)
 
     def triggers(self, keeps, window, total, before, ordered):
@@ -238,7 +261,8 @@ class Map:
             if y.sum() < 20 or (~y).sum() < 20:
                 continue
             tries = np.unique(np.quantile(x, np.linspace(.01, .99, 60)))
-            told = [(x[y] < t).mean() + (x[~y] >= t).mean() for t in tries]
+            under = lambda some: np.searchsorted(np.sort(some), tries)                      # how many of them are below each line
+            told = under(x[y]) / y.sum() + ((~y).sum() - under(x[~y])) / (~y).sum()
             if max(told) > 1.2:                                                            # a coin would say 1
                 out[p] = min(tries[int(np.argmax(told))], 1)
         return out

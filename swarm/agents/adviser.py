@@ -7,7 +7,6 @@ Cares   about what cannot wait, and about not saying more than it knows
 It works nothing out. Every number in its lines comes from the Stock watcher, the Planner, the Splitter or the Comparer, and the reason says how sure they are. If ordering
 the same again was better than the plan the last time that this was tried, it gives no advice about what to buy, and says so.
 """
-import numpy as np
 import pandas as pd
 
 from ..tools.dates import DAY
@@ -59,7 +58,8 @@ def run_out(run, name):
     ways, links, comes, soon = run.read("ways"), run.read("links"), run.read("arrivals"), run.read("runs_out")
     soon = soon[~(soon.chance < SHOULD)].assign(lost=lambda x: x.chance.fillna(1) * x.pieces.fillna(x.pieces.median() if x.pieces.notna().any() else 1)).sort_values("lost", ascending=False)
     later = run.read("short")
-    later = later[(later.week > run.today + 28 * DAY) & (later.week <= run.today + SOON * DAY) & (later.chance >= SHOULD)].assign(lost=lambda x: x.chance * x.pieces, thing="", number="", day=lambda x: x.week)
+    later = later[(later.week > run.today + 28 * DAY) & (later.week <= run.today + SOON * DAY) & (later.chance >= SHOULD)]
+    later = later.assign(lost=later.chance * later.pieces, thing="", number="", day=later.week)
     later = later[~pd.MultiIndex.from_frame(later[["item", "place"]]).isin(list(zip(soon["item"], soon.place)))].sort_values("lost", ascending=False)
     for k, r in enumerate([*soon.head(SHORT).itertuples(), *later.head(max(SHORT - len(soon), 0)).itertuples()]):
         what, where = (name.item(r.item), "" if r.place in ("(here)", "") else f" in {name.place(r.place)}") if r.item else (place("|".join(things_of(run, r.number)), r.thing), "")

@@ -92,7 +92,8 @@ def largest(ways, values, many, out):
     groups = [pd.Series(x[~alone]) for x in texts]
     added = pd.DataFrame(values[~alone]).groupby(groups).sum()
     place = np.cumsum(alone) - 1
-    return [(*way[:-1], np.r_[x[alone], added.index.get_level_values(k).to_numpy()].astype(object)) for k, (way, x) in enumerate(zip(ways, texts))], np.concatenate([values[alone], added.to_numpy()]), {int(place[k]): d for k, d in out.items()}
+    names = [np.r_[x[alone], added.index.get_level_values(k).to_numpy()].astype(object) for k, x in enumerate(texts)]
+    return [(*way[:-1], x) for way, x in zip(ways, names)], np.concatenate([values[alone], added.to_numpy()]), {int(place[k]): d for k, d in out.items()}
 
 
 def runs_out(run, n, things):

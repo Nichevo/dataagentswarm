@@ -181,6 +181,19 @@ def layouts(f):
     heads = d.assign(order=order).drop_duplicates("order")[["order", *of]]
     yield "deliveries as orders and their lines", dict(sales=s, orders=heads, lines=d.assign(order=order)[["order", "item", "units"]]), 1
 
+    pair = s.assign(turn=s.groupby(["store", "item"]).cumcount())           # what is sold in two weeks, all of it in the first one, so that half of the cells are zero
+    lumps = pair.assign(units=pair.groupby(["store", "item", pair.turn // 2]).units.transform("sum").where(pair.turn % 2 == 0, 0)).drop(columns="turn")
+    dash = lambda x: x.map("{:,.2f}".format).replace("0.00", " - ")
+    yield "a - for every zero", dict(sales=lumps.assign(units=dash(lumps.units))), 1
+    yield "NULL for every zero", dict(sales=lumps.assign(units=lumps.units.astype(object).where(lumps.units != 0, "NULL"))), 1
+    x = wide(lumps, lambda d: f"{d:%Y-%m-%d}")
+    yield "a - for every zero, and dates as headings", dict(sales=x.assign(**{c: dash(x[c]) for c in x if c not in ("store", "item")})), 1
+    low = st.on_hand <= st.on_hand.quantile(.2)
+    yield "a - for no stock", dict(sales=s, stock=st.assign(on_hand=st.on_hand.where(~low, 0).astype(int).astype(str).where(~low, "-"))), 1
+    d = d[pd.to_datetime(d.ordered) >= s.when.max() - pd.Timedelta(days=90)]          # so that many did not arrive yet
+    for word in ("-", "00.00.0000"):
+        yield f"deliveries with {word} for what is not there yet", dict(sales=s, deliveries=d.astype(object).where(d.notna(), word)), 1
+
 
 # The check
 
@@ -205,7 +218,7 @@ def one(job):
         columns, asked = run.read("columns"), list(run.questions().question)
         if "deliveries" in name:
             t = next((t for t in map(run.table, run.names()) if t.shape == "events"), None)
-            right = t is not None and len(t.stages()) > 1 and len(t.rows) == len(f["deliveries"]) and {"store", "item"} <= set(t.columns("thing"))
+            right = t is not None and len(t.stages()) > 1 and len(t.rows) == len(next(v for n, v in files.items() if n in ("lines", "deliveries"))) and {"store", "item"} <= set(t.columns("thing"))
         else:
             right = any(n == many and (.965 if step > 27 else .99) < share < 1.01 and kind == "amount" for _, n, share, kind, step in got)
         if any(w in name for w in ("stock", "key figure")) or "stock" in files:

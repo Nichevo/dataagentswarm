@@ -309,6 +309,8 @@ def believed(own, c):
     return "" if c.words.startswith("right" if way == "y" else "wrong") and tests.endswith(way * times) else "the memory says otherwise"
 
 
-ASKS = {"in the forecast": in_the_forecast, "is now": is_now, "ever": ever, "ever each": ever_each, "next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)), "runs out": runs_out, "first out": first_out, "late": late, "latest": latest, "given up": given_up,
-        "before and after": before_and_after, "forecast then": forecast_then, "took over": took_over, "believed": believed,
-        "off one by one": off_by(False), "off together": off_by(True), **{f"count {k}": count for k in ("sum", "different", "open", "late")}, **{f"measure {k}": measure for k in ("m3", "kilos", "TEU")}}
+ASKS = {"in the forecast": in_the_forecast, "is now": is_now, "ever": ever, "ever each": ever_each,
+        "next to last": compared, "next to a year ago": lambda own, c: compared(own, c, pd.Timedelta(days=364)),
+        "runs out": runs_out, "first out": first_out, "late": late, "latest": latest, "given up": given_up, "before and after": before_and_after, "forecast then": forecast_then, "took over": took_over,
+        "believed": believed, "off one by one": off_by(False), "off together": off_by(True),
+        **{f"count {k}": count for k in ("sum", "different", "open", "late")}, **{f"measure {k}": measure for k in ("m3", "kilos", "TEU")}}

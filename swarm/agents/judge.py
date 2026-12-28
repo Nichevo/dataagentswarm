@@ -143,7 +143,8 @@ def marked(run, n, tries, marks):
             held = short.reindex(index=said.index, columns=said.columns, fill_value=False)
             said, came = said.mask(held), came.mask(held)
         views = [g.to_numpy(int) for _, g in groups.reindex(said.columns).fillna(0).items()]
-        out.append((str(n), method, day, quick, *mark(said, came, level, step, [v for v in ([np.zeros(said.shape[1], int)] + views if views else [])], run.each_step), where(run, str(n), method, day, quick == "yes")))
+        views = [np.zeros(said.shape[1], int), *views] if views else []
+        out.append((str(n), method, day, quick, *mark(said, came, level, step, views, run.each_step), where(run, str(n), method, day, quick == "yes")))
     return pd.DataFrame(out, columns=marks.columns)
 
 

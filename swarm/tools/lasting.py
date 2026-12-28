@@ -99,8 +99,7 @@ def ways(run, name, to):
     def timed(through, by):
         return lambda day: expected_end(rows := run.at(day).table(name).rows, run.at(day).today, through, *grouped(rows, by))
     out = {}
-    about = lambda c: min(t.stages()[1:], key=lambda r: (t.rows[r] - t.rows[c]).abs().median())            # the stage that a promise is about: the one that comes closest to it
-    for c in [c for c in t.columns("ahead") if about(c) == to][:1]:
+    for c in [c for c in t.columns("ahead") if t.promised(c) == to][:1]:
         out[PROMISE] = lambda day: np.where(run.at(day).table(name).rows[to].isna(), days_from(run.at(day).table(name).rows, c, run.at(day).today), np.nan)
     for way, through in ((USUAL, [stages[0], to]), (STAGES, stages)):
         for label, by in alone.items() if way == USUAL or len(stages) > 2 else ():

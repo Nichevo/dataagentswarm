@@ -13,6 +13,7 @@ Only the values count. A heading is used in one case: small whole numbers, such 
 """
 import re
 from dataclasses import dataclass, field
+from heapq import nsmallest
 
 import numpy as np
 import pandas as pd
@@ -78,14 +79,14 @@ def work(run):
 
 # What each column holds
 
-def codes_in(raw, name, file):
-    """The column as a `Column`, or None if it holds dates, amounts or nothing."""
-    values = {v: t for v in names_in(raw[name]) if (t := tidy(v))}
-    different = sorted(set(values.values()))
+def codes_in(names, name, file):
+    """The column with these names as a `Column`, or None if it holds dates, amounts or nothing."""
+    values = {v: t for v in names if (t := tidy(v))}
+    different = set(values.values())
     if len(different) < 2:
         return None
-    some = pd.Series(different[:TASTE], dtype=object)
-    if read_dates(pd.Series(sorted(values)[:TASTE], dtype=object).str.replace(CLOCK, "", regex=True)) is not None:
+    some = pd.Series(nsmallest(TASTE, different), dtype=object)
+    if read_dates(pd.Series(nsmallest(TASTE, values), dtype=object).str.replace(CLOCK, "", regex=True)) is not None:
         return None
     digits = [t for t in different if t.isdigit()]
     if len(digits) >= MOST * len(different):
@@ -121,9 +122,9 @@ def same(a, b):
     x, y = a.codes, b.codes
     fits, both = share(x, y)
     if not (a.small or b.small):
-        amount = any(c.digits and not c.key for c in (a, b)) and both < .5 * len(x | y)
+        amount = any(c.digits and not c.key for c in (a, b)) and both < .5 * (len(x) + len(y) - both)
         return fits >= SAME and both >= min(FEW, len(x), len(y)) and not amount
-    if not (a.small and b.small) or both < SAME * len(x | y):
+    if not (a.small and b.small) or both < SAME * (len(x) + len(y) - both):
         return False                            # 1 to 20 is a part of 1 to 52, but that says nothing
     if words(a.name) & words(b.name):
         return a.key or b.key
@@ -172,7 +173,7 @@ def fit(a, b):
     def judge(cost, x, y, how):
         nonlocal best
         fits, both = share(x, y)
-        score = fits + .1 * both / max(len(x | y), 1) - .03 * cost
+        score = fits + .1 * both / max(len(x) + len(y) - both, 1) - .03 * cost
         apart = len(x) >= MOST * len(one) and len(y) >= MOST * len(two)                                 # otherwise different things would become the same
         if apart and both >= FEW and fits >= FITS and not all(v.isdigit() and len(v) < 3 for v in x & y) and (best is None or score > best[0]):
             best = score, *how
@@ -226,8 +227,8 @@ class Linker:
 
         def look(column):
             file, n = column
-            raw = files[file]
-            return codes_in(raw, n, file), len(seen := sorted(names_in(raw[n]))) > 1 and read_dates(pd.Series(seen[:TASTE], dtype=object)) is not None
+            names = names_in(files[file][n])
+            return codes_in(names, n, file), len(names) > 1 and read_dates(pd.Series(nsmallest(TASTE, names), dtype=object)) is not None
         columns = [(file, n) for file, raw in files.items() for n in raw]
         looks = dict(zip(columns, run.share("columns", columns, look)))
         for file, raw in files.items():

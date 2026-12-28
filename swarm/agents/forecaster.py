@@ -67,6 +67,10 @@ def answer(run, number, method, day, quick=""):
             raise
         y = run.at(day).wide(n)                                 # the last resort, for when even this goes wrong
         said = pd.DataFrame([y.tail(8).mean()] * 12, y.index[-1] + (y.index[-1] - y.index[-2]) * np.arange(1, 13), y.columns).fillna(0)
+    keep(file, said)
+
+
+def keep(file, said):
     file.parent.mkdir(parents=True, exist_ok=True)
     with at_once(file) as part:
         said.astype(float).to_pickle(part)
@@ -112,8 +116,10 @@ def the_base(seen, base, takes):
 
 
 def by_a_model(seen, which):
-    """This takes long, so it is only done once for each day."""
+    """This takes long, so it is only done once for each day. It is written down right away, for the agents that help with what comes after it."""
     said = seen.run.tried(str(seen.n), which, seen.quick)
     if said is not None:
         return said
-    return together.answer(seen) if which == TOGETHER else ready.ahead(pattern.begun(seen.y), seen.dates, together.what_is_known(seen)[0] if which == TOLD else (), seen.run.each_step, seen.now.share)
+    said = together.answer(seen) if which == TOGETHER else ready.ahead(pattern.begun(seen.y), seen.dates, together.what_is_known(seen)[0] if which == TOLD else (), seen.run.each_step, seen.now.share)
+    keep(seen.now.try_file(str(seen.n), which, seen.run.today, seen.quick), said)
+    return said

@@ -9,7 +9,6 @@ Cares   about what a cheaper split does to customers. Everybody has to get used 
 Each split is played before anybody changes anything: in a day, or slowly. It needs a file that says what sending, buying or making costs. Without scipy it only looks at today's split.
 """
 import numpy as np
-import pandas as pd
 
 from ..tools.costs import cheapest, freight, steady
 from ..tools.network import Map

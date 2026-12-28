@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from .plans import averaged, some, within
-from .rules import roundest
+from .lines import roundest
 
 
 def find_limits(arrive, size, groups):

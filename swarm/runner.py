@@ -12,7 +12,8 @@ from . import last_resort, safety, yours
 from . import desks
 from .desks import Job, Team
 
-BEFORE = [["Opener"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"], ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
+BEFORE = [["Opener"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"],
+          ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
 AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 TURNS = 40                                      # of the Judge for one number, at most
@@ -35,21 +36,7 @@ def run(files, keep, now=None, tell=print, at_once=None):
     keep.mkdir(parents=True, exist_ok=True)
     began, said = time.perf_counter(), []       # what is said about the files that a person had open
     set_ = yours.settings(keep, SETTINGS, said)
-    folder = keep / "runs" / f"{now:%Y-%m-%d}"
-    for again in range(2, 1000):                # a second run on the same day gets a folder of its own
-        if not folder.exists():
-            break
-        folder = keep / "runs" / f"{now:%Y-%m-%d}-{again}"
-    folder.mkdir(parents=True)
-    with open(folder / "about.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 ("not allowed", set_["not allowed"]), ("what counts", set_["what counts"]), ("copy to", set_["copy to"]), ("pages", set_["pages"])])
-    for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
-        if lines := yours.take(keep, mine, said):
-            yours.save(folder / theirs, mine, lines)
-    asked = yours.directions(keep, said)
-    with open(folder / "asked.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("line", *yours.ASKED[:-2], "first", "until"), *((k, *(row[c] for c in yours.ASKED)) for k, row in asked)])
+    folder, asked = begin(files, keep, now, set_, said)
     off, limit = {a.strip().lower() for a in set_["switched off"].split(",")}, 60 * number(set_["time limit in minutes"], 60)
     spare, warning = safety.good_tools(keep)
     warnings = lambda: [w for w in (warning, safety.not_copied(folder, keep, set_["copy to"]), *said) if w]
@@ -87,6 +74,24 @@ def run(files, keep, now=None, tell=print, at_once=None):
     except OSError as error:                    # the next page says so too
         tell(f"Not everything could be copied to {set_['copy to']}: {type(error).__name__}.")
     return folder
+
+
+def begin(files, keep, now, set_, said):
+    """The folder of this run, with what a person wants and changed. Returns it with the lines of directions.csv."""
+    folder = keep / "runs" / f"{now:%Y-%m-%d}"
+    for again in range(2, 1000):                # a second run on the same day gets a folder of its own
+        if not folder.exists():
+            break
+        folder = keep / "runs" / f"{now:%Y-%m-%d}-{again}"
+    folder.mkdir(parents=True)
+    write(folder / "about.csv", [("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
+                                 *((name, set_[name]) for name in ("not allowed", "what counts", "copy to", "pages"))])
+    for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
+        if lines := yours.take(keep, mine, said):
+            yours.save(folder / theirs, mine, lines)
+    asked = yours.directions(keep, said)
+    write(folder / "asked.csv", [("line", *yours.ASKED[:-2], "first", "until"), *((k, *(row[c] for c in yours.ASKED)) for k, row in asked)])
+    return folder, asked
 
 
 def forecasts(team, folder, off, left, limit):
@@ -145,8 +150,7 @@ def simple(folder, number, slot, limit):
     """The Judge failed on this number, so it gets the simplest method, and the page says so."""
     (folder / "chosen").mkdir(exist_ok=True)
     today = next(row["value"] for row in rows(folder / "about.csv") if row["name"] == "today")
-    with open(folder / "chosen" / f"{slot}.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("number", "method", "miss", "lean", "why", "days", "file"), (number, SIMPLEST, "", "", "the Judge could not decide", 0, "")])
+    write(folder / "chosen" / f"{slot}.csv", [("number", "method", "miss", "lean", "why", "days", "file"), (number, SIMPLEST, "", "", "the Judge could not decide", 0, "")])
     return Job("Forecaster", "answer", (number, SIMPLEST, today, "no"), limit)
 
 
@@ -180,11 +184,15 @@ def rows(file):
         return list(csv.DictReader(f))
 
 
+def write(file, lines):
+    with open(file, "w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerows(lines)
+
+
 def report(folder, team, off, warnings):
     """Writes down how every job went, in plain words and without any name or value out of your files. You can read it, and then decide to pass it on."""
     jobs, bad = team.record, [j for j in team.record if j.how != "done"]
-    with open(folder / "jobs.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("agent", "job", "how", "seconds", "memory", "parts"), *((j.agent, j.do, j.how, f"{j.took:.2f}", f"{j.memory:.0f}", j.parts) for j in jobs)])
+    write(folder / "jobs.csv", [("agent", "job", "how", "seconds", "memory", "parts"), *((j.agent, j.do, j.how, f"{j.took:.2f}", f"{j.memory:.0f}", j.parts) for j in jobs)])
     lines = [f"The {j.agent} could not finish a job: {j.how}{f' ({j.said})' if j.said else ''}." for j in bad] + [f"The {a} was switched off." for a in AGENTS if a.lower() in off] + warnings
     lines += [row["what"] for file in sorted((folder / "notes").glob("*.csv")) for row in rows(file)] if (folder / "notes").is_dir() else []
     lines += [f"At most {desks.AT_ONCE} agents worked at the same time, because psutil cannot be used here, and nobody else can see how much memory is left. To get it, type: conda install -c conda-forge psutil"] if desks.psutil is None else []
@@ -195,6 +203,5 @@ def report(folder, team, off, warnings):
     text = ["Report of one run. There are no names and no values out of your files in it.", "", *(dict.fromkeys(lines) or ["Every agent finished its work."]), "",
             *shapes, "Columns: " + ", ".join(f"{k} {n}" for k, n in kinds.items()), json.dumps(safety.versions())]
     (folder / "report.txt").write_text("\n".join(text) + "\n", encoding="utf-8")
-    with open(folder / "problems.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("what",), *((line,) for line in dict.fromkeys(lines))])
+    write(folder / "problems.csv", [("what",), *((line,) for line in dict.fromkeys(lines))])
     return list(dict.fromkeys(lines))

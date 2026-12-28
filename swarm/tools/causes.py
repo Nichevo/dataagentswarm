@@ -197,8 +197,8 @@ def late(run, chain):
             if not len(trips) or (trips.more.abs() < 1).mean() < SAME_TRIPS:
                 continue
             for r in trips[(trips.more >= 1) & (trips.share >= MOST)].itertuples():
-                mine = by == r.Index
-                out.append(Cause("late", plan.sheet.rows.columns[plan.place if name == "places" else 0], str(plan.sheet.rows.iloc[:, plan.place if name == "places" else 0][mine].iloc[0]), float(np.median(plan.takes[mine])),
-                                 float(np.median(plan.takes[mine]) + r.more), lean=r.share, slower={name: np.where(mine, int(r.more), 0)}))
+                mine, column = by == r.Index, plan.place if name == "places" else 0
+                takes, whose = float(np.median(plan.takes[mine])), str(plan.sheet.rows.iloc[:, column][mine].iloc[0])
+                out.append(Cause("late", plan.sheet.rows.columns[column], whose, takes, float(takes + r.more), lean=r.share, slower={name: np.where(mine, int(r.more), 0)}))
             break
     return out

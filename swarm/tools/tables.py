@@ -44,7 +44,11 @@ class Table:
     def stages(self):
         """The real dates of rows that start and end, from first to last."""
         when = self.columns("when")
-        return sorted(when, key=lambda c: (self.rows[c] - self.rows[when[0]]).mean())
+        return when if len(when) < 2 else sorted(when, key=lambda c: (self.rows[c] - self.rows[when[0]]).mean())
+
+    def promised(self, column):
+        """The real date that a planned or promised one is about: the one that comes closest to it, and never the first."""
+        return min(self.stages()[1:], key=lambda c: (self.rows[c] - self.rows[column]).abs().median())
 
 
 @dataclass(frozen=True)

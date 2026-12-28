@@ -45,9 +45,18 @@ def work(run):
                 weekly.append((what, m.items[c], OUTSIDE if what == "buy" else "", m.places[c], y, real[c, -52:-52 + WEEKS] if m.first <= BACK - 52 else None))
     run.write("plan", out)
     weeks = m.begin + pd.to_timedelta(7 * np.arange(WEEKS), unit="D")
-    run.write("plan_weeks", [(what, item, a, b, day, *x, z) for what, item, a, b, y, last in weekly
-                             for day, x, z in zip(weeks, y.T, np.full(WEEKS, np.nan) if last is None else last.cumsum())])
+    run.write("plan_weeks", each_week(weekly, weeks))
     run.write("short", runs_out(m, f, weeks))
+
+
+def each_week(lines, weeks):
+    """A row for each week of each line."""
+    if not lines:
+        return []
+    out = pd.DataFrame([x[:4] for x in lines], columns=["what", "item", "from", "to"])
+    out = out.loc[out.index.repeat(WEEKS)].assign(week=np.tile(weeks, len(lines)))
+    out[["low", "middle", "high"]] = np.concatenate([y for *_, y, _ in lines], axis=1).T
+    return out.assign(ago=np.concatenate([np.full(WEEKS, np.nan) if last is None else last.cumsum() for *_, last in lines]))
 
 
 def added_up(x):

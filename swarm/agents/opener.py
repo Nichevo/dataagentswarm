@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ..tools.cells import emptied
 from ..tools.folder import save
 from ..tools.periods import in_heading
 from ..yours import patiently
@@ -54,8 +55,9 @@ def open_one(run, name, file):
         some = patiently(open_excel if file.suffix.lower() in EXCEL else open_text, file)
         for sheet, (raw, did, lines) in some.items():
             mine = f"{name} {sheet}".strip() if len(some) > 1 else name
+            raw, empty = emptied(raw)
             save(run.folder / "text", mine, raw)
-            out.append((mine, ((len(raw), raw.shape[1], "; ".join(did), file.name + (f", sheet {sheet}" if len(some) > 1 else "")), lines), ""))
+            out.append((mine, ((len(raw), raw.shape[1], "; ".join(did + empty), file.name + (f", sheet {sheet}" if len(some) > 1 else "")), lines), ""))
             out += [(mine, None, f"In {file.name}, {what}. Is that all right?") for what in did if "left out" in what]
     except TooHard as question:
         out.append((name, None, str(question)))

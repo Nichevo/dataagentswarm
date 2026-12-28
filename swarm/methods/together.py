@@ -113,7 +113,9 @@ class Seen:
         for x, total, column, since, until, answer in self.influences:       # a promotion then, how much of it there was lately, what is near that day, and what this thing does with it
             c, on, end, next_ = column[i], t + h, t + len(x) - self.steps, until[t + h, column[i]]                                 # at the end of step t, nobody knows more than what is before `end`
             out += [x[on, c], (total[t + 1, c] - total[np.maximum(t + 1 - 13 * w, 0), c]) / np.minimum(13 * w, t + 1)]
-            out += [x[on - 1, c], np.where(on < end, x[np.minimum(on + 1, len(x) - 1), c], np.nan), np.minimum(on - since[on, c], FAR), np.where(next_ <= end, np.minimum(next_ - on, FAR), FAR), (total[on + 1, c] - total[t + 1, c]) / h, x[t, c]]
+            out += [x[on - 1, c], np.where(on < end, x[np.minimum(on + 1, len(x) - 1), c], np.nan)]
+            out += [np.minimum(on - since[on, c], FAR), np.where(next_ <= end, np.minimum(next_ - on, FAR), FAR)]
+            out += [(total[on + 1, c] - total[t + 1, c]) / h, x[t, c]]
             out += [np.where(x[on, c] > 0, answer[t + 1, i], 1), answer[t + 1, i]]
         return np.stack(np.broadcast_arrays(*out), axis=1).astype(np.float32), size
 
@@ -127,7 +129,8 @@ def answer(seen):
     y = seen.y
     influences, open_ = what_is_known(seen)
     learn_from = begun(y).where(np.repeat(open_[:len(y), None] == 1, y.shape[1], axis=1))
-    return ahead(learn_from, seen.dates, [seen.group(name) for name in list(seen.now.groups(seen.n))[:GROUPS]], influences, seen.run.each_step, RUNS if seen.run.today == seen.now.today else 1, seen.now.share).mul(open_[len(y):], axis=0)
+    groups, runs = [seen.group(name) for name in list(seen.now.groups(seen.n))[:GROUPS]], RUNS if seen.run.today == seen.now.today else 1
+    return ahead(learn_from, seen.dates, groups, influences, seen.run.each_step, runs, seen.now.share).mul(open_[len(y):], axis=0)
 
 
 def what_is_known(seen):
@@ -149,25 +152,21 @@ def ahead(y, dates, groups=(), influences=(), only_middle=False, runs=1, share=a
     """What comes next for every thing, as dates x things. y is dates x things, with NaN before a thing began. Halfway between the middle and the average of what could happen, or only the middle.
     With several runs, each one learns from other examples, and what they say is averaged. `share` lets others help, see tools/folder.py."""
     seen, out = Seen(y, dates, groups, influences), np.zeros((len(dates), y.shape[1]))
-    awake, kinds, last = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week), [MIDDLE] if only_middle else list(KINDS.values()), {}
+    awake, kinds = np.flatnonzero(seen.steps - 1 - seen.last[-1] < 52 * seen.week), [MIDDLE] if only_middle else list(KINDS.values())
     now = np.full(len(awake), seen.steps - 1)
 
-    def one_model(which):
-        run, kind = which
-        if run not in last:                                     # both kinds learn from the same examples
-            last.clear()
-            last[run] = examples(seen, len(dates), run)
-        x, came, size = last[run]
+    def one_run(run):
+        x, came, size = examples(seen, len(dates), run)
         if not len(awake) or len(x) <= 10 * MODEL["min_data_in_leaf"]:
-            return None
-        says = learn(x, came, size, {**MODEL, **kind, "seed": run}, ROUNDS)
-        return np.stack([np.maximum(says(seen.look(now, awake, np.full(len(awake), k + 1))[0]), 0) for k in range(len(dates))])
-    said = share("models", [(run, kind) for kind in kinds for run in range(runs)], one_model, y.size > HEAVY)
-    for run in range(runs):
-        mine = said[run::runs]
-        if mine[0] is not None:
-            out[:, awake] += np.mean(mine, axis=0) * seen.size(now, awake)
-    return pd.DataFrame(out / runs, dates, y.columns)
+            return np.zeros((len(dates), len(awake)))
+        kept = {}
+        models, out = [learn(x, came, size, {**MODEL, **kind, "seed": run}, ROUNDS, kept=kept) for kind in kinds], []
+        for k in range(len(dates)):
+            what = seen.look(now, awake, np.full(len(awake), k + 1))[0]
+            out.append(np.mean([np.maximum(says(what), 0) for says in models], axis=0))
+        return np.stack(out) * seen.size(now, awake)
+    out[:, awake] = np.mean(share("models", range(runs), one_run, y.size > HEAVY), axis=0)
+    return pd.DataFrame(out, dates, y.columns)
 
 
 def examples(seen, many, run):

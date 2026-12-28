@@ -83,7 +83,7 @@ class Own:
         def make():
             (raw, place), typed = self.different(file, column), self.typed(file)[column].astype(str).astype(object).reset_index(drop=True)
             raw = pd.Series(raw.str.replace(r"\.0$", "", regex=True).to_numpy(object)[place])
-            return raw if len(raw) == len(typed) and (raw == typed).mean() > READ else typed
+            return (raw if len(raw) == len(typed) and (raw == typed).mean() > READ else typed).astype("category")        # which is a lot quicker to compare
         return self.once(("name", file, column), make)
 
     # One number
@@ -117,16 +117,21 @@ class Own:
     def real(self, number, by="", group=""):
         """What happened, in total for each date."""
         file, column, when, things = self.about(number)
-        use, day = self.among(file, things, by, group, {c: self.name(file, c) for c in things}), self.day(file, when)
-        value = self.value(file, column) if column else pd.Series(1., day.index)
-        known = (day <= self.today).to_numpy() & value.notna().to_numpy()
-        return value[known & use].groupby(day[known & use]).sum().reindex(pd.Index(day[known].unique()).sort_values(), fill_value=0)
+
+        def make():
+            day = self.day(file, when)
+            value = self.value(file, column) if column else pd.Series(1., day.index)
+            place, dates = pd.factorize(day.where((day <= self.today).to_numpy() & value.notna().to_numpy()), sort=True)
+            return place, dates, value.to_numpy(float)
+        place, dates, value = self.once(("days", number), make)
+        use = self.among(file, things, by, group, {c: self.name(file, c) for c in things}) & (place >= 0)
+        return pd.Series(np.bincount(place[use], value[use], len(dates)), pd.DatetimeIndex(dates))
 
     def wide(self, number):
         """What happened to each thing, as dates x things."""
         def make():
             file, column, when, things = self.about(number)
-            first, *more = [self.name(file, k) for k in things] or [pd.Series("all", self.day(file, when).index)]
+            first, *more = [self.name(file, k).astype(object) for k in things] or [pd.Series("all", self.day(file, when).index)]
             names = first.str.cat(more, sep=", ") if more else first
             table = pd.DataFrame(dict(day=self.day(file, when), name=names, v=self.value(file, column) if column else 1.))
             return table[table.day <= self.today].groupby(["day", "name"]).v.sum().unstack()
