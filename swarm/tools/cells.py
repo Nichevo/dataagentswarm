@@ -10,6 +10,7 @@ from .periods import in_heading, like_periods, read_periods
 UNITS = r"(?i)\s*\b(pcs?|pces?|ea|each|units?|cs|cases?|ctns?|cartons?|pallets?|kgs?|lbs?|tonnes?|m3|cbm|eur|usd|gbp|aud|nzd|cad)\.?$"          # after a number
 EXCEL = pd.Timestamp("1899-12-30")                              # Excel counts days from here
 SIGNS = r"[,%$€£¥\s]"                                           # found in and around numbers
+THOUSANDS = r"(?<=\d)['’`](?=\d{3}(?!\d))"                      # 1'234'567, as in Switzerland
 NUMBER = r"\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d{1,3})?\s*"
 BEGINS = "0123456789.,%$€£¥(+-"                                 # what a number can begin with. A look at one letter is a lot quicker than all of the rest
 UNUSUAL = re.compile(r"[^\d.|-]|\d-")                           # anything but figures, dots and a minus in front, in values with | between them
@@ -98,10 +99,10 @@ def to_numbers(text):
 
 
 def read_numbers(text):
-    """The numbers in a column of text. (5) and 5- are minus 5, and 25 PCS is 25. A comma is a decimal sign if it cannot be anything else, as in 3,5 or 4.250,00."""
+    """The numbers in a column of text. (5) and 5- are minus 5, 25 PCS is 25, and 1'234 is 1234. A comma is a decimal sign if it cannot be anything else, as in 3,5 or 4.250,00."""
     if not UNUSUAL.search("|".join(text)):
         return to_numbers(text.str.replace(".", "", regex=False) if dots_between_thousands(text) else text)
-    clean = text.str.replace(r"^\((.*)\)$", r"-\1", regex=True).str.replace(r"^(.*\d)-$", r"-\1", regex=True)
+    clean = text.str.replace(r"^\((.*)\)$", r"-\1", regex=True).str.replace(r"^(.*\d)-$", r"-\1", regex=True).str.replace(THOUSANDS, "", regex=True)
     behind = clean.str.extract(UNITS)[0].dropna()
     if len(behind) >= .5 * len(clean) and behind.str.lower().nunique() == 1:                    # 25 PCS next to 3 KG are no numbers that can be added up
         clean = clean.str.replace(UNITS, "", regex=True)

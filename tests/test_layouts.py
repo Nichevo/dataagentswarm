@@ -141,6 +141,7 @@ def layouts(f):
     yield "sales, stock and forecast next to each other", dict(all=s.merge(st, on=["when", "store", "item"]).assign(forecast=lambda x: (x.units * 1.1).round())), 1
 
     yield "4,250.00 and -", dict(sales=s.assign(units=(s.units * 100).map("{:,.2f}".format).replace("0.00", "-"))), 100
+    yield "4'250.00", dict(sales=s.assign(units=(s.units * 100).map("{:,.2f}".format).str.replace(",", "'"))), 100
     yield "4.250,00 and semicolons", {"items": f["items"].to_csv(index=False, sep=";"), "sales": s.assign(units=(s.units * 100).map(german)).to_csv(index=False, sep=";")}, 100
     x = wide(s.assign(units=s.units * 100), lambda d: f"{d:%m.%Y}")
     yield "4.250,00 and months as headings", dict(sales=x.assign(**{c: x[c].map(german) for c in x if c not in ("store", "item")}).to_csv(index=False, sep=";")), 100

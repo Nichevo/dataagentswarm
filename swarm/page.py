@@ -9,7 +9,7 @@ from html import escape
 import numpy as np
 import pandas as pd
 
-from . import reading, supply
+from . import looking_back, reading, supply
 from .look import DASHBOARD_SCRIPT, DASHBOARD_STYLE, SCRIPT, STYLE
 from .tools.dates import in_weeks
 from .tools.words import amount, date, days, named, percent, period, place, start
@@ -247,8 +247,8 @@ class Page:
             (f"<p>Another checker did the same for the {len(boards)} numbers on the dashboard: in total, and for some names of each kind.</p>" if boards and not self.nobody else "")
         supplied = self.part(supply.trust, self.run)
         checked = f"How all of this was checked: {len(claims) - len(wrong)} claims agree with your files, {len(wrong)} {'line was' if len(wrong) == 1 else 'lines were'} changed or left out"
-        forecasts, problems = self.part(self.forecasts), self.problems()
-        return [("How far off the forecasts usually are", forecasts), ("How sure the map and the plan are", supplied), (f"What the swarm believes, and how sure it is ({many} lines)", beliefs), (checked, check if len(claims) and not self.unchecked else ""),
+        forecasts, problems, back = self.part(self.forecasts), self.problems(), self.part(looking_back.short, self.run)
+        return [(f"Did it come true? {back}" if back else "Did it come true?", self.part(looking_back.page, self.run, table)), ("How far off the forecasts usually are", forecasts), ("How sure the map and the plan are", supplied), (f"What the swarm believes, and how sure it is ({many} lines)", beliefs), (checked, check if len(claims) and not self.unchecked else ""),
                 (f"What went wrong in this run ({len(problems)})", "".join(f"<p>{escape(p)}</p>" for p in problems))]
 
     def dashboard(self, title, lines, whole="", above="", do=""):

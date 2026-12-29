@@ -7,6 +7,7 @@ sentence, and so on. Twelve of the fifteen once went wrong, most of them without
 """
 import argparse
 import csv
+import gzip
 import sys
 import tempfile
 import zipfile
@@ -91,12 +92,18 @@ def reading(seed):
         out.append(("and the page says that they were left out", run.read("arranged").did.str.contains("left out").any(), ""))
 
         def packed(where):
-            with zipfile.ZipFile(where / "more sales.zip", "w") as z:
-                z.writestr("more.csv", "a,b\n1,2\n")
+            with zipfile.ZipFile(where / "export of Monday.zip", "w", zipfile.ZIP_DEFLATED) as z:
+                for name in ("stock", "deliveries"):
+                    z.write(where / f"{name}.csv", f"out/{name}.csv")
+                    (where / f"{name}.csv").unlink()
+            (where / "sales.csv.gz").write_bytes(gzip.compress((where / "sales.csv").read_bytes()))
+            (where / "sales.csv").unlink()
+            (where / "broken.zip").write_bytes(b"PK\x03\x04 and then nothing that makes sense")
             (where / "notes.pdf").write_bytes(b"%PDF")
         run = read("packed", shops, packed)
-        asked = list(run.questions().question)
-        out.append(("a zip file is not passed over without a word, and a text for people is", any("more sales.zip" in q for q in asked) and not any("notes.pdf" in q for q in asked), ""))
+        asked, inside = list(run.questions().question), {"sales", "stock", "deliveries"} <= set(run.names()) and np.isclose(units(run), sales.units.sum())
+        out.append(("what is in a zip or gz file is read, one that does not open gets a question, and a text for people does not", inside and any("broken.zip" in q for q in asked) and not any("notes.pdf" in q for q in asked),
+                    ", ".join(run.names())))
 
         many = rng.integers(2, 6, len(sales))                   # pallets: a few lines of the same size for each week, store and item, on some day of that week, without a number of their own
         lines = sales.loc[sales.index.repeat(many)].reset_index(drop=True)

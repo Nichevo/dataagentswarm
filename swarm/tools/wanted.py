@@ -2,6 +2,8 @@
 import numpy as np
 import pandas as pd
 
+from .layouts import figure
+
 NOTHING = .02                                   # a level has run out below 2% of its average
 AROUND = 9                                      # steps, or weeks if there is a number for every day
 
@@ -10,6 +12,20 @@ def things_as(number, things, like):
     """The name that each thing of a number has in another table, by the columns that both have. `like` says which column of the number goes with each column of the other one."""
     names = [things.get_level_values(number.things.index(c)) for c in like]
     return None if not names else names[0] if len(names) == 1 else pd.MultiIndex.from_arrays(names)
+
+
+def about_the_same(run, n):
+    """The amounts with a forecast that are about the same things as a stock. If there are several, only the one that is called sales."""
+    family = lambda n: sorted(run.family(n.table, c) for c in n.things)
+    uses = [m for m in run.numbers("amount") if not m.events and family(m) == family(n) and run.forecast(str(m)) is not None]
+    return uses if len(uses) == 1 else [m for m in uses if (figure(m.column) or figure(m.table)) == "sales"]
+
+
+def added_up(run, n, x, like):
+    """A table of dates x things of the number `n`, or one row of it, added up for the kinds of things in `like`."""
+    at = [next(k for k, c in enumerate(n.things) if run.family(n.table, c) == f) for f in like]
+    names = [x.axes[-1].get_level_values(k).astype(str).rename(f) for k, f in zip(at, like)]
+    return x.T.groupby(names[0] if len(names) == 1 else names).sum().T
 
 
 def nothing_left(run, n, y):

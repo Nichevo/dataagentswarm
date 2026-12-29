@@ -15,7 +15,7 @@ import pandas as pd
 from ..tools.cells import as_text
 from ..tools.days import LAST, NAMED, SHORT, order_of, put_together, take_apart, with_year
 from ..tools.folder import load, save
-from ..tools.periods import in_heading
+from ..tools.periods import fiscal, in_heading, year_begins
 from ..tools.words import a_list, date
 
 MOST = .8                                       # share of the different values that must be dates. What else is in there becomes an empty cell
@@ -108,7 +108,29 @@ def work(run):
         why = f"as in the other {'columns' if len(mine) else 'files'}" if len(mine) or len(every) else "because nothing in your files says otherwise"
         if found:
             rows += [(name, *row) for row in rewrite(run, name, {c: o if sure else order for c, (o, sure) in found.items()}, {c for c, (_, sure) in found.items() if not sure}, why, clock, usual)]
+        rows += [(name, *row) for row in financial_years(run, name, run.about("year begins"))]
     run.write("dates", rows)
+
+
+def financial_years(run, name, setting):
+    """Writes periods such as FY2026 P03 as the day on which they begin, and says which day that is. The month in which the year begins comes from the setting `year begins`."""
+    raw, said, begins = load(run.folder / "text", name)[0], [], year_begins(setting) or (1, 0)
+    for c in raw:
+        text = pd.Series(as_text(raw[c].cat.categories), dtype=object)
+        days = fiscal(text[text != ""], begins) if text.str.contains(r"\d", regex=True).any() else None
+        if days is None or days.isna().all():
+            continue
+        new = days.reindex(text.index).map(lambda d: f"{d:%Y-%m-%d}" if pd.notna(d) else "")
+        texts, place = np.unique(new.to_numpy(str), return_inverse=True)
+        raw[c] = pd.Categorical.from_codes(np.append(place, -1)[raw[c].cat.codes], texts.astype(object))
+        first = days.dropna().index[0]
+        said.append((c, f"in “{c}”, “{text[first]}” is the period that begins on {date(days[first])}"))
+        if not setting.strip():
+            run.ask("Date reader", f"{name}.{c}", f"In {name}, “{text[first]}” was read as the period that begins on {date(days[first])}. If your year begins in another month, can you write that in settings.csv, "
+                                                  "behind “year begins”? For example: FY2026 = July 2025.")
+    if said:
+        save(run.folder / "text", name, raw)
+    return said
 
 
 def columns(raw, clock, usual, only=None):

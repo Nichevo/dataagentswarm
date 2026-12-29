@@ -86,6 +86,8 @@ HOLDS = {
     "short": "item place chance# soon# week@ pieces# stock# coming#",
     # Stock watcher
     "runs_out": "number thing item place chance# day@ stock# coming# pieces# why",
+    # Excess finder. `sells` is what should be sold in the weeks that the forecast covers, `high` what it is at most, and `left` how many pieces are still there after those weeks even then
+    "too_much": "number thing by item place kind taken stock# coming# sells# high# weeks# left# chance# last@ why",
     # Splitter
     "splits": "how cost# saves# missed_in_a_day# missed_slowly#",
     "split_links": "how item from to share# by pieces#",
@@ -107,6 +109,10 @@ HOLDS = {
     # Tracker, Slicer
     "changes": "what number by group was now size# since@ why",
     "slices": "number by group last# next# year_ago# share# miss# one_by_one# lean# below# above# low# high# tells",
+    # Scorekeeper. What this run says about every date to come is in the folder `told`. `came_true` holds what earlier runs said next to what came, over the days that are known by now:
+    # a forecast as a total, with how far off it was thing by thing and how far the simplest rule was, and the things on a list that it was right about, out of how many
+    "told": "number file",
+    "came_true": "kind day@ number days# whole said# real# low# high# off# simple# right# of# all#",
     # Prober
     "could": "number other none# planned# most# since@",
     # Dashboard maker, Dashboard checker. The numbers themselves are in the folder `board`

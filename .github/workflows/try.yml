@@ -56,6 +56,12 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: brains tests/test_everyday.py
+      - name: Too much stock, and what came of earlier runs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: |
+          brains tests/test_excess.py --seeds 1021 --businesses shops "help desk" --processes 2
+          brains tests/test_looking_back.py
       - name: Files that are open in Excel
         if: ${{ !cancelled() }}
         timeout-minutes: 10

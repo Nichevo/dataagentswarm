@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 from ..tools.dates import DAY, ends
-from ..tools.layouts import figure
 from ..tools.network import index_of
+from ..tools.wanted import about_the_same
 from ..tools.words import a_list, percent
 
 EMPTY, SOON = .02, 28                           # a stock has run out below this share of its average, and how many days ahead are looked at
@@ -97,8 +97,7 @@ def came_true(run, n):
 def sold_out(run, n, now):
     """The same for a stock that is only known for today: when will more be sold than there is? {thing: day}"""
     family = lambda n: [run.family(n.table, c) for c in n.things]
-    uses = [m for m in run.numbers("amount") if not m.events and sorted(family(m)) == sorted(family(n)) and run.forecast(str(m)) is not None]
-    uses = uses if len(uses) == 1 else [m for m in uses if (figure(m.column) or figure(m.table)) == "sales"]
+    uses = about_the_same(run, n)
     if len(uses) != 1:
         if uses:
             run.ask("Stock watcher", n.table, f"What is taken from {n.table}? It could be {a_list(map(str, uses))}. Until you say so, nobody looks at when it runs out.")

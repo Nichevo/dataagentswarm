@@ -14,13 +14,14 @@ from .desks import Job, Team
 
 BEFORE = [["Opener"], ["Date reader"], ["Arranger"], ["Linker"], ["Reader"], ["Guard"], ["Listener"], ["List checker"], ["Join checker"], ["Mapper", "Rule learner"],
           ["Connector", "Timer", "Successor", "Map checker", "Shipper", "Rehearser"], ["Counter", "Examiner"]]
-AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker"], ["Story checker", "Dashboard checker"]]
+AFTER = [["Slicer", "Tracker", "Prober", "Measurer", "Planner"], ["Splitter", "Memory", "Stock watcher", "Excess finder", "Comparer"], ["Adviser", "Storyteller", "Dashboard maker", "Scorekeeper"], ["Story checker", "Dashboard checker"]]
 AGENTS = [a for some in BEFORE for a in some] + ["Judge", "Forecaster", "Adjuster"] + [a for some in AFTER for a in some]
 EACH_STEP = "every single number"               # as in tools/folder.py. The Runner uses none of the shared tools
 TURNS = 40                                      # of the Judge for one number, at most
 SIMPLEST = "recent average"                     # the method for when nothing else works
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 SETTINGS = {"days ahead": "84", "time limit in minutes": "60", "agents at once": "", "copy to": "", "switched off": "", "not allowed": "", "what counts": "the total of four weeks",
-            "dates": "day first", "pages": "separate"}
+            "dates": "day first", "pages": "separate", "year begins": ""}
 
 
 def number(text, otherwise):
@@ -80,7 +81,7 @@ def run(files, keep, now=None, tell=print, at_once=None):
 def checked(set_, said):
     """A setting that cannot be right is not used, and the page says so."""
     fine = {"days ahead": lambda v: number(v, 0) >= 1, "time limit in minutes": lambda v: number(v, 0) > 0, "agents at once": lambda v: not v or number(v, -1) >= 0,
-            "what counts": lambda v: v.lower() in (SETTINGS["what counts"], EACH_STEP), "dates": lambda v: v.lower() in ("day first", "month first")}
+            "what counts": lambda v: v.lower() in (SETTINGS["what counts"], EACH_STEP), "dates": lambda v: v.lower() in ("day first", "month first"), "year begins": lambda v: not v.strip() or any(month in v.lower() for month in MONTHS)}
     for name, ok in fine.items():
         if not ok(set_[name]):
             said.append(f"In settings.csv, “{name}” says something that cannot be used, so this run took the usual one{f': {SETTINGS[name]}' if SETTINGS[name] else ''}.")
@@ -99,7 +100,7 @@ def begin(files, keep, now, set_, said):
         folder = keep / "runs" / f"{now:%Y-%m-%d}-{again}"
     folder.mkdir(parents=True)
     write(folder / "about.csv", [("name", "value"), ("files", files), ("keep", keep), ("clock", f"{now:%Y-%m-%d %H:%M}"), ("days ahead", int(number(set_["days ahead"], 84))),
-                                 *((name, set_[name]) for name in ("not allowed", "what counts", "copy to", "pages", "dates"))])
+                                 *((name, set_[name]) for name in ("not allowed", "what counts", "copy to", "pages", "dates", "year begins"))])
     for mine, theirs in (("memory.csv", "beliefs.csv"), ("removed.csv", "removed.csv"), ("questions.csv", "answers.csv")):         # with whatever a person changed in them
         if lines := yours.take(keep, mine, said):
             yours.save(folder / theirs, mine, lines)
