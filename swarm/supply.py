@@ -14,7 +14,7 @@ NETWORK_SCRIPT, BUY_SCRIPT, SUPPLY_STYLE = (Path(__file__).with_name(name).read_
 ROLES = ["supplier", "plant", "warehouse", "store"]
 WEEKS, LINES = 26, 3000                         # weeks in the plan, and purchases on the page at most. All of them are in plan_weeks.csv
 UNNAMED = {"(here)": "Here", "(the plant)": "The plant", "(outside)": "Elsewhere"}
-FEW, SHOULD = 4, .5                             # lines of advice in sight, and how likely something has to be before it is said to happen
+FEW, SHOULD, MUCH = 4, .5, 3                    # lines of advice in sight, how likely something has to be before it is said to happen, and the lines about too much stock
 
 
 def advice(run):
@@ -26,6 +26,9 @@ def first(run, fold):
     lines, soon = [fold(*x) for x in advice(run)], run.read("runs_out")
     more, many = len(lines) - FEW, int((~(soon.chance < SHOULD)).sum())
     all_ = f"<p>{many} things should run out within 4 weeks. The first lines are about those that matter most, and all of them are on the dashboard and in runs_out.csv.</p>" if many > FEW and lines else ""
+    much = run.read("too_much")
+    all_ += f"<p>{len(much)} things have more stock than should be sold in {run.ahead / 7:.0f} weeks: {much.left.sum():,.0f} pieces too many together. The lines here are about the largest, and all of them are in too_much.csv.</p>" \
+        if len(much) > MUCH and lines else ""
     return all_ + "".join(lines[:FEW]) + (f"<details><summary>{more} more</summary><div class=more>{''.join(lines[FEW:])}</div></details>" if more > 1 else "".join(lines[FEW:])) if lines else ""
 
 

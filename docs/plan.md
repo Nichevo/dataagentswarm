@@ -12,7 +12,7 @@ This page is the short version. The reasons, the full results and the longer lis
 
 There are two swarms, with plain files between them. The analysis swarm never writes for people, and the story swarm never changes a number. So you can change how the page looks without running the analysis again, and the same results can feed a short page for one reader and a longer one for another.
 
-The boxes show most of the 36 agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
+The boxes show most of the 38 agents of version 1. What each of them does is under [Small agents, tied together](#small-agents-tied-together).
 
 ## What the brains say to each other
 
@@ -692,7 +692,7 @@ Some code is needed by many agents, such as reading a table or working out a sco
 - **Every change is tested before it is used.** The tools first have to get a small made-up business right. If they don’t, the swarm keeps using the last version that did.
 - **The Story checker does its own sums** from your files, so a shared mistake is caught instead of confirmed.
 
-**Does it hold?** In version 1, I let each of the 36 agents stop with an error, crash, hang or be switched off, and broke more than 200 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
+**Does it hold?** In version 1, I let each of the 38 agents stop with an error, crash, hang or be switched off, and broke more than 200 shared functions one at a time. Every run ended with a page. Either the page said what went wrong, or it was as good as without the fault.
 
 ### Few libraries, and a way around each one
 
@@ -715,7 +715,7 @@ Python programs lean on libraries that other people wrote. One can be missing on
 
 Version 1 is built. It was tested on made-up businesses and on public files with real sales. The parts for version 2 exist, but they still have to be put together in the same way.
 
-1. **Version 1: see clearly.** The 36 small agents, on your own PC, for a folder of your own CSV and Excel files, as your systems export them. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. If they hold the plan of your planning system, it learns how that system works, and shows only the lines that it would plan differently. A file that is too hard gives a question, and the run goes on.
+1. **Version 1: see clearly.** The 38 small agents, on your own PC, for a folder of your own CSV and Excel files, as your systems export them. You set it up once with [conda](https://conda-forge.org/download), which takes two commands. It links the files, forecasts, remembers, shows what changed, and puts it on a few pages that begin with what to do first. If your files are about a supply chain, it also draws the network and works out what to buy and make. If they hold the plan of your planning system, it learns how that system works, and shows only the lines that it would plan differently. A file that is too hard gives a question, and the run goes on.
 2. **Version 2: decide.** You add goals and limits. It weighs what to order, make, ship and hold against them, and says what lead time to plan with. This also brings “what if”, a second look at all advice, a plan for five years ahead, proposals for the plan, shelf life, and methods that evolve. The parts for this exist, and were tested on made-up companies or on public sales files.
 3. **Version 3: more PCs.** Only if one is ever not enough.
 

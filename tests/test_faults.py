@@ -90,7 +90,7 @@ def main():
     begin = dict(Judge="begin", Forecaster="answer", Adjuster="adjust")
     if args.tools is None:
         jobs = [(fault, f"swarm/agents/{a.lower().replace(' ', '_')}.py", a if fault == "switched off" else begin.get(a, "work")) for a in args.agents for fault in args.faults]
-        jobs += [("an error", "swarm/page.py", "work"), ("an error", "swarm/pages.py", "work"), *(("an error", "swarm/supply.py", name) for name in ("first", "network", "network_body", "to_buy", "buy_body", "trust")), *(("an error", "swarm/reading.py", name) for name in ("files", "short", "page")), *(("an error", "swarm/theirs.py", name) for name in ("found", "data", "body", "short")), ("an error", "swarm/agents/judge.py", "judge"), ("an error", "swarm/agents/forecaster.py", "offer")] if args.agents == AGENTS else []
+        jobs += [("an error", "swarm/page.py", "work"), ("an error", "swarm/pages.py", "work"), *(("an error", "swarm/supply.py", name) for name in ("first", "network", "network_body", "to_buy", "buy_body", "trust")), *(("an error", "swarm/reading.py", name) for name in ("files", "short", "page")), *(("an error", "swarm/looking_back.py", name) for name in ("short", "page")), *(("an error", "swarm/theirs.py", name) for name in ("found", "data", "body", "short")), ("an error", "swarm/agents/judge.py", "judge"), ("an error", "swarm/agents/forecaster.py", "offer")] if args.agents == AGENTS else []
     else:
         jobs = [(what, str(f.relative_to(HERE)), n.name) for f in SHARED for n in ast.parse(f.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef) and (not args.tools or n.name in args.tools) and (not args.files or f.stem in args.files)
                 for what in ("broken, with an earlier version", "broken, and there is none")]

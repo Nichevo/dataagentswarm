@@ -63,6 +63,13 @@ def cases(f):
     yield "the first of each month, 01/06/2026", lists | dict(sales=m.assign(when=write(m.when, dmy))), {("sales", "when"): m.when}, None
     yield "the first of each month, 06/01/2026", lists | dict(sales=m.assign(when=write(m.when, "%m/%d/%Y"))), {("sales", "when"): m.when}, None
 
+    # Periods of a financial year. If it begins in July, the one that is called 2026 began in July 2025, and a setting says so
+    july = lambda d: (d.year + (d.month >= 7), (d.month - 7) % 12 + 1)
+    for name, way, begins in (("FY2026 P03", lambda d: f"FY{d.year} P{d.month:02d}", ""), ("P3 FY26", lambda d: f"P{d.month} FY{d:%y}", ""),
+                              ("FY2026 P03 in a year from July, with the setting July", lambda d: "FY{} P{:02d}".format(*july(d)), "July"),
+                              ("FY2025/26-P03 in a year from July, with the setting FY2026 = July 2025", lambda d: "FY{}/{:02d}-P{:02d}".format(july(d)[0] - 1, july(d)[0] % 100, july(d)[1]), "FY2026 = July 2025")):
+        yield name, lists | dict(sales=m.assign(when=write(m.when, way))), {("sales", "when"): m.when}, None, begins
+
     # More than one way in a column
     turn = np.arange(len(s)) % 10
     yield "nine of ten 05/01/2026, the others 2026-01-05", x | dict(sales=s.assign(when=write(s.when, dmy).where(turn > 0, write(s.when, "%Y-%m-%d")))), right, None
@@ -119,11 +126,13 @@ def cases(f):
 
 def one(job):
     seed, k = job
-    name, files, right, clock = list(cases(as_known(business("shops", seed)[0])))[k]
+    name, files, right, clock, *begins = list(cases(as_known(business("shops", seed)[0])))[k]
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         try:
-            run = work(start(put(files, folder / "files"), folder / "keep", clock=clock or "2026-06-29 08:00"), *READING, "guard")
+            run = start(put(files, folder / "files"), folder / "keep", clock=clock or "2026-06-29 08:00")
+            run.note("year begins", "".join(begins))
+            run = work(run, *READING, "guard")
         except Exception as error:
             return name, [repr(error)[:300]], []
         wrong = []

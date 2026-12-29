@@ -7,10 +7,12 @@ import platform
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
-ONLY_NOW = ("text", "rows", "tried", "board")        # what is only needed during a run. The last run keeps it, so that you can look
+ONLY_NOW = ("text", "rows", "tried", "board", "unpacked")        # what is only needed during a run. The last run keeps it, so that you can look
+LOOK_BACK = 35                                      # days. What a run said is kept this long after the last date in it, so that a later run can put it next to what came
 
 
 class NotApart(Exception):
@@ -55,14 +57,21 @@ def good_tools(keep):
 
 
 def tidy(keep):
-    """Older runs only keep what was found, and not the tables that it was worked out from. The newest run keeps all of it, and so does the last one with older files, to compare with."""
+    """Older runs only keep what was found, and not the tables that it was worked out from. The newest run keeps all of it, and so does the last one with older files, to compare with.
+    What a run said about the dates to come stays until those dates have passed."""
     runs = newest(keep)
     last = [noted(f, "today") for f in runs]
     stay = runs[:1] + [f for f, day in zip(runs, last) if day and day < last[0]][:1]
-    for folder in runs:
+    for folder, day in zip(runs, last):
         for name in ONLY_NOW:
             if folder not in stay:
                 shutil.rmtree(folder / name, ignore_errors=True)
+        if not day or not last[0] or days_between(day, last[0]) > float(noted(folder, "days ahead") or 84) + LOOK_BACK:
+            shutil.rmtree(folder / "told", ignore_errors=True)
+
+
+def days_between(a, b):
+    return (datetime.strptime(b[:10], "%Y-%m-%d") - datetime.strptime(a[:10], "%Y-%m-%d")).days
 
 
 def newest(keep):

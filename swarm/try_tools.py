@@ -4,13 +4,14 @@ Every answer below is known, because the files are made here. Exit code 0 means 
 """
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
-from .tools import cells, codes, costs, dates, lasting, layouts, nests, packed, playing, scores, season, sums, trips, understand, wanted, words
+from .tools import cells, codes, costs, dates, lasting, layouts, nests, packed, periods, playing, scores, season, sums, trips, understand, unpacked, wanted, words
 from .tools.days import with_year
 from .tools.folder import Cut
 from .tools.network import Map
@@ -177,6 +178,15 @@ def check():
                  values=packed.squeeze(np.arange(6, dtype=np.float32).reshape(3, 2)), things=3, miss={"": {"everything": .1}, "family": {"x": .2, "y": .3}, "item": {"A": .4, "B": .5, "C": .6}}, reach={"family": {"x": [.1, .2]}}, out={"1": "2026-01-01"})
     x = packed.part(board, "family", "x")
     yield "the numbers of one family", same(packed.opened(x)[0], [[0, 1], [2, 3]]) and x["ways"] == [way | dict(names=["A", "B"])] and x["miss"][""] == {"x": .2} and x["miss"]["item"] == {"A": .4, "B": .5} and x["reach"] == {"": {"x": [.1, .2]}} and x["out"] == {"1": "2026-01-01"}
+    yield "numbers as 1'234", same(cells.read_numbers(pd.Series(["1'234.50", "12"])), [1234.5, 12])
+    july = periods.fiscal(pd.Series(["FY2026 P03", "FY2026 P04"]), periods.year_begins("FY2026 = July 2025"))
+    yield "periods of a financial year", list(july) == list(pd.to_datetime(["2025-09-01", "2025-10-01"])) and periods.year_begins("") == (1, 0) and periods.year_begins("soon") is None
+    with tempfile.TemporaryDirectory() as folder:
+        with zipfile.ZipFile(Path(folder) / "week.zip", "w") as packed_:
+            packed_.writestr("in/sales.csv", "a,b\n1,2\n")
+            packed_.writestr("../notes.exe", "x")
+        out = unpacked.unpack(Path(folder) / "week.zip", Path(folder) / "out", {".csv"})
+        yield "what is in a zip file", [f.name for f in out] == ["sales.csv"] and out[0].read_text() == "a,b\n1,2\n" and unpacked.unpack(Path(folder) / "out" / "week.zip" / "sales.csv", Path(folder) / "again", {".csv"}) is None
     yield "words", words.change(.094) == "about 9% higher" and words.named("stock.on_hand") == "stock (on hand)" and words.amount(1234.5) == "1,234" and words.period(7) == "in 4 weeks" and words.days(1) == "1 day" and words.date(DAYS[0]) == "1 Jan 2024"
     yield "names", words.place("store|item", "S1, A") == "item A in store S1" and words.kinds(("store", "item")) == "pairs of store and item" and words.a_list("abcde") == "a, b, c and 2 more" and words.percent(.123) == "12%"
 

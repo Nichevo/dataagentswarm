@@ -89,6 +89,37 @@ def read_periods(text):
     return None
 
 
+def year_begins(setting):
+    """When the year that is called 2026 begins, as (month, years later than 2026), from a setting such as “July” or “FY2026 = July 2025”. A year that begins in July or later is named
+    after the year in which it ends, unless the setting says otherwise. None if the setting says nothing that can be used."""
+    found = re.search(rf"(?:(\d{{4}}|\d\d)\D+?)??{NAME}\D*((?:19|20)\d\d)?\s*$", setting.strip(), re.I)
+    if not setting.strip():
+        return 1, 0
+    if not found:
+        return None
+    called, month, year = found[1], MONTHS.index(found[2][:3].lower()) + 1, found[3]
+    if called and year:
+        return month, int(year) - int(called if len(called) == 4 else "20" + called)
+    return month, -1 if month >= 7 else 0
+
+
+def fiscal(text, begins):
+    """The first day of periods of a financial year, such as FY2026 P03, P3 FY26 or FY2025/26 Q2, or None if the values are something else. With 13 periods in a year, each has four weeks."""
+    text, word, sign = text.astype(str).str.strip(), r"(p|per|period|m|month|q|qtr|quarter|w|wk|week)\.?", r"[ ._/,-]*"
+    year = rf"(?:fy|f\.y\.|fiscal year|financial year){sign}(?:(?:19|20)?\d\d{sign})??((?:19|20)\d\d|\d\d)"
+    parts = text.str.extract(rf"^{year}{sign}{word}{sign}(\d{{1,2}})$", flags=re.I)
+    if parts[0].isna().all():
+        parts = text.str.extract(rf"^{word}{sign}(\d{{1,2}}){sign}{year}$", flags=re.I)[[2, 0, 1]].set_axis([0, 1, 2], axis=1)
+    if not len(text) or parts[0].notna().mean() < MOST:
+        return None
+    kind, number = parts[1].dropna().str[:1].str.lower().iloc[0], parts[2].astype(float)
+    start = pd.to_datetime((parts[0].where(parts[0].str.len() == 4, "20" + parts[0]).astype(float) + begins[1]).fillna(0).astype(int).astype(str) + f"-{begins[0]:02d}-01", errors="coerce")
+    if kind == "w" or kind in "pm" and number.max() == 13:
+        return (start + pd.to_timedelta((7 if kind == "w" else 28) * (number - 1), unit="D")).where(number.between(1, 53 if kind == "w" else 13))
+    months = ((3 if kind == "q" else 1) * (number - 1)).where(number.between(1, 4 if kind == "q" else 12))
+    return pd.Series([s + pd.DateOffset(months=int(m)) if pd.notna(m) and pd.notna(s) else pd.NaT for s, m in zip(start, months)], text.index)
+
+
 def in_heading(heading):
     """The date in a heading, and what else it says. The longest one counts."""
     found = max(IN_HEADING.finditer(str(heading)), key=lambda m: len(m[0]), default=None)

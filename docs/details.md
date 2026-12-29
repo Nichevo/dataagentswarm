@@ -99,10 +99,12 @@ This is part of what they worked out about the library, with the real names put 
 ### What else the tests showed
 
 - **They know how good they are.** For all 280 forecasts together, the brains expected to miss by 10.9%. They really missed by 9.9%. A simple average missed by 17.7%.
-- **The layout does not matter.** The same shops were written in 67 ways, such as months across the top, a pivot table, a file for each year, orders in two files, a “-” for every zero, other date styles and Excel. On four new sets of shops all 67 were read right.
-- **Dates can be written in nearly any way.** The same files were written with 96 kinds of dates, and all of them are read right. Nobody can tell what 05/01/2026 is by itself. But if one date in the column is 25/01/2026, the day comes first. If the column does not show it, the other columns of the file do, or else the other files. If nothing does, the day comes first, because most people write it like that. You can change that in the settings.
+- **The layout does not matter.** The same shops were written in 68 ways, such as months across the top, a pivot table, a file for each year, orders in two files, a “-” for every zero, other date styles and Excel. On four new sets of shops all 68 were read right.
+- **Dates can be written in nearly any way.** The same files were written with 100 kinds of dates, and all of them are read right. Nobody can tell what 05/01/2026 is by itself. But if one date in the column is 25/01/2026, the day comes first. If the column does not show it, the other columns of the file do, or else the other files. If nothing does, the day comes first, because most people write it like that. You can change that in the settings.
 - **A small mistake stays small.** One date in 2027 between 15,600 lines of sales was enough for the first version to take all of them for a plan. Now 122 such mistakes, one at a time, change nothing but their own line. What is surely wrong is put right, and the page says so. What may be right, such as a very large number, counts as empty until you say that it is right.
 - **Everyday use does not trip it up.** A name may have a comma or a dot in it, a copy of a file may still be in the folder, a file may be missing one week, and an answer may be a whole sentence. Fifteen such things were tried. Twelve of them went wrong before, most of them without a word on the page, and now none does.
+- **Too much stock is not “more than twelve weeks of sales”.** That rule was right for 68% of its lines in four sets of made-up shops, and 38 of the wrong ones were things bought in before their season. The Excess finder asks what is still there after the weeks that the forecast covers, even if sales come out at the high end. 99% of its 110 lines were right, and it had 89 of the 96 things that had gone wrong. It tries its own list on earlier days first, and says nothing if that list was mostly wrong.
+- **It marks its own work.** Every run keeps what it told you, and a later run puts that next to what came: the total, thing by thing, next to the simplest rule, whether the range held, and what became of the lists of what runs out and what is too much. On a made-up chain of shops with runs on five days, every such line agreed with sums from files that the swarm never got. It is not kind to itself: in one set of shops, 10 of the 15 things that it said would run out did, and 8 more ran out without a warning.
 - **A file can be missing.** With any one file taken away, 96% of the answers stayed exactly the same and no false connection appeared.
 - **They notice what no file explains.** With the file about promotions, weather or holidays taken away, 300 of their 332 strongest surprises were still at the right time. By luck it would be 1 in 5.
 - **They find groups by themselves.** The list of product families was taken away in ten made-up chains of shops. They found the three families exactly in four, and nearly in three more. In the other three they put two families together, and those two really did rise and fall together, never more than 7% apart.
@@ -124,7 +126,7 @@ Nothing waits for your answer, and the run goes on. You answer once and they rem
 
 ## The brains
 
-Version 1 has 36 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
+Version 1 has 38 agents in two swarms. Each has one job and is named after it, not after a topic. Each also has its own goal, so they see different problems in the same data. An agent is not a program that is always there. It exists for as long as there is work for it.
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -146,6 +148,7 @@ Version 1 has 36 agents in two swarms. Each has one job and is named after it, n
 | **Memory** | Keeps what was learned, with a score for each line | Nothing has to be found out twice |
 | **Examiner** | Tests each line of the memory again on the new data | Only what is still true counts |
 | **Tracker** | Compares with last week and last month | What is new, and told only once |
+| **Scorekeeper** | Keeps what each run told you, and puts it next to what really came | Its own mistakes are on the page too |
 | **Slicer** | Cuts the results by family, store, country and so on | The group that something is really about |
 | **Prober** | Makes the same forecast again with other plans, such as no promotions | What a person can still decide |
 | **Storyteller** (story swarm) | Picks what a person should see first, in the words of your files | Plain words |
@@ -155,7 +158,7 @@ Version 1 has 36 agents in two swarms. Each has one job and is named after it, n
 
 All but the last four of these are the analysis swarm. Many Forecasters can work at the same time, each on its own slice of the data. A small Runner, which is not an agent, starts them all in a fixed order.
 
-The other twelve only work if there is something for them to do. Two of them listen to your directions, and the other ten draw and plan a supply chain, if your files hold one:
+The other thirteen only work if there is something for them to do. Two of them listen to your directions, and the other eleven draw and plan a supply chain, or look at stock, if your files hold that:
 
 | Agent | What it does | What it cares about |
 | --- | --- | --- |
@@ -168,6 +171,7 @@ The other twelve only work if there is something for them to do. Two of them lis
 | **Planner** | Works back from what customers should want to what has to be made, sent and bought, in 60 futures | How sure it is |
 | **Rehearser** | Makes the same plan for a day half a year ago, and looks at what was really ordered after it | Not being fooled: all that came later is hidden |
 | **Stock watcher** | Says what runs out, where and in which week | One list that every page agrees with |
+| **Excess finder** | Says what is still there after the weeks that the forecast covers, even if sales are at the high end, and what does not sell at all | Not one line about something that is only bought in early |
 | **Splitter** | Looks for a cheaper split of the work between plants, and says what customers would miss | What a change does to customers |
 | Comparer | Says which lines your own planning system would have made different, if it had known what is in your files | Not one line that would come out about the same |
 | **Adviser** | Says what to do first, in a few lines with the reason behind each | What cannot wait, and not saying more than it knows |

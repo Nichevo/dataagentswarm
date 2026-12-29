@@ -87,6 +87,13 @@ The page **Next to your own plan** then shows only the lines where your own syst
 
 Tap a line to see both plans week by week, or save the lines for Excel. The swarm changes nothing in your system. The page also says how it thinks your system works, and which number it compared your forecast with, so you can see if it got something wrong. If the rules cannot be found, the page and the questions say so.
 
+### Too much stock, and what came of earlier runs
+
+Two things come with every run in which they can be worked out.
+
+- **Too much stock.** The usual rule is “more than twelve weeks of what was sold lately”. That rule names everything that is bought in before its season, and misses what is about to stop selling. The swarm asks something else: what is still there after the weeks that the forecast covers, even if sales come out at the high end? How high that end is, it takes from how far its own forecasts were off on earlier days. It also names what did not sell for a quarter of a year while it was in stock all that time. The largest ones are under **What to do first**, each with how often such a line was right on earlier days, and all of them are in `too_much.csv`. A list that was mostly wrong on earlier days is not shown. A delivery that is many times the usual size first gets a question, like any file that looks wrong, and counts once you say that it is right.
+- **Did it come true?** Every run keeps what it told you. A later run puts that next to what really came: the total, thing by thing, and next to the simplest rule, which is “the same as the last quarter”. It says how often the range held, how many of the things that it said would run out did, how many ran out without a warning, and how much of what it called too much was really left. It is on the page **How sure is it?**, and in `came_true.csv`. It needs nothing from you, except that the folder of earlier runs stays where it is.
+
 ### What is in your private folder
 
 | | |
@@ -95,8 +102,8 @@ Tap a line to see both plans week by week, or save the lines for Excel. The swar
 | `questions.csv` | What the swarm could not find out. Write your answer in the last column if you like, such as “yes”, “no” or “Yes, we stopped that export”. The run never waits for it |
 | `directions.csv` | What you want, line by line. See [below](#give-it-directions) |
 | `memory.csv` | What it learned, with a score for each line. Write “no” in the column `yours` if a line is wrong, or what is right. You can also take a line out |
-| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `dates` (`day first`, or `month first` if you write 5 January as 01/05), `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
-| `runs` | A folder for each run, with every table that the agents wrote. The `page.html` in it holds everything in one file, so that is the one to mail. `report.txt` in it says how the run went, without a single name or value out of your files |
+| `settings.csv` | How far to look ahead, how long a run may take, how many agents may work at the same time, which agents or methods are not allowed, `dates` (`day first`, or `month first` if you write 5 January as 01/05), `year begins` (the month in which your financial year starts, such as `July`, or `FY2026 = July 2025`), `pages` (`separate`, `one file`, or the names that should get a page each, such as `store`), and `copy to`: a second place, such as another disk, where a copy of all this goes after each run |
+| `runs` | A folder for each run, with every table that the agents wrote, such as `too_much.csv` and `came_true.csv`. The `page.html` in it holds everything in one file, so that is the one to mail. `report.txt` in it says how the run went, without a single name or value out of your files |
 | `last-seen`, `good-tools` | For the swarm itself |
 
 You can have all of these files open during a run. The swarm never waits for them and never writes over what you typed. If Excel holds a file at the end of a run, the new version is put next to it, such as `memory-new.csv`, the page says so, and the next run puts the two together. What you type during a run counts from the next run on.
@@ -112,7 +119,9 @@ Nearly every file has a few things in it that are not right. One of them should 
 - **A whole file that looks wrong** waits for your answer, and until then the last good one is used. The other files with dates wait with it, because they belong together, and the top of the page says so.
 - **A file that is not there this time** does not hold the others up. The one of last time is used until you say that it is gone for good.
 - **A copy of a file**, or an older export of it in a folder such as `old`, is left out if every line of it is in the newer one.
-- **A zip file**, or another kind that the swarm cannot open, gets a question. It is never passed over without a word.
+- **A zip or gz file** is opened, and the CSV, text and Excel files in it are read like any other. One that does not open, or a kind that the swarm cannot read, gets a question. It is never passed over without a word.
+- **Numbers can be written as 1,234.50, 1.234,50, 1 234,50 or 1'234.50.**
+- **Periods of a financial year**, such as FY2026 P03, P3 FY26, FY2025/26-P03 or FY26 Q2, become the first day of that period. A year starts in January unless `year begins` in `settings.csv` says otherwise, and the swarm asks once if it does not.
 - **Names stay as they are**, also with a comma, a quote or other signs in them.
 
 ### Give it directions
@@ -160,9 +169,9 @@ Every agent is one file in [swarm/agents](swarm/agents) with one job. The first 
 | Reading | Opener, Date reader, Arranger, Linker, Reader, Guard, List checker, Join checker, Listener |
 | Finding out | Connector, Timer, Successor, Counter, Measurer, Rule learner |
 | Drawing the network | Mapper, Map checker |
-| Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser, Stock watcher |
+| Looking ahead | Judge, Forecaster, Adjuster, Prober, Shipper, Planner, Rehearser, Stock watcher, Excess finder |
 | Advising | Splitter, Comparer, Adviser |
-| Learning | Examiner, Tracker, Memory |
+| Learning | Examiner, Tracker, Memory, Scorekeeper |
 | Telling | Slicer, Storyteller, Story checker, Dashboard maker, Dashboard checker |
 
 The [Runner](swarm/runner.py) starts them in a fixed order with a time limit. As many work at the same time as your PC has cores, less one, as long as there is enough memory. What several agents need is in [swarm/tools](swarm/tools), and the forecast methods are in [swarm/methods](swarm/methods). To change the swarm, change one agent, or add one and put its name in the Runner.
@@ -199,13 +208,13 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Question | Result |
 | --- | --- |
 | How close are the forecasts? | In eight made-up businesses with new numbers, 7.9% off. On real files, 5.6% off for the orders of warehouses, 10.0% for the departments of Walmart, 36.1% for the visitors of restaurants and 69.1% for single kinds of pasta in a shop. The best of 30 published methods had 5.5%, 9.3%, 35.4% and 68.9%. All results are in [Competitions and lessons](docs/competitions.md) |
-| Does it read files as other systems write them? | The same shops were written in 67 layouts, such as an Excel report with a column for each week, a pivot table, orders in two files, or a “-” or NULL in every cell without a number. On four new sets of shops all 67 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
-| Does it read every date right? | The files of made-up shops were written with 96 kinds of dates: many ways to write a day, two ways in one column, days and months changed over by Excel, no year, and places in a warehouse such as 04-11-02 that only look like dates. The version before read 58 of them right. Now all 96 are, also on new shops |
+| Does it read files as other systems write them? | The same shops were written in 68 layouts, such as an Excel report with a column for each week, a pivot table, orders in two files, or a “-” or NULL in every cell without a number. On four new sets of shops all 68 were read right. With one line a month in place of a week, what has to be bought in a network was 32% off, against 104% if you order the same again |
+| Does it read every date right? | The files of made-up shops were written with 100 kinds of dates: many ways to write a day, two ways in one column, days and months changed over by Excel, no year, and places in a warehouse such as 04-11-02 that only look like dates. The first version read 58 of the first 96 right. Now all 100 are read right, also on new shops, and four of them are periods of a financial year such as FY2026 P03 |
 | Does everyday use trip it up? | Fifteen things that happen when somebody simply uses it, such as a name with a comma in it, a copy of a file in the folder, a file that is missing one week, or “Yes, that is right” as an answer. Before this review 12 of them went wrong, most of them without a word on the page. Now none does |
 | Does a small mistake do harm? | One at a time, 122 small mistakes were put in good files, such as a date in the wrong year, a line that is there twice, a loose quote or empty lines at the bottom. The rest of the numbers has to stay as it was. In the version before, 24 of them did harm, and now none does. Of 96 more in the files of eight other kinds of businesses it was 17, and now none |
 | How sure is a forecast? | Every chart has a shaded area that should hold 8 out of 10 weeks. On 16 new made-up businesses it held 83%, and on real sales 82% for each department in each shop of Walmart. A range as wide as the average miss would have held 38% and 62% |
 | What if there were no promotions, or many? | The page says what the same forecast would be then. On 9 new made-up businesses, where the truth is known, all 18 answers were right within 2.3 points |
-| Does every run end with a page? | Yes. Each of the 36 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
+| Does every run end with a page? | Yes. Each of the 38 agents was made to stop with an error, to crash and to hang, and was switched off. The shared functions were broken one at a time, in two ways. All 23 folders with strange files, such as an empty one or one with no dates at all, had a page too. So did all 16 runs with an extra library missing, damaged or failing halfway. Without numpy or pandas it cannot start, and one sentence says what to type |
 | Is the story true? | The Story checker confirmed all 359 lines that were true, and caught 716 of 717 that were spoiled on purpose |
 | Are the numbers on the dashboard right? | In a real browser, with all kinds of filters, all 2,980 numbers for eight made-up businesses agreed with sums in Python, on one page and on 36 separate ones, and so did all 1,065 for three public files. The Dashboard checker stopped 302 of 303 numbers that were spoiled on purpose |
 | Does it do what a person asks? | On eight new businesses all 134 checks were right: each kind of line was followed, the forecast added up to what was asked, and 16 lines that made no sense were explained and not guessed |
@@ -215,6 +224,8 @@ Made-up businesses are tidier than real data. So it was also tested on eight pub
 | Can a file stay open in Excel? | Yes. In 1,000 rounds a made-up person typed in the memory, the questions and the settings before, during and after runs. Nothing they typed was lost, and no run stopped |
 | Does it notice a damaged file? | 264 of 270 were stopped or put right. Of 144 normal weeks, 6 were held back without need, with a question: hardly any repairs in a workshop, and one kind missing in a short list |
 | When does what is on its way arrive? | On 99,000 real parcels in Brazil, the range that should hold 80% of the arrivals held 88%. The likely day was 5.4 days off, and the day promised to the customer 12.4. How many come in one week is still too sure of itself: that range held 8 times out of 19 |
+| Does it see too much stock? | On four new sets of made-up shops, in which 96 things went wrong (sales fell, something was no longer wanted, a delivery was far too large), 99% of its 110 lines were right, and it had 89 of the 96. The usual rule of twelve weeks had 159 lines, of which 68% were right, and 38 of the wrong ones were about things that are bought in before their season. In ordinary shops it named 4 of 100 things, all four rightly, and in seven other kinds of businesses nothing |
+| Does it say honestly what came of earlier runs? | On a made-up chain of shops with runs on five days, all 8 checks were right. Every line about an earlier run agreed with sums from files that the swarm never got: what it had said, what came, how far off it was thing by thing, whether the range held, and how many of the things on its list really ran out. In all four looks back its forecast of the sales was closer than the simplest rule |
 | Does it notice that a new item replaced an old one? | 36 of 40 were found, and none that was not there. Forecasts of brand-new items were 15.7% off instead of 26.7% |
 | How long does it take? | For 500 items in 20 stores with three years of days, 1.9 minutes the first time and 1 minute after that, with 2.9 GB of memory for all agents together. That is on a PC with 4 cores. A supply chain with 1,000 items, 20 stores, two plans and 3.7 million lines in all took 4.1 minutes, then 3.7, and 3.5 GB. With 16 cores that should be about 2.5 minutes at most, and 12 GB. That is worked out from how long each job took, and not measured |
 | Do more agents say the same? | Yes. Three made-up companies gave exactly the same tables with one agent as with three that did parts of each other's jobs, also when every helper stopped with an error or crashed. So did two larger ones with 15 agents at the same time |
@@ -226,10 +237,12 @@ The tests are in [tests](tests), and each one says at the top how to start it:
 | [made_up.py](tests/made_up.py) | Makes up the files of eight kinds of businesses |
 | [test_faults.py](tests/test_faults.py) | Breaks one agent or one shared function at a time |
 | [test_helpers.py](tests/test_helpers.py) | Agents that do parts of each other's jobs: is the result the same, and what if a helper fails? |
-| [test_layouts.py](tests/test_layouts.py) | The same shops in 67 layouts, as planning systems and Excel write them |
-| [test_dates.py](tests/test_dates.py) | The same files with 96 kinds of dates: is every date the day that it was? |
+| [test_layouts.py](tests/test_layouts.py) | The same shops in 68 layouts, as planning systems and Excel write them |
+| [test_dates.py](tests/test_dates.py) | The same files with 100 kinds of dates: is every date the day that it was? |
 | [test_small_mistakes.py](tests/test_small_mistakes.py) | One small mistake at a time in good files: does everything else stay as it was? |
 | [test_everyday.py](tests/test_everyday.py) | What happens when somebody simply uses it: a name with a comma in it, a copy of a file, a file that is not there one week, an answer in a whole sentence |
+| [test_excess.py](tests/test_excess.py) | Shops in which a few things have far too much stock: are the lines right, and better than the usual rule of twelve weeks? |
+| [test_looking_back.py](tests/test_looking_back.py) | Runs on five days in a row: does a later run say rightly what came of the earlier ones? |
 | [test_strange_files.py](tests/test_strange_files.py) | Files that are empty, cut off, locked or no table at all |
 | [test_libraries.py](tests/test_libraries.py) | A library is missing, damaged or fails |
 | [test_bad_files.py](tests/test_bad_files.py) | Files that open well, but are wrong inside |

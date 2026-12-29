@@ -20,6 +20,7 @@ import pandas as pd
 
 from ..tools.cells import names_in, read_dates, read_numbers, tidy
 from ..tools.folder import load, save
+from ..tools.rows import one_line_each
 
 MOST, SAME, FITS, FEW = .98, .8, .6, 3          # share that a rule must hold for, share of two lists that is the same, share that must fit after tidying up, and how many
 TASTE = 500                                     # codes to look at, to see how they are written
@@ -100,7 +101,7 @@ def codes_in(names, name, file):
 def tells_apart(raw, when, others, c):
     """Do the rows need this column, or would they be different without it?"""
     others = [n for n in others if n != c.name]
-    if len(raw) < 2 or raw.duplicated(when + others + [c.name]).any() or when + others and not raw.duplicated(when + others).any():
+    if len(raw) < 2 or raw.duplicated(when + others + [c.name]).any() or when + others and one_line_each(raw, when + others):       # a line or two that are there twice by mistake do not make an amount a code
         return False
     return not (c.digits and when) or len(raw[others + [c.name]].drop_duplicates()) <= len(raw) / 5        # codes come back on every date. With an amount among them, the rows do not
 

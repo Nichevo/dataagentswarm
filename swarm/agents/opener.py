@@ -5,7 +5,8 @@ Writes  opened, first, and the text of every file in the folder `text`
 Cares   that no file stops the run. What it cannot open becomes a question
 
 Most files open the usual way. If one does not, a few things are tried: another sign between the columns, a title above the table, two lines of
-headings, the letters of an old program, and a few broken lines. Every sheet of an Excel file counts as a file.
+headings, the letters of an old program, and a few broken lines. Every sheet of an Excel file counts as a file, and so does every
+file in a zip or gz file.
 """
 import csv
 import io
@@ -20,6 +21,7 @@ import pandas as pd
 from ..tools.cells import emptied, read_dates
 from ..tools.folder import save
 from ..tools.periods import in_heading
+from ..tools.unpacked import unpack
 from ..yours import patiently
 
 LINES = 400                                     # that are looked at to see how a file is put together
@@ -39,13 +41,13 @@ class TooHard(Exception):
 
 
 def work(run):
-    files, rows, first = tables_in(Path(run.about("files")), Path(run.about("keep"))), [], []
+    files, rows, first = tables_in(Path(run.about("files")), Path(run.about("keep")), run.folder / "unpacked"), [], []
     passed = files.pop("", [])
     if not files:
         run.ask("Opener", "", "There are no CSV or Excel files in the folder. Is it the right one?")
     for file in passed:
-        packed = file.suffix.lower() in PACKED
-        run.ask("Opener", "", f"{file.name} was not opened, because the swarm only reads CSV, text and Excel files. Can you {'take the files out of it' if packed else 'save it as one of those'}?")
+        run.ask("Opener", "", f"{file.name} could not be unpacked, or there is no CSV, text or Excel file in it. Can you take the files out of it?" if file.suffix.lower() in PACKED else
+                f"{file.name} was not opened, because the swarm only reads CSV, text and Excel files. Can you save it as one of those?")
     for mine, some, question in (found for one in run.share("files", files, lambda name: open_one(run, name, files[name]), sum(f.stat().st_size for f in files.values()) > HEAVY) for found in one):
         if some:
             rows.append((mine, *some[0]))
@@ -76,8 +78,8 @@ def open_one(run, name, file):
     return out
 
 
-def tables_in(top, keep):
-    """The files that could hold a table, by name. If two of them have the same name, the folders that they are in become a part of it."""
+def tables_in(top, keep, room):
+    """The files that could hold a table, by name. If two of them have the same name, the folders that they are in become a part of it. What is in a zip or gz file is taken out, into `room`."""
     found, other, folders = [], [], [(top, 0)]
     while folders and len(found) < MANY:
         folder, deep = folders.pop(0)
@@ -89,11 +91,13 @@ def tables_in(top, keep):
             elif f.suffix.lower() in TEXT + EXCEL:
                 found.append(f)
             elif f.suffix.lower() in PACKED + OTHER:
-                other.append(f)
+                inside = unpack(f, room, TEXT + EXCEL) if f.suffix.lower() in (".zip", ".gz") else None
+                found += inside or []
+                other += [] if inside else [f]
     often = Counter(f.stem for f in found)
     names = {}
     for f in found[:MANY]:
-        name = plain_name(f.stem if often[f.stem] == 1 else " ".join([f.stem, "-".join(f.relative_to(top).parts[:-1])]))
+        name = plain_name(f.stem if often[f.stem] == 1 else " ".join([f.stem, "-".join(f.relative_to(top).parts[:-1]) if top in f.parents else Path(f.parent.name).stem]))
         names[name if name not in names else f"{name} {f.suffix[1:]}"] = f
     return dict(sorted(names.items())) | ({"": other[:FEW]} if other else {})              # under no name: files that are passed over, and that a person should know about
 

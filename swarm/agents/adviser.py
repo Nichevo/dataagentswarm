@@ -1,10 +1,10 @@
 """Adviser: what should somebody do first?
 
-Reads   plan, runs_out, short, arrivals, ways, rehearsed, splits, split_links, causes, differs, stops, places
+Reads   plan, runs_out, too_much, short, arrivals, ways, rehearsed, splits, split_links, causes, differs, stops, places
 Writes  advice: a few lines, each with the reason behind it
 Cares   about what cannot wait, and about not saying more than it knows
 
-It works nothing out. Every number in its lines comes from the Stock watcher, the Planner, the Splitter or the Comparer, and the reason says how sure they are. If ordering
+It works nothing out. Every number in its lines comes from the Stock watcher, the Excess finder, the Planner, the Splitter or the Comparer, and the reason says how sure they are. If ordering
 the same again was better than the plan the last time that this was tried, it gives no advice about what to buy, and says so.
 """
 import pandas as pd
@@ -16,7 +16,7 @@ from ..tools.words import a_list, date, one_of, percent, place, start
 SOON, WEEKS = 56, 26                            # days ahead in which running out is something for today, and the weeks that are planned
 MORE, LESS = 1.4, .6                            # a purchase is worth a line if it is this much more or less than usual
 SHOULD = .5                                     # what is less likely than this gets no line
-SHORT, OWN, BUY = 4, 2, 3                       # lines of each kind
+SHORT, OWN, BUY, MUCH = 4, 2, 3, 3              # lines of each kind
 
 
 def amount(v):
@@ -29,7 +29,7 @@ def share(v):
 
 
 def work(run):
-    out = [line for tell in ((run_out, own_plan, buy, split, stop) if len(run.read("plan")) else (run_out, own_plan)) for line in tell(run, Names(run))]
+    out = [line for tell in ((run_out, own_plan, buy, too_much, split, stop) if len(run.read("plan")) else (run_out, own_plan, too_much)) for line in tell(run, Names(run))]
     run.write("advice", sorted(out, key=lambda line: -line[1]))
 
 
@@ -77,6 +77,22 @@ def run_out(run, name):
             quick = legs.iloc[0]
             text += f" Something that goes by {quick.by} now can be there in {quick.days:.0f} days."
         yield "short", 100 - k, text, why, r.item, r.place
+
+
+def too_much(run, name):
+    """Stock that will not be sold: the things of which the most pieces are too many."""
+    ahead = f"{run.ahead / 7:.0f} weeks"
+    for k, r in enumerate(run.read("too_much").head(MUCH).itertuples()):
+        what, where = (name.item(r.item), "" if r.place in ("(here)", "") else f" in {name.place(r.place)}") if r.item else (place(r.by, r.thing), "")
+        more = f", and {amount(r.coming)} more {'is' if r.coming == 1 else 'are'} on the way" if r.coming > 0 else ""
+        if r.kind == "not selling":
+            text = f"{start(what)}{where} is not selling: there {'is' if r.stock == 1 else 'are'} {amount(r.stock)}, and none was sold {f'since {date(r.last)}' if pd.notna(r.last) else 'as far back as the files go'}."
+            why = f"It was there to be sold all that time{more}. "
+        else:
+            lasts = f"{r.weeks:.0f} weeks" if r.weeks <= 52 else "more than a year"
+            text = f"There is too much of {what}{where}: {amount(r.stock)}{more}, which is enough for {lasts}."
+            why = f"About {amount(r.sells)} should be sold in the next {ahead}, and {amount(r.high)} at most. So at least {amount(r.left)} are still there after that, even if nothing else comes. "
+        yield "too much", 45 - k, text, why + " ".join(f"{start(part)}." for part in r.why.split("; ")), r.item, r.place
 
 
 def own_plan(run, name):
